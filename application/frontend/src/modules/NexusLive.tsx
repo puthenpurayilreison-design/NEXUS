@@ -354,6 +354,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  /** The last page of channels did not come: it is asked for again only when somebody wants it, not over and over. */
+  const [stuck, setStuck] = useState(false);
+  /** One more each time the lists themselves have changed: read again, removed, shown or hidden. */
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => setRound((n) => n + 1), []);
   const [checkingIds, setCheckingIds] = useState<Set<string>>(new Set());
 
   // --- facets / groups -----------------------------------------------------
@@ -389,6 +394,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   // --- player --------------------------------------------------------------
   const wall = useWall();
   const [epgNow, setEpgNow] = useState<Record<string, EpgNowRow>>({});
+  /** The channels whose programme has been asked for, each with its list. */
+  const guideOf = useRef(new Map<string, string>());
   const [epgBusy, setEpgBusy] = useState(false);
 
   // --- health --------------------------------------------------------------
@@ -416,32 +423,13 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     }
   }, [rpc, notify]);
 
-  const loadFacets = useCallback(async () => {
-    try {
-      const res = await rpc<{ countries: Facet[]; languages: Facet[] }>('live_facets', {
-        playlist_id: selectedPlaylist === 'all' ? undefined : selectedPlaylist,
-      });
-      setCountries(res.countries ?? []);
-      setLanguages(res.languages ?? []);
-    } catch {
-      /* non-blocking */
-    }
-  }, [rpc, selectedPlaylist]);
-
-  const loadGroups = useCallback(async () => {
-    try {
-      const res = await rpc<{ groups: GroupRow[] }>('live_groups', {
-        playlist_id: selectedPlaylist === 'all' ? undefined : selectedPlaylist,
-      });
-      setGroups(res.groups ?? []);
-    } catch {
-      /* non-blocking */
-    }
-  }, [rpc, selectedPlaylist]);
-
+  /** The answer that counts is the last one asked for: an older one that comes late is of filters nobody sees any more. */
+  const turn = useRef(0);
   const loadChannelsPage = useCallback(
     async (nextOffset: number, replace: boolean) => {
+      const mine = (turn.current += 1);
       setChannelsLoading(true);
+      setStuck(false);
       try {
         const res = await rpc<{ total: number; channels: LiveChannel[] }>('live_channels', {
           playlist_id: selectedPlaylist === 'all' ? undefined : selectedPlaylist,
@@ -454,13 +442,16 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
           offset: nextOffset,
           limit: PAGE_SIZE,
         });
+        if (mine !== turn.current) return;
         setTotal(res.total ?? 0);
         setChannels((prev) => (replace ? res.channels : [...prev, ...res.channels]));
         setOffset(nextOffset + (res.channels?.length ?? 0));
       } catch (e) {
+        if (mine !== turn.current) return;
+        setStuck(true);
         notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
       } finally {
-        setChannelsLoading(false);
+        if (mine === turn.current) setChannelsLoading(false);
       }
     },
     [rpc, selectedPlaylist, view, search, group, country, language, sort, notify]
@@ -468,47 +459,62 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
 
   useEffect(() => {
     void loadPlaylists();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadPlaylists]);
 
+  // What can be chosen from: the categories, countries and languages of the list that is open.
   useEffect(() => {
-    void loadFacets();
-    void loadGroups();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPlaylist]);
+    let gone = false;
+    const of = { playlist_id: selectedPlaylist === 'all' ? undefined : selectedPlaylist };
+    rpc<{ countries: Facet[]; languages: Facet[] }>('live_facets', of).then((r) => {
+      if (gone) return;
+      setCountries(r.countries ?? []);
+      setLanguages(r.languages ?? []);
+    }, () => undefined);
+    rpc<{ groups: GroupRow[] }>('live_groups', of).then((r) => { if (!gone) setGroups(r.groups ?? []); }, () => undefined);
+    return () => { gone = true; };
+  }, [rpc, selectedPlaylist, round]);
 
   useEffect(() => {
     void loadChannelsPage(0, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPlaylist, view, search, group, country, language, sort]);
+  }, [loadChannelsPage, round]);
 
-  // What is on now, for the channels on the page
-  const loadEpgNow = useCallback(async () => {
-    const ids = channels.map((c) => c.id);
-    if (ids.length === 0) {
-      setEpgNow({});
-      return;
+  /** What is on now on these channels. The guide is an extra: without an answer they are only without a title. */
+  const askGuide = useCallback(async (of: [id: string, playlist: string][]) => {
+    const lists = new Map<string, string[]>();
+    for (const [id, playlist] of of) {
+      guideOf.current.set(id, playlist);
+      const ids = lists.get(playlist);
+      if (ids) ids.push(id);
+      else lists.set(playlist, [id]);
     }
-    try {
-      const byList = new Map<string, string[]>();
-      for (const c of channels.slice(0, PAGE_SIZE)) byList.set(c.playlist_id, [...(byList.get(c.playlist_id) ?? []), c.id]);
-      const map: Record<string, EpgNowRow> = {};
-      await Promise.all(
-        [...byList].map(async ([playlist_id, channel_ids]) => {
-          const res = await rpc<{ entries: EpgNowRow[] }>('live_epg_now', { playlist_id, channel_ids });
-          for (const row of res.entries ?? []) map[row.channel_id] = row;
-        })
-      );
-      setEpgNow(map);
-    } catch {
-      /* EPG optional — silence */
-    }
-  }, [rpc, channels]);
-
+    await Promise.all([...lists].map(async ([playlist_id, channel_ids]) => {
+      const res = await rpc<{ entries: EpgNowRow[] }>('live_epg_now', { playlist_id, channel_ids }).catch(() => null);
+      if (!res) return;
+      setEpgNow((was) => {
+        const next = { ...was };
+        for (const id of channel_ids) delete next[id];
+        for (const row of res.entries ?? []) next[row.channel_id] = row;
+        return next;
+      });
+    }));
+  }, [rpc]);
+  // Each channel once, when it comes into the list.
   useEffect(() => {
-    void loadEpgNow();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channels.length]);
+    const fresh = channels.filter((c) => !guideOf.current.has(c.id));
+    if (fresh.length) void askGuide(fresh.map((c) => [c.id, c.playlist_id]));
+  }, [channels, askGuide]);
+  // Programmes end: the ones that are over are asked for again.
+  const guideNow = useRef(epgNow);
+  guideNow.current = epgNow;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      const now = Date.now(), past = (t?: string | null) => Boolean(t) && Date.parse(t!) <= now;
+      const over = Object.values(guideNow.current).filter((r) => past(r.now?.stop) || past(r.next?.start));
+      if (over.length) void askGuide(over.map((r) => [r.channel_id, guideOf.current.get(r.channel_id)!]));
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [askGuide]);
 
   // Auto-refresh tick (playlists with refresh_interval_mins > 0)
   useEffect(() => {
@@ -536,6 +542,13 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   // =========================================================================
   // Actions
   // =========================================================================
+
+  /** Another list has other categories: what was chosen in the one before would leave it empty. Read anew also when it is the one already open. */
+  const openList = (id: string) => {
+    if (id !== selectedPlaylist) { setGroup(''); setCountry(''); setLanguage(''); }
+    setSelectedPlaylist(id);
+    again();
+  };
 
   const toggleFavorite = async (channel: LiveChannel) => {
     const next = !channel.favorite;
@@ -633,7 +646,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       const res = await rpc<{ channel_count: number }>('live_playlist_refresh', { id });
       notify(`${t.refreshed} (${res.channel_count})`, 'success');
       await loadPlaylists();
-      await loadChannelsPage(0, true);
+      again();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
@@ -646,8 +659,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         group: row.group,
         hidden: !row.hidden,
       });
-      await loadGroups();
-      await loadChannelsPage(0, true);
+      again();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
@@ -709,10 +721,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         'success'
       );
       setImportOpen(false);
-      setSelectedPlaylist(res.playlist?.id ?? 'all');
+      openList(res.playlist?.id ?? 'all');
       await loadPlaylists();
-      await loadFacets();
-      await loadGroups();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
@@ -729,10 +739,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       });
       notify('iptv-org', 'success');
       setImportOpen(false);
-      setSelectedPlaylist(res.playlist?.id ?? 'all');
+      openList(res.playlist?.id ?? 'all');
       await loadPlaylists();
-      await loadFacets();
-      await loadGroups();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
@@ -761,7 +769,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       });
       setManageId(null);
       await loadPlaylists();
-          } catch (e) {
+    } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setMgBusy(false);
@@ -774,11 +782,9 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     try {
       await rpc('live_playlist_remove', { id: manageId, confirm: true });
       setManageId(null);
-      setSelectedPlaylist('all');
+      openList('all');
       notify(t.removed, 'success');
       await loadPlaylists();
-      await loadFacets();
-      await loadGroups();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
@@ -790,7 +796,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     try {
       await rpc('live_playlist_set_enabled', { id: p.id, enabled: !p.enabled });
       await loadPlaylists();
-      await loadChannelsPage(0, true);
+      again();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
@@ -809,7 +815,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         res = await rpc('live_epg_import', { playlist_id: pid, url });
       }
       notify(`${res.imported} ${t.epg.imported}`, 'success');
-      await loadEpgNow();
+      await askGuide(channels.filter((c) => c.playlist_id === pid).map((c) => [c.id, c.playlist_id]));
       await loadPlaylists();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
@@ -837,6 +843,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         if (
           entries[0]?.isIntersecting &&
           !channelsLoading &&
+          !stuck &&
           channels.length < total
         ) {
           void loadChannelsPage(offset, false);
@@ -846,7 +853,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [channelsLoading, channels.length, total, offset, loadChannelsPage]);
+  }, [channelsLoading, stuck, channels.length, total, offset, loadChannelsPage]);
 
   const still = isMotionDisabled();
   const it = lang === 'it';
@@ -905,10 +912,10 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       ) : (
         <>
           <div className="lv-lists" data-testid="nexus-live-playlists" role="radiogroup" aria-label={t.allPlaylists}>
-            {playlists.length > 1 && <button type="button" role="radio" aria-checked={selectedPlaylist === 'all'} data-testid="live-playlist-all" onClick={() => setSelectedPlaylist('all')}>{t.allPlaylists}</button>}
+            {playlists.length > 1 && <span><button type="button" role="radio" aria-checked={selectedPlaylist === 'all'} data-testid="live-playlist-all" onClick={() => openList('all')}>{t.allPlaylists}</button></span>}
             {playlists.map((p) => (
               <span key={p.id} data-off={!p.enabled || undefined}>
-                <button type="button" role="radio" aria-checked={selectedPlaylist === p.id || playlists.length === 1} data-testid={`live-playlist-${p.id}`} title={p.enabled ? undefined : t.manage.disable} onClick={() => setSelectedPlaylist(p.id)}><span>{p.name}</span><em>{p.channel_count.toLocaleString(lang)}</em></button>
+                <button type="button" role="radio" aria-checked={selectedPlaylist === p.id || playlists.length === 1} data-testid={`live-playlist-${p.id}`} title={p.enabled ? undefined : t.manage.disable} onClick={() => openList(p.id)}><span>{p.name}</span><em>{p.channel_count.toLocaleString(lang)}</em></button>
                 <button type="button" className="nx-icon-btn" data-testid={`live-manage-${p.id}`} aria-label={`${t.manage.title}: ${p.name}`} title={t.manage.title} onClick={() => openManage(p)}><Settings2 size={15} /></button>
               </span>
             ))}
@@ -983,6 +990,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
           )}
           <div ref={sentinelRef} className="h-1" />
           {view !== 'recorded' && channelsLoading && <p className="vt-none"><Busy size={22} className="mx-auto" /></p>}
+          {view !== 'recorded' && stuck && <p className="vt-none"><button type="button" className="rw-btn" data-testid="live-again" onClick={() => void loadChannelsPage(channels.length ? offset : 0, !channels.length)}><RefreshCw size={15} /> {it ? 'Riprova' : 'Try again'}</button></p>}
           {view !== 'recorded' && channels.length > 0 && <p className="lv-health">{channels.length.toLocaleString(lang)} / {total.toLocaleString(lang)} {t.ofChannels}</p>}
         </>
       )}
@@ -993,7 +1001,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
           {importTab === 'm3uFile' && (
             <div>
               <button type="button" className="vt-file w-full" data-testid="live-import-filepick" data-has={Boolean(impFilePath)} onClick={() => fileInputRef.current?.click()}><Tv size={20} /><span>{impFilePath ? impName || t.import.fileLabel : t.import.fileLabel}</span></button>
-              <input ref={fileInputRef} type="file" accept=".m3u,.m3u8,text/plain" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickM3uFile(f); }} />
+              <input ref={fileInputRef} type="file" accept=".m3u,.m3u8,text/plain" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void pickM3uFile(f); }} />
             </div>
           )}
           {importTab === 'm3uUrl' && <label><span>{t.import.urlLabel}</span><input data-testid="live-import-url" spellCheck={false} value={impUrl} onChange={(e) => setImpUrl(e.target.value)} placeholder="https://" /></label>}
@@ -1065,5 +1073,3 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     </div>
   );
 };
-
-export default NexusLive;

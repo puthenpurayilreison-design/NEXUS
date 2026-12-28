@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, FileText, Film, FolderOpen, Image as ImageIc
 import type { ModuleId, RecentFileEntry } from '../../types/nexus';
 import { formatBytes, getFileUrl, openOutputFile, revealOutputFile } from '../../api/client';
 import { FileKind, QuickLook, QuickLookItem, fileKind } from '../../components/QuickLook';
+import { isMotionDisabled } from '../../utils/motion';
 import { ago } from './model';
 
 const ICON: Record<FileKind, React.FC<{ className?: string }>> = {
@@ -78,7 +79,7 @@ export const RecentShelf: React.FC<{
   const [look, setLook] = useState<QuickLookItem | null>(null);
   const rail = useRef<HTMLUListElement>(null);
   const here = files.filter((f) => f.exists);
-  const slide = (dir: number) => rail.current?.scrollBy({ left: dir * rail.current.clientWidth * 0.8, behavior: 'smooth' });
+  const slide = (dir: number) => rail.current?.scrollBy({ left: dir * rail.current.clientWidth * 0.8, behavior: isMotionDisabled() ? 'auto' : 'smooth' });
   return (
     <section className="nx-card home-recent" data-testid="home-recent" aria-label="Recent files">
       <header className="home-head">

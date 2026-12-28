@@ -67,14 +67,3 @@ export const GLSL_BODY_FRAG_HEAD = /* glsl */ `
   uniform float uTime;
 `;
 
-/** Soft round point sprite for Points-based particles. */
-export const GLSL_POINT_FRAG_HEAD = /* glsl */ `
-  varying float vTwinkle;
-  float disc(vec2 uv) {
-    float d = length(uv - 0.5) * 2.0;
-    return smoothstep(1.0, 0.15, d);
-  }
-`;
-
-/** Full-detail chunk (default) — retained for direct imports. */
-export const GLSL_NOISE = glslNoise(1.0);

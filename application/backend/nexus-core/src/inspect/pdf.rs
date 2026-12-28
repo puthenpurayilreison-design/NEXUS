@@ -86,22 +86,6 @@ pub fn jpeg_of(s: &lopdf::Stream) -> Option<Vec<u8>> {
     lopdf::Stream::new(d, s.content.clone()).decompressed_content_with_limit(512 << 20).ok()
 }
 
-/// Addresses the PDF leads to.
-pub fn links(d: &Document) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for id in d.get_pages().values() {
-        for a in d.get_page_annotations(*id).unwrap_or_default() {
-            if let Some(u) = dict(d, a.get(b"A").ok()).and_then(|x| x.get(b"URI").ok()).map(text)
-                && !out.contains(&u)
-                && out.len() < 2000
-            {
-                out.push(u);
-            }
-        }
-    }
-    out
-}
-
 /// Opens it, also with the empty password that only forbids printing. `Err` says why not.
 /// Did its owner protect it? Opened with an empty password it looks as if not.
 pub fn protected(b: &[u8]) -> bool {

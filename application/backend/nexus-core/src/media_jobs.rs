@@ -116,7 +116,8 @@ impl JobGate {
         }
     }
 
-    pub fn running(&self) -> usize {
+    #[cfg(test)]
+    fn running(&self) -> usize {
         self.inner.state.lock().map(|s| s.running).unwrap_or(0)
     }
 }
@@ -151,9 +152,6 @@ impl CancelSignal {
         self.0.clone()
     }
 
-    pub fn is_cancelled(&self) -> bool {
-        *self.0.borrow()
-    }
 }
 
 impl CancelHub {

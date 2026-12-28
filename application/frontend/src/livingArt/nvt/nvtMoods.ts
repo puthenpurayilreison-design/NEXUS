@@ -4,7 +4,7 @@
  * into palette, glow, speed and density adjustments. Contrast and UI
  * readability are preserved in every mood.
  */
-import { hexToRgb, mixRgb } from '../laUtils';
+import { hexToRgb } from '../laUtils';
 import type { MoodDef, MoodId, NvtMoodValues } from './nvtTypes';
 
 export const MOODS: Record<MoodId, MoodDef> = {
@@ -131,14 +131,3 @@ export function lerpMood(from: NvtMoodValues, to: NvtMoodValues, t: number, out:
   return out;
 }
 
-/** Convenience for 2D painters that need RGB objects. */
-export function moodRgb(values: NvtMoodValues, which: 'tintA' | 'tintB'): { r: number; g: number; b: number } {
-  const c = values[which];
-  return { r: Math.round(c[0]), g: Math.round(c[1]), b: Math.round(c[2]) };
-}
-
-export function moodMix(values: NvtMoodValues, t = 0.5): { r: number; g: number; b: number } {
-  const a = moodRgb(values, 'tintA');
-  const b = moodRgb(values, 'tintB');
-  return mixRgb(a, b, t);
-}

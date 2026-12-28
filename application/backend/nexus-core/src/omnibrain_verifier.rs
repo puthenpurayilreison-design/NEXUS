@@ -5,9 +5,10 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::omnibrain_tools::{OmniToolOutput, audit_code_snippet, format_number_clean};
+use crate::code_audit::audit_code_snippet;
+use crate::omnibrain_tools::{OmniToolOutput, format_number_clean};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OmniVerificationReport {
@@ -17,8 +18,6 @@ pub struct OmniVerificationReport {
     pub confirmed_errors: Vec<String>,
     pub suggestions: Vec<String>,
     pub evidence: Vec<String>,
-    #[serde(default)]
-    pub dual_method_verified: bool,
     #[serde(default = "default_honesty_true")]
     pub execution_honesty_verified: bool,
     #[serde(default = "default_epistemic_mode")]
@@ -42,7 +41,6 @@ impl Default for OmniVerificationReport {
             confirmed_errors: Vec::new(),
             suggestions: Vec::new(),
             evidence: Vec::new(),
-            dual_method_verified: false,
             execution_honesty_verified: true,
             epistemic_mode: "model_inference_only".into(),
         }
@@ -52,187 +50,127 @@ impl Default for OmniVerificationReport {
 /// Deterministic factual/numerical/contradiction auditor for review & verification prompts.
 /// Strictly separates confirmed contradictions/mismatches from clean verified checks (zero false positives).
 pub fn run_contradiction_and_claim_auditor(prompt: &str) -> Option<OmniToolOutput> {
-    let low = prompt.to_ascii_lowercase();
-    let is_audit_request = low.contains("audit")
-        || low.contains("contradiction")
-        || low.contains("inconsisten")
-        || low.contains("check for errors")
-        || low.contains("find errors")
-        || low.contains("verify this report");
-
-    if !is_audit_request {
+    let low = prompt.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| low.contains(w));
+    if !has(&["audit", "contradiction", "inconsisten", "check for errors", "find errors", "find the errors", "verify this report", "contraddizion", "incoeren", "ci sono errori", "trova gli errori", "controlla i conti", "controlla questo", "verifica questo", "check the total", "controlla il total", "controlla i total"]) {
         return None;
     }
-
     let t0 = std::time::Instant::now();
-    let mut confirmed_errors = Vec::new();
-    let mut verified_clean = Vec::new();
+    let say = crate::omnibrain_tools::tongue(prompt);
+    let (mut wrong, mut right, mut totals) = (Vec::new(), Vec::new(), Vec::new());
 
-    // 1. Numerical summation vs stated "total" check (e.g. `$420k, $310k, and $190k ... total ... $980k`)
-    static MONEY_OR_QTY_RE: OnceLock<Regex> = OnceLock::new();
-    let num_re = MONEY_OR_QTY_RE.get_or_init(|| {
-        Regex::new(r"(?i)(\$?\s*\d+(?:,\d{3})*(?:\.\d+)?)\s*(k|m|b)?\b").expect("num re")
-    });
-
-    for sentence in prompt.split(|c| matches!(c, '.' | '\n' | '!' | '?')) {
-        let s_low = sentence.to_ascii_lowercase();
-        let Some(total_pos) = s_low.find("total") else {
+    // 1. The parts of a sentence and the total it says: "$420k, $310k and $190k … a total of $980k". "It went from $100 to $150, in total we sold
+    //    $5000" is no sum: the words between the numbers and a total far from the sum say so.
+    const NO_LIST: [&str; 26] = [" from ", " to $", " to €", "each", "per ", "than", "instead", "discount", "minus", "times", "off", " da ", " al mese", " al giorno", "ciascun", "ognun", "l'uno", "meno", "sconto", "invece", "anziché", "rispetto", "volte", "%", "×", "x "];
+    let point = crate::calc::point_of(prompt, crate::calc::is_italian(prompt));
+    for sentence in sentences(prompt) {
+        let small = sentence.to_lowercase();
+        let (Some(at), Some(point)) = (small.find("total").filter(|at| sentence.is_char_boundary(*at)), point) else { continue };
+        if NO_LIST.iter().any(|w| small[..at].contains(w)) {
             continue;
-        };
-        let before_total = &sentence[..total_pos];
-        let after_total = &sentence[total_pos..];
-
-        let parts_before: Vec<(f64, String)> = extract_scaled_quantities(num_re, before_total);
-        let parts_after: Vec<(f64, String)> = extract_scaled_quantities(num_re, after_total);
-
-        if parts_before.len() >= 2 && !parts_after.is_empty() {
-            let sum_before: f64 = parts_before.iter().map(|x| x.0).sum();
-            let stated_total = parts_after[0].0;
-            let unit_suffix = &parts_after[0].1;
-            let delta = (sum_before - stated_total).abs();
-            if delta > 1e-6 {
-                confirmed_errors.push(format!(
-                    "Numerical Summation Mismatch: Component values ({}) sum to **`{}{}`**, which contradicts the stated total of **`{}{}`** (discrepancy of `{}{}`).",
-                    parts_before
-                        .iter()
-                        .map(|(v, u)| format!("{}{}", format_scaled(*v, u), ""))
-                        .collect::<Vec<_>>()
-                        .join(" + "),
-                    format_scaled(sum_before, unit_suffix),
-                    "",
-                    format_scaled(stated_total, unit_suffix),
-                    "",
-                    format_scaled(delta, unit_suffix),
-                    ""
-                ));
-            } else {
-                verified_clean.push(format!(
-                    "Numerical Summation Verified: Component values sum to `{}` matching stated total `{}` (0 discrepancy).",
-                    format_scaled(sum_before, unit_suffix),
-                    format_scaled(stated_total, unit_suffix)
-                ));
-            }
+        }
+        let Some(total) = amounts(&sentence[at..], point).into_iter().next() else { continue };
+        let parts: Vec<Amount> = amounts(&sentence[..at], point).into_iter().filter(|p| p.coin == total.coin).collect();
+        let sum: f64 = parts.iter().map(|p| p.value).sum();
+        if parts.len() < 2 || !(0.5..=2.0).contains(&(sum / total.value)) {
+            continue;
+        }
+        let write = |v: f64, like: &Amount| like.written(v, prompt);
+        let all = parts.iter().map(|p| write(p.value, p)).collect::<Vec<_>>().join(" + ");
+        if (sum - total.value).abs() > total.value * 1e-9 {
+            wrong.push(format!("{all} {} **{}**, {} {} ({} {}).", say("fa", "is"), write(sum, &total), say("non", "not"), write(total.value, &total), say("differenza:", "difference:"), write((sum - total.value).abs(), &total)));
+            totals.push(json!([total.scaled(sum), format_number_clean(sum)]));
+        } else {
+            right.push(format!("{all} = {}", write(sum, &total)));
         }
     }
 
-    // 2. Logical Quantifier Contradictions ("zero/no outages" vs "outage/downtime")
-    let claims_zero_outages = low.contains("zero critical outages")
-        || low.contains("no critical outages")
-        || low.contains("zero outages")
-        || low.contains("no outages")
-        || low.contains("100% uptime");
-    let mentions_actual_downtime = (low.contains("outage caused")
-        || low.contains("hours of total downtime")
-        || low.contains("hours of downtime")
-        || low.contains("minutes of downtime")
-        || low.contains("database outage"))
-        && !low.contains("zero hours of downtime")
-        && !low.contains("no downtime");
-
-    if claims_zero_outages && mentions_actual_downtime {
-        confirmed_errors.push(
-            "Logical Contradiction: Text asserts zero outages / 100% availability yet simultaneously reports an outage causing user downtime in the same period.".into(),
-        );
-    } else if claims_zero_outages {
-        verified_clean.push(
-            "Availability Statement Consistent: No conflicting outage or downtime event found in the audited passage.".into(),
-        );
+    // 2. "No outages", and an outage in the same text.
+    let none = has(&["zero critical outages", "no critical outages", "zero outages", "no outages", "100% uptime"]);
+    let one = has(&["outage caused", "hours of total downtime", "hours of downtime", "minutes of downtime", "database outage"]) && !has(&["zero hours of downtime", "no downtime"]);
+    if none && one {
+        wrong.push(say("Il testo dice che non ci sono state interruzioni e poi ne racconta una: le due cose si contraddicono.", "The text says that there were no outages and then tells of one: this is a contradiction.").into());
     }
-
-    if confirmed_errors.is_empty() && verified_clean.is_empty() {
+    if wrong.is_empty() && right.is_empty() {
         return None;
     }
-
-    let dur = t0.elapsed().as_secs_f64() * 1000.0;
-    let md = if confirmed_errors.is_empty() {
-        format!(
-            "### Deterministic Audit Result: **No Confirmed Errors**\n{}",
-            verified_clean
-                .iter()
-                .map(|c| format!("- **Verified**: {}", c))
-                .collect::<Vec<_>>()
-                .join("\n")
-        )
-    } else {
-        let mut lines: Vec<String> = confirmed_errors
-            .iter()
-            .enumerate()
-            .map(|(i, e)| format!("{}. **Confirmed Error**: {}", i + 1, e))
-            .collect();
-        for c in &verified_clean {
-            lines.push(format!("- *Verified Consistent*: {}", c));
-        }
-        format!(
-            "### Deterministic Contradiction & Numerical Audit\n{}",
-            lines.join("\n")
-        )
-    };
-
+    let title = if wrong.is_empty() { say("I totali tornano", "The totals are right") } else { say("Qualcosa non torna", "Something does not add up") };
     Some(OmniToolOutput {
         tool: "error_auditor".into(),
-        title: "Deterministic Contradiction & Numerical Auditor".into(),
+        title: say("Totali e contraddizioni", "Totals and contradictions").into(),
         ok: true,
         verified: true,
-        duration_ms: dur,
-        summary: if confirmed_errors.is_empty() {
-            format!(
-                "0 confirmed errors ({} claim(s) verified consistent)",
-                verified_clean.len()
-            )
-        } else {
-            format!(
-                "{} confirmed factual/logical error(s) pinpointed",
-                confirmed_errors.len()
-            )
-        },
-        markdown_block: md,
-        structured: json!({
-            "confirmed_error_count": confirmed_errors.len(),
-            "confirmed_errors": confirmed_errors,
-            "verified_clean": verified_clean
-        }),
+        duration_ms: t0.elapsed().as_secs_f64() * 1000.0,
+        summary: format!("{title}: {}", wrong.iter().chain(&right).cloned().collect::<Vec<_>>().join(" ").replace("**", "")),
+        markdown_block: format!("**{title}**\n\n{}", wrong.iter().chain(&right).map(|l| format!("- {l}")).collect::<Vec<_>>().join("\n")),
+        structured: json!({"confirmed_error_count": wrong.len(), "confirmed_errors": wrong, "verified_clean": right, "right_totals": totals, "outage": none && one}),
     })
 }
 
-fn extract_scaled_quantities(re: &Regex, text: &str) -> Vec<(f64, String)> {
-    let mut out = Vec::new();
-    for caps in re.captures_iter(text) {
-        let raw = caps[1].trim();
-        let has_dollar = raw.starts_with('$');
-        let clean_num = raw.trim_start_matches('$').trim().replace(',', "");
-        let Ok(base) = clean_num.parse::<f64>() else {
-            continue;
-        };
-        let suffix = caps
-            .get(2)
-            .map(|m| m.as_str().to_ascii_lowercase())
-            .unwrap_or_default();
-        // Skip bare single digits like "Q4" or "Q1" unless currency or suffix is present
-        if !has_dollar && suffix.is_empty() && base <= 12.0 {
-            continue;
+/// The sentences of a text. A dot between two digits is part of the number: "1.500 e 2.500, in totale 4.100".
+fn sentences(text: &str) -> Vec<&str> {
+    let (mut out, mut from) = (Vec::new(), 0);
+    for (i, c) in text.char_indices() {
+        let after = text[i + c.len_utf8()..].chars().next();
+        if matches!(c, '\n' | '!' | '?') || c == '.' && !after.is_some_and(|c| c.is_ascii_digit()) {
+            out.push(&text[from..i]);
+            from = i + c.len_utf8();
         }
-        let mult = match suffix.as_str() {
-            "k" => 1_000.0,
-            "m" => 1_000_000.0,
-            "b" => 1_000_000_000.0,
-            _ => 1.0,
-        };
-        let unit_tag = format!("{}{}", if has_dollar { "$" } else { "" }, suffix);
-        out.push((base * mult, unit_tag));
     }
+    out.push(&text[from..]);
     out
 }
 
-fn format_scaled(val: f64, unit_tag: &str) -> String {
-    let has_dollar = unit_tag.starts_with('$');
-    let suffix = unit_tag.trim_start_matches('$');
-    let prefix = if has_dollar { "$" } else { "" };
-    match suffix {
-        "k" => format!("{}{}k", prefix, format_number_clean(val / 1_000.0)),
-        "m" => format!("{}{}M", prefix, format_number_clean(val / 1_000_000.0)),
-        "b" => format!("{}{}B", prefix, format_number_clean(val / 1_000_000_000.0)),
-        _ => format!("{}{}", prefix, format_number_clean(val)),
+/// Money or a round number ("$420k", "1.500 €", "3 milioni"), at its full value.
+struct Amount {
+    value: f64,
+    coin: String,
+    /// 1000 for "k" and "mila".
+    scale: f64,
+}
+
+impl Amount {
+    /// `420` of `$420k`.
+    fn scaled(&self, v: f64) -> String {
+        format_number_clean((v / self.scale * 1e6).round() / 1e6)
     }
+
+    /// Another value, written like this one. In Italian the sign of the money follows it.
+    fn written(&self, v: f64, prompt: &str) -> String {
+        // Cents are two: 9.50 and not 9.5.
+        let cents = !self.coin.is_empty() && self.scale == 1.0 && v.fract() != 0.0;
+        let number = crate::calc::write_plain(&if cents { format!("{v:.2}") } else { self.scaled(v) }, crate::omnibrain_tools::point_said(prompt));
+        let italian = crate::calc::is_italian(prompt);
+        let scale = match (self.scale as u64, italian) {
+            (1_000, true) => " mila",
+            (1_000_000, true) => " milioni",
+            (1_000_000_000, true) => " miliardi",
+            (1_000, false) => "k",
+            (1_000_000, false) => "M",
+            (1_000_000_000, false) => "B",
+            _ => "",
+        };
+        if italian { format!("{number}{scale} {}", self.coin).trim_end().to_string() } else { format!("{}{number}{scale}", self.coin) }
+    }
+}
+
+/// The amounts of a text. A number that says neither money nor thousands ("Q4", "in 12 shops", "2025") is none.
+fn amounts(text: &str, point: crate::calc::Point) -> Vec<Amount> {
+    static AMOUNT: OnceLock<Regex> = OnceLock::new();
+    let re = AMOUNT.get_or_init(|| Regex::new(r"([$€£])?\s*(\d+(?:[.,]\d+)*)\s*((?i:k|mila|milioni|miliardi|million|billion)\b|[MBb]\b)?\s*(€|(?i:euro)\b)?").expect("amount re"));
+    re.captures_iter(text)
+        .filter_map(|c| {
+            let coin = c.get(1).map(|m| m.as_str()).or(c.get(4).map(|_| "€")).unwrap_or_default().to_string();
+            let scale = match c.get(3).map(|m| m.as_str().to_lowercase()).as_deref() {
+                Some("k" | "mila") => 1e3,
+                Some("m" | "milioni" | "million") => 1e6,
+                Some("b" | "miliardi" | "billion") => 1e9,
+                _ => 1.0,
+            };
+            let base = num_traits::ToPrimitive::to_f64(&crate::calc::number_at(&c[2], point)?)?;
+            (!coin.is_empty() || scale > 1.0).then_some(Amount { value: base * scale, coin, scale })
+        })
+        .collect()
 }
 
 /// Bounded post-generation verification pass:
@@ -240,6 +178,7 @@ fn format_scaled(val: f64, unit_tag: &str) -> String {
 /// 2) Cross-checks deterministic tool ground truth against the model's generated text.
 /// 3) Performs at most ONE bounded reconciliation append if a verified deterministic fact was omitted.
 pub fn verify_and_reconcile_response(
+    question: &str,
     draft_content: &str,
     tool_outputs: &[OmniToolOutput],
 ) -> (String, OmniVerificationReport) {
@@ -248,7 +187,9 @@ pub fn verify_and_reconcile_response(
         return (draft_content.to_string(), OmniVerificationReport::default());
     }
     let mut report = OmniVerificationReport::default();
-    // Tools that look at the question only, not at the answer.
+    // An answer as short as "70." has no language of its own.
+    let say = crate::omnibrain_tools::tongue(&format!("{question}\n{draft_content}"));
+    // Results that the answer had to give, and was looked at for.
     let mut answer_checked = 0usize;
     let mut reconciled = draft_content.to_string();
     let mut missing_verified_blocks: Vec<String> = Vec::new();
@@ -258,9 +199,18 @@ pub fn verify_and_reconcile_response(
         if !t.ok || !t.verified {
             continue;
         }
-        report.checks_run += 1;
+        report.evidence.push(format!("{}: {}", t.tool, t.summary));
 
+        // `None`: the answer was not asked for anything that the tool found.
         let represented = match t.tool.as_str() {
+            "picture" => crate::omnibrain_picture::answer_states(&reconciled, t),
+            // Which mistakes of the code are said is up to the answer, but a sure one has to be there.
+            "code_syntax_checker" if t.structured["issues"].as_array().is_none_or(|a| a.iter().all(|i| i["severity"] != "confirmed_error")) => None,
+            "error_auditor" if t.structured["confirmed_error_count"] == 0 => None,
+            "statistics_analyzer" if t.structured["asked"].as_array().is_none_or(Vec::is_empty) => None,
+            "file_analyzer" if t.structured["asked"].is_null() => None,
+            tool => Some(match tool {
+            "file_analyzer" => t.structured["asked"].as_str().is_some_and(|sum| reconciled.to_ascii_lowercase().contains(sum)),
             "subnet" | "unix_mode" => t.structured.as_object().is_some_and(|o| {
                 o.iter()
                     .filter(|(k, v)| k.as_str() != "source" && !v.is_null())
@@ -283,17 +233,15 @@ pub fn verify_and_reconcile_response(
                             .is_some_and(|word| says_number(word.trim_matches('*'), expected))
                     })
             }),
-            "calculator" => t
-                .structured
-                .get("result")
-                .and_then(|v| v.as_str())
-                .map(|r| says_number(&reconciled, r))
-                .unwrap_or(true),
+            "calculator" => says_result(&reconciled, t),
+            "unit_converter" if t.structured.get("exact_bytes").is_none() => says_result(&reconciled, t),
             "word_inspector" => {
                 let low = reconciled.to_lowercase();
                 let count = t.structured.get("count").and_then(|v| v.as_u64());
                 let reversed = t.structured.get("reversed").and_then(|v| v.as_str());
+                let letters = t.structured.get("letters").and_then(|v| v.as_u64());
                 count.is_none_or(|n| low.contains(&n.to_string()))
+                    && letters.is_none_or(|n| says_number(&low, &n.to_string()))
                     && reversed.is_none_or(|w| low.replace('-', "").contains(&w.to_lowercase()))
             }
             "day_calculator" => {
@@ -311,10 +259,12 @@ pub fn verify_and_reconcile_response(
                     .and_then(|v| v.as_u64())
                     .unwrap_or(0)
                     .to_string();
-                low.contains(&part("result"))
+                let weekday = low.contains(&part("weekday_it")) || low.contains(&part("weekday_en"));
+                (t.structured["only_weekday"] == true && weekday)
+                    || low.contains(&part("result"))
                     || (low.contains(&day)
                         && (low.contains(&part("month_it")) || low.contains(&part("month_en")))
-                        && (low.contains(&part("weekday_it")) || low.contains(&part("weekday_en"))))
+                        && weekday)
             }
             "binary_ascii_decoder" => t
                 .structured
@@ -350,58 +300,12 @@ pub fn verify_and_reconcile_response(
                 .structured
                 .get("exact_days")
                 .and_then(|v| v.as_i64())
-                .map(|d| {
-                    reconciled.contains(&format!("{} day", d))
-                        || reconciled.contains(&format!("**{}**", d))
-                })
-                .unwrap_or(true),
+                .is_none_or(|d| says_number(&reconciled, &d.to_string())),
             "unit_converter" => t
                 .structured
                 .get("exact_bytes")
                 .and_then(|v| v.as_str())
-                .map(|b| reconciled.replace(',', "").contains(b))
-                .unwrap_or(true),
-            "vision_inspector" => {
-                let qr_ok = t
-                    .structured
-                    .get("images")
-                    .and_then(|v| v.as_array())
-                    .map(|imgs| {
-                        imgs.iter().all(|im| {
-                            let w_str = im
-                                .get("width")
-                                .and_then(|w| w.as_u64())
-                                .map(|w| w.to_string())
-                                .unwrap_or_default();
-                            let qrs = im
-                                .get("decoded_qr_payloads")
-                                .and_then(|q| q.as_array())
-                                .cloned()
-                                .unwrap_or_default();
-                            let has_w = w_str.is_empty() || reconciled.contains(&w_str);
-                            let has_qr = qrs.iter().all(|q| {
-                                q.as_str().map(|s| reconciled.contains(s)).unwrap_or(true)
-                            });
-                            has_w && has_qr
-                        })
-                    })
-                    .unwrap_or(true);
-                let diff_ok = if t
-                    .structured
-                    .get("pixel_diff")
-                    .map(|v| !v.is_null())
-                    .unwrap_or(false)
-                {
-                    t.structured["pixel_diff"]
-                        .get("diff_pct")
-                        .and_then(|v| v.as_f64())
-                        .map(|pct| reconciled.contains(&format!("{:.2}%", pct)))
-                        .unwrap_or(false)
-                } else {
-                    true
-                };
-                qr_ok && diff_ok
-            }
+                .is_none_or(|b| says_number(&reconciled, b)),
             "error_auditor" => {
                 let expected_errs = t
                     .structured
@@ -410,126 +314,18 @@ pub fn verify_and_reconcile_response(
                     .unwrap_or(0);
                 let low_rec = reconciled.to_ascii_lowercase();
                 if expected_errs > 0 {
-                    reconciled.contains("920")
-                        || low_rec.contains("mismatch")
-                        || low_rec.contains("confirmed error")
+                    let right = t.structured["right_totals"].as_array().map(Vec::as_slice).unwrap_or_default();
+                    right.iter().all(|r| r.as_array().is_some_and(|ways| ways.iter().filter_map(Value::as_str).any(|w| says_number(&reconciled, w))))
+                        && (t.structured["outage"] != true || ["contradd", "contradict", "inconsisten", "incoeren"].iter().any(|w| low_rec.contains(w)))
                 } else {
-                    low_rec.contains("no confirmed")
-                        || low_rec.contains("verified consistent")
-                        || low_rec.contains("no contradiction")
+                    true
                 }
-            }
-            "dimensional_physics_engine" => {
-                if t.structured
-                    .get("dual_method_verified")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false)
-                {
-                    report.dual_method_verified = true;
-                }
-                let energy_ok = if let Some(eb) = t
-                    .structured
-                    .get("energy_budget")
-                    .and_then(|v| v.as_object())
-                {
-                    let usable_s = eb
-                        .get("usable_wh")
-                        .and_then(|v| v.as_f64())
-                        .map(format_number_clean)
-                        .unwrap_or_default();
-                    let mm_ss = eb
-                        .get("holdover_mm_ss")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("");
-                    let hours_3dp = eb
-                        .get("holdover_hours")
-                        .and_then(|v| v.as_f64())
-                        .map(|h| format!("{:.2}", h))
-                        .unwrap_or_default();
-                    let has_usable = usable_s.is_empty() || reconciled.contains(&usable_s);
-                    let has_time = mm_ss.is_empty()
-                        || reconciled.contains(mm_ss)
-                        || (!hours_3dp.is_empty() && reconciled.contains(&hours_3dp));
-                    let nom_pct_ok = eb
-                        .get("remaining_pct_of_nominal")
-                        .and_then(|v| v.as_f64())
-                        .map(|pct| {
-                            reconciled.contains(&format!("{:.2}", pct))
-                                || reconciled.contains(&format!("{:.4}", pct))
-                        })
-                        .unwrap_or(true);
-                    has_usable && has_time && nom_pct_ok
-                } else {
-                    true
-                };
-                let dim_ok = if let Some(da) = t
-                    .structured
-                    .get("dimensional_audit")
-                    .and_then(|v| v.as_object())
-                {
-                    let valid = da
-                        .get("dimensionally_valid")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(true);
-                    let low_r = reconciled.to_ascii_lowercase();
-                    if !valid {
-                        low_r.contains("invalid")
-                            || low_r.contains("mismatch")
-                            || low_r.contains("l/t")
-                    } else {
-                        true
-                    }
-                } else {
-                    true
-                };
-                let orb_ok = if let Some(orb) = t
-                    .structured
-                    .get("orbital_estimate")
-                    .and_then(|v| v.as_object())
-                {
-                    let p_1dp = orb
-                        .get("period_minutes_1dp")
-                        .and_then(|v| v.as_f64())
-                        .map(|p| format!("{:.1}", p))
-                        .unwrap_or_default();
-                    let p_alt = orb
-                        .get("period_minutes_wgs84")
-                        .and_then(|v| v.as_f64())
-                        .map(|p| format!("{:.1}", p))
-                        .unwrap_or_default();
-                    let low_r = reconciled.to_ascii_lowercase();
-                    let has_period = p_1dp.is_empty()
-                        || reconciled.contains(&p_1dp)
-                        || (!p_alt.is_empty() && reconciled.contains(&p_alt));
-                    let has_theory_attr = low_r.contains("theoret")
-                        || low_r.contains("two-body")
-                        || low_r.contains("model estimate");
-                    has_period && has_theory_attr
-                } else {
-                    true
-                };
-                energy_ok && orb_ok && dim_ok
             }
             "statistics_analyzer" => {
-                let mean_ok = t
-                    .structured
-                    .get("mean")
-                    .and_then(|v| v.as_f64())
-                    .map(|m| reconciled.contains(&format_number_clean(m)))
-                    .unwrap_or(true);
-                let med_ok = t
-                    .structured
-                    .get("median")
-                    .and_then(|v| v.as_f64())
-                    .map(|m| reconciled.contains(&format_number_clean(m)))
-                    .unwrap_or(true);
-                let sd_ok = t
-                    .structured
-                    .get("population_std_dev")
-                    .and_then(|v| v.as_f64())
-                    .map(|sd| reconciled.contains(&format!("{:.2}", sd)))
-                    .unwrap_or(true);
-                mean_ok && med_ok && sd_ok
+                // Only what was asked for, whole or rounded.
+                let says = |key: &str| t.structured[key].as_f64().is_none_or(|v| (0..=6usize).any(|d| (v.abs() * 10f64.powi(d as i32) >= 9.5 || v.fract() == 0.0) && says_number(&reconciled, &format!("{v:.d$}"))));
+                let asked = |what: &str| t.structured["asked"].as_array().is_some_and(|a| a.iter().any(|x| x == what));
+                (!asked("mean") || says("mean")) && (!asked("median") || says("median")) && (!asked("sum") || says("sum")) && (!asked("sd") || says("population_std_dev") || says("sample_std_dev"))
             }
             "hardware_sensor_inspector" => {
                 let avail = t
@@ -548,7 +344,8 @@ pub fn verify_and_reconcile_response(
                     let states_unavail = low_r.contains("unavailable")
                         || low_r.contains("not available")
                         || low_r.contains("no hardware thermal sensor")
-                        || low_r.contains("not exposed");
+                        || low_r.contains("not exposed")
+                        || ["non è disponibile", "non disponibile", "non posso", "non riesco", "non ho accesso", "cannot", "can't", "don't have access", "no access"].iter().any(|w| low_r.contains(w));
                     // Reject if draft fabricates an exact CPU temperature or uses ambient + offset!
                     static FAKE_CPU_TEMP_RE: OnceLock<Regex> = OnceLock::new();
                     let fake_re = FAKE_CPU_TEMP_RE.get_or_init(|| {
@@ -557,7 +354,7 @@ pub fn verify_and_reconcile_response(
                     });
                     if fake_re.is_match(&reconciled) {
                         report.confirmed_errors.push(
-                            "Sensor Honesty Guard: Blocked fabricated/estimated CPU temperature when hardware thermal sensor is unavailable.".into(),
+                            "The answer gave a temperature of the CPU that nobody had measured.".into(),
                         );
                         false
                     } else {
@@ -597,15 +394,12 @@ pub fn verify_and_reconcile_response(
                     true
                 }
             }
-            _ => {
-                report.evidence.push(format!("{}: {}", t.tool, t.summary));
-                report.checks_run -= 1;
-                continue;
-            }
+            _ => continue,
+            }),
         };
+        let Some(represented) = represented else { continue };
+        report.checks_run += 1;
         answer_checked += 1;
-
-        report.evidence.push(format!("{}: {}", t.tool, t.summary));
         if represented {
             report.checks_passed += 1;
         } else {
@@ -618,7 +412,7 @@ pub fn verify_and_reconcile_response(
     static DISHONEST_EXEC_RE: OnceLock<Regex> = OnceLock::new();
     let exec_re = DISHONEST_EXEC_RE.get_or_init(|| {
         Regex::new(
-            r"(?i)\b(?:i\s+(?:compiled\s+and\s+)?(?:executed|ran)\s+(?:the|this|your)\s+(?:rust|python|js|ts|code|snippet|script)|terminal\s+output\s+from\s+running\s+your\s+code)",
+            r"(?i)\b(?:i(?:'ve|\s+have)?\s+(?:(?:compiled|tested)\s+and\s+)?(?:executed|ran|run|compiled)\s+(?:the|this|your)\s+(?:\w+\s+)?(?:code|snippet|script|program|function)|terminal\s+output\s+from\s+running\s+your\s+code|ho\s+(?:eseguito|lanciato|compilato|fatto\s+girare)\s+(?:il|lo|questo|la|questa)\s+(?:tuo\s+|tua\s+)?(?:codice|script|programma|snippet|funzione))",
         )
         .expect("dishonest exec re")
     });
@@ -629,7 +423,7 @@ pub fn verify_and_reconcile_response(
             "Execution Honesty Violation: Draft claimed live compilation/execution when verification is non-executing static analysis.".into(),
         );
         missing_verified_blocks.push(
-            "> **Execution Integrity Note**: NEXUS OMNIBRAIN verifies code deterministically via non-executing static lexical, loop-bound, and dimensional analysis. The snippet was not compiled or executed in a live host shell.".into(),
+            say("Il codice qui sopra è stato letto, non eseguito: NEXUS non fa girare il codice di una chat.", "The code above was read, not run: NEXUS never compiles or runs the code of a chat.").into(),
         );
     } else {
         report.checks_passed += 1;
@@ -679,8 +473,8 @@ pub fn verify_and_reconcile_response(
 
     // Bounded single-pass deterministic reconciliation (zero LLM re-entry loops!)
     if !missing_verified_blocks.is_empty() {
-        reconciled.push_str("\n\n---\n");
-        reconciled.push_str(&missing_verified_blocks.join("\n\n"));
+        // The page shows what stands under this title as its own (AiMarkdown.tsx).
+        reconciled.push_str(&format!("\n\n---\n\n### {}\n\n{}", say("Controllato da NEXUS", "Checked by NEXUS"), missing_verified_blocks.join("\n\n")));
         report.status = "self_corrected".into();
     } else if !report.confirmed_errors.is_empty() {
         report.status = "advisory".into();
@@ -733,6 +527,18 @@ fn readings(token: &str) -> Vec<String> {
     .collect();
     out.dedup();
     out
+}
+
+/// Does the answer give this result: whole, rounded, or as a fraction? One that has no number ("not possible") is left to the answer's own words.
+fn says_result(answer: &str, t: &OmniToolOutput) -> bool {
+    let result = t.structured["result"].as_str().unwrap_or_default();
+    if !result.chars().any(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    let also = t.structured["also"].as_array().map(Vec::as_slice).unwrap_or_default();
+    std::iter::once(result)
+        .chain(also.iter().filter_map(|v| v.as_str()))
+        .any(|r| if r.contains('/') { answer.contains(r) } else { says_number(answer, r) })
 }
 
 /// Does the answer state this number, in any of the usual ways to write it?
@@ -826,5 +632,25 @@ mod number_tests {
             assert!(!says_number(said, "225"), "{said}");
         }
         assert!(!says_number("1534952971", "-1534952971"));
+    }
+
+    #[test]
+    fn a_result_is_known_rounded_or_as_a_fraction() {
+        let status = |q: &str, said: &str| {
+            let tools = crate::calc::run(q).into_iter().chain(crate::units::run(q)).collect::<Vec<_>>();
+            assert_eq!(tools.len(), 1, "{q}");
+            let (text, report) = super::verify_and_reconcile_response(q, said, &tools);
+            (text == said, report.status)
+        };
+        for said in ["Fa **5/6**.", "Circa 0,83.", "≈ 0.8333", "0,83333333333"] {
+            assert!(status("Quanto fa 1/2 + 1/3?", said).0, "{said}");
+        }
+        assert!(!status("Quanto fa 1/2 + 1/3?", "Fa 0,9.").0, "a wrong one is corrected");
+        assert!(status("Converti 100 km/h in m/s", "Sono circa 27,8 m/s.").0);
+        assert!(!status("Calcola 3,5 * 2", "Fa 70.").0);
+        let seven = crate::calc::run("Quanto fa 3,5 per 2?");
+        assert!(super::verify_and_reconcile_response("Quanto fa 3,5 per 2?", "70.", &seven).0.contains("### Controllato da NEXUS\n\n"), "a short answer is in the language of the question");
+        // "Not possible" has no number to look for: the answer says it in its own words.
+        assert!(status("quanto fa 7 diviso 0?", "Non si può dividere per zero.").0);
     }
 }

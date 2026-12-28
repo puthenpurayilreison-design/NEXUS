@@ -1,13 +1,12 @@
 {
   "name": "nexus-frontend",
   "private": true,
-  "version": "1.0.80",
+  "version": "1.0.81",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "tauri": "tauri",
     "prebuild": "node scripts/imgly-assets.mjs"
   },
   "dependencies": {
@@ -48,31 +47,32 @@
     "@fontsource/righteous": "^5.3.1",
     "@fontsource/shrikhand": "^5.3.1",
     "@imgly/background-removal": "^1.7.0",
-    "@tauri-apps/api": "^2.2.0",
     "fabric": "^7.4.0",
     "framer-motion": "^15.0.3",
     "hls.js": "^1.7.5",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@imgly/background-removal-data": "^1.4.5",
     "@noble/ciphers": "^2.5.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "esbuild": "^0.28.2",
     "hash-wasm": "^4.13.0",
     "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
+  },
+  "overrides": {
+    "jsdom": "^31.3.0"
   }
 }

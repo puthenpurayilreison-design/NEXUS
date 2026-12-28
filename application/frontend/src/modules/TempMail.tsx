@@ -23,6 +23,7 @@ import {
   TempMailStateSnapshot,
 } from '../types/nexus';
 import {
+  copyTextToClipboard,
   formatBytes,
   nexusRpc,
   openExternalUrl,
@@ -171,7 +172,8 @@ export const TempMail: React.FC<Props> = ({
   // Sync & adaptive polling state
   const [syncing, setSyncing] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
-  const inFlightSyncRef = useRef<boolean>(false);
+  /** The addresses that are being looked at now. One at a time for all of them left the one just opened without its mail. */
+  const inFlightSyncRef = useRef(new Map<string, Promise<void>>());
   const lastActivityTsRef = useRef<number>(Date.now());
 
   // Inbox filtering & selected message detail
@@ -217,11 +219,11 @@ export const TempMail: React.FC<Props> = ({
   }, []);
 
   const markCopied = useCallback(
-    (key: string, text: string, label: string, sensitive = false) => {
+    async (key: string, text: string, label: string, sensitive = false) => {
       if (sensitive && onCopySensitive) {
         onCopySensitive(text, label);
       } else {
-        navigator.clipboard?.writeText(text).catch(() => {});
+        if (!(await copyTextToClipboard(text))) return notify(`${label} not copied. Select it and copy it by hand.`, 'error');
         notify(`${label} copied.`, 'success');
       }
       setCopiedKey(key);
@@ -236,25 +238,38 @@ export const TempMail: React.FC<Props> = ({
     [notify, onCopySensitive]
   );
 
-  const loadInitialState = useCallback(
-    async (refreshCatalog = false) => {
+  /** Several things ask for the whole state, sometimes together: only the last answer is the state of now. */
+  const stateTurn = useRef(0);
+  const stateRun = useRef<Promise<void>>(Promise.resolve());
+  const readState = useCallback(
+    async (refreshCatalog: boolean) => {
+      const mine = (stateTurn.current += 1);
       setBootError(null);
       try {
         const snap = await nexusRpc<TempMailStateSnapshot>('tempmail_get_state', {
           refresh_providers: refreshCatalog,
         });
+        if (mine !== stateTurn.current) return;
         setActiveMailbox(snap.active_mailbox);
         setMailboxes(snap.mailboxes);
         setMessages(snap.messages);
         setProviders(snap.providers);
         setDomains(snap.domains);
       } catch (err: unknown) {
-        setBootError(err instanceof Error ? err.message : 'Temp Mail did not start.');
+        if (mine === stateTurn.current) setBootError(err instanceof Error ? err.message : 'Temp Mail did not start.');
       } finally {
-        setBootLoading(false);
+        if (mine === stateTurn.current) setBootLoading(false);
       }
     },
     []
+  );
+  /** Whoever waits for the state waits for the newest one. */
+  const loadInitialState = useCallback(
+    async (refreshCatalog = false) => {
+      let run = (stateRun.current = readState(refreshCatalog));
+      for (await run; run !== stateRun.current; await run) run = stateRun.current;
+    },
+    [readState]
   );
 
   useEffect(() => {
@@ -263,11 +278,8 @@ export const TempMail: React.FC<Props> = ({
 
   const openIdRef = useRef<string | null>(null);
   openIdRef.current = activeMailbox?.id ?? null;
-  const syncActiveMailbox = useCallback(
-    async (mailboxId: string, quiet = true) => {
-      if (inFlightSyncRef.current) return;
-      inFlightSyncRef.current = true;
-      if (!quiet) setSyncing(true);
+  const lookAt = useCallback(
+    async (mailboxId: string, quiet: boolean) => {
       try {
         const res = await nexusRpc<{
           mailbox: TempMailMailbox;
@@ -295,6 +307,7 @@ export const TempMail: React.FC<Props> = ({
           refresh_providers: false,
         })
           .then((snap) => {
+            if (openIdRef.current !== mailboxId) return;
             setActiveMailbox(snap.active_mailbox);
             setMailboxes(snap.mailboxes);
           })
@@ -305,12 +318,21 @@ export const TempMail: React.FC<Props> = ({
             'error'
           );
         }
-      } finally {
-        inFlightSyncRef.current = false;
-        if (!quiet) setSyncing(false);
       }
     },
     [notify]
+  );
+  const syncActiveMailbox = useCallback(
+    async (mailboxId: string, quiet = true) => {
+      if (!quiet) setSyncing(true);
+      const all = inFlightSyncRef.current;
+      // Already looking there: "Check now" waits for that answer instead of doing nothing.
+      const now = all.get(mailboxId) ?? lookAt(mailboxId, quiet).finally(() => all.delete(mailboxId));
+      all.set(mailboxId, now);
+      await now;
+      if (!quiet) setSyncing(false);
+    },
+    [lookAt]
   );
 
   // Trigger initial sync when an active mailbox is loaded
@@ -445,11 +467,22 @@ export const TempMail: React.FC<Props> = ({
 
   /** An address that is copied is about to be used: from now on the engine looks for what arrives there. */
   const copyAddress = (key: string, m: TempMailMailbox) => {
-    markCopied(key, m.address, 'Address');
+    void markCopied(key, m.address, 'Address');
     void nexusRpc('tempmail_watch', { mailbox_id: m.id }).catch(() => undefined);
   };
 
   const selectedMessageReqRef = useRef<number>(0);
+  const handleCloseMessage = useCallback(() => {
+    // One that is still coming does not open any more.
+    selectedMessageReqRef.current += 1;
+    setLoadingDetail(false);
+    setSelectedMessageId(null);
+    setMessageDetail(null);
+  }, []);
+  // The mail of an address that is not open any more, or was removed, goes with it.
+  useEffect(() => {
+    if (messageDetail && messageDetail.summary.mailbox_id !== activeMailboxId) handleCloseMessage();
+  }, [messageDetail, activeMailboxId, handleCloseMessage]);
 
   // Open full message detail when user selects an inbox row
   const handleSelectMessage = useCallback(
@@ -485,6 +518,8 @@ export const TempMail: React.FC<Props> = ({
         });
       } catch (err: unknown) {
         if (selectedMessageReqRef.current === reqSeq) {
+          // Nothing is chosen that is not shown: the list said one mail and the reader another.
+          handleCloseMessage();
           notify(
             err instanceof Error ? err.message : 'This mail did not open.',
             'error'
@@ -496,7 +531,7 @@ export const TempMail: React.FC<Props> = ({
         }
       }
     },
-    [notify]
+    [notify, handleCloseMessage]
   );
 
   // "Open the mail" in the island: the address it came to, then the mail.
@@ -544,11 +579,6 @@ export const TempMail: React.FC<Props> = ({
       }),
     [messages],
   );
-
-  const handleCloseMessage = useCallback(() => {
-    setSelectedMessageId(null);
-    setMessageDetail(null);
-  }, []);
 
   // ESC closes the open email detail (never a modal — modals own their own ESC)
   useEffect(() => {
@@ -669,10 +699,9 @@ export const TempMail: React.FC<Props> = ({
           prev.map((m) => ({ ...m, is_active: m.id === res.mailbox.id }))
         );
         setMessages(res.messages);
-        setSelectedMessageId(null);
-        setMessageDetail(null);
+        handleCloseMessage();
         setActiveTab('inbox');
-        syncActiveMailbox(res.mailbox.id, true);
+        void syncActiveMailbox(res.mailbox.id, true);
       } catch (err: unknown) {
         notify(
           err instanceof Error ? err.message : 'This address did not open.',
@@ -680,7 +709,7 @@ export const TempMail: React.FC<Props> = ({
         );
       }
     },
-    [notify, syncActiveMailbox]
+    [notify, syncActiveMailbox, handleCloseMessage]
   );
 
   const handleDeleteMessage = useCallback(
@@ -1150,7 +1179,7 @@ ${htmlPayload}
               ))}
               <div className="tm-now">
                 {lastCode ? (
-                  <button type="button" className="tm-last" data-testid="tempmail-last-code" title="Copy the code" onClick={() => markCopied('last-code', lastCode.top_otp!.code, 'Code', true)}>
+                  <button type="button" className="tm-last" data-testid="tempmail-last-code" title="Copy the code" onClick={() => void markCopied('last-code', lastCode.top_otp!.code, 'Code', true)}>
                     <small>Last code, {lastCode.from_name || lastCode.from_address}</small>
                     <strong>{lastCode.top_otp!.code}</strong>
                     <b>{copyIcon('last-code', 14)} {copiedKey === 'last-code' ? 'Copied' : 'Copy'}</b>
@@ -1207,7 +1236,7 @@ ${htmlPayload}
                           </span>
                         </button>
                         {m.top_otp && (
-                          <button type="button" className="tm-code" data-testid={`tempmail-inline-copy-otp-${m.id}`} title="Copy the code" onClick={() => markCopied(`row-otp-${m.id}`, m.top_otp!.code, 'Code', true)}>
+                          <button type="button" className="tm-code" data-testid={`tempmail-inline-copy-otp-${m.id}`} title="Copy the code" onClick={() => void markCopied(`row-otp-${m.id}`, m.top_otp!.code, 'Code', true)}>
                             {m.top_otp.code} {copyIcon(`row-otp-${m.id}`, 13)}
                           </button>
                         )}
@@ -1242,7 +1271,7 @@ ${htmlPayload}
                         <p>{mail.summary.from_name ? `${mail.summary.from_name}, ${mail.summary.from_address}` : mail.summary.from_address || 'Unknown sender'}</p>
                         <p>{new Date(mail.summary.received_at).toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                       </div>
-                      <button type="button" className="nx-icon-btn" title="Copy the text" aria-label="Copy the text" data-testid="tempmail-copy-body-btn" onClick={() => markCopied('msg-body', mail.text_body || '', 'Text')}>{copyIcon('msg-body', 17)}</button>
+                      <button type="button" className="nx-icon-btn" title="Copy the text" aria-label="Copy the text" data-testid="tempmail-copy-body-btn" onClick={() => void markCopied('msg-body', mail.text_body || '', 'Text')}>{copyIcon('msg-body', 17)}</button>
                       <button type="button" className="nx-icon-btn" title="Delete" aria-label="Delete" data-testid="tempmail-delete-msg-btn" onClick={() => void handleDeleteMessage(mail.summary.id)}><Trash2 size={17} /></button>
                       <button type="button" className="nx-icon-btn tm-close" title="Close" aria-label="Close" data-testid="tempmail-close-detail-btn" onClick={handleCloseMessage}><X size={17} /></button>
                     </header>
@@ -1251,7 +1280,7 @@ ${htmlPayload}
                       <div className="tm-found" data-testid="tempmail-smart-otp-banner">
                         {mail.otp_candidates.length > 1 && mail.otp_candidates[0].confidence === 'ambiguous' && <p>More than one number could be the code.</p>}
                         {(mail.otp_candidates[0]?.confidence === 'ambiguous' ? mail.otp_candidates : mail.otp_candidates.slice(0, 1)).map((c, i) => (
-                          <button key={c.code} type="button" className="tm-big" data-testid={i === 0 ? 'tempmail-copy-otp-btn' : undefined} onClick={() => markCopied(`cand-${c.code}`, c.code, 'Code', true)}>
+                          <button key={c.code} type="button" className="tm-big" data-testid={i === 0 ? 'tempmail-copy-otp-btn' : undefined} onClick={() => void markCopied(`cand-${c.code}`, c.code, 'Code', true)}>
                             <KeyRound size={20} />
                             <span><code data-testid={i === 0 ? 'tempmail-detected-otp-code' : undefined}>{c.code}</code>{c.confidence === 'ambiguous' && <small>{c.context_snippet}</small>}</span>
                             <b>{copyIcon(`cand-${c.code}`)} {copiedKey === `cand-${c.code}` ? 'Copied' : 'Copy'}</b>
@@ -1399,7 +1428,7 @@ ${htmlPayload}
             {inspectedLink.warning && <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>{inspectedLink.warning}</span></div>}
             <code className="md-raw">{inspectedLink.url}</code>
             <footer>
-              <GlassButton variant="ghost" onClick={() => markCopied('inspected-url', inspectedLink.url, 'Link')}>{copyIcon('inspected-url', 15)} Copy</GlassButton>
+              <GlassButton variant="ghost" onClick={() => void markCopied('inspected-url', inspectedLink.url, 'Link')}>{copyIcon('inspected-url', 15)} Copy</GlassButton>
               <GlassButton variant="primary" testId="tempmail-confirm-open-link-btn" onClick={() => { const to = inspectedLink.url; setInspectedLink(null); openExternalUrl(to); }}>Open in the browser</GlassButton>
             </footer>
           </div>

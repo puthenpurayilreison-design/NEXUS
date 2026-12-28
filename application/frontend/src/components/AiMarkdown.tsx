@@ -1,1162 +1,183 @@
-/** The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. */
+/** The answers of NEXUS AI as text: titles, lists, tables, formulas, code to copy, save and try. What the text says is read by utils/markdown.ts;
+ *  here it is only drawn. While an answer is being written only the piece that grows is drawn again. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BarChart3,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Download,
-  ExternalLink,
-  Play,
-  ShieldAlert,
-  ShieldCheck,
-  Table as TableIcon,
-  Terminal,
-} from 'lucide-react';
+import { BarChart3, Check, ChevronDown, ChevronRight, Copy, Download, ExternalLink, Play, ShieldAlert, ShieldCheck, Table as TableIcon, Terminal } from 'lucide-react';
 import { GlassButton, GlassModal, StatusBadge } from './GlassUI';
 import { copyTextToClipboard } from '../api/client';
-import { AiWidget, isWidget, parseWidget } from './AiWidgets';
+import { AiWidget, checkedBy, isWidget, parseWidget } from './AiWidgets';
+import { blocksOf, inlineOf, numbersOf, plainOf, type Block, type Inline } from '../utils/markdown';
+import { mathOf, type MathNode } from '../utils/latex';
 import '../styles/widgets.css';
+import '../styles/answer.css';
 
-interface CodeActionProps {
+interface Tools {
   onSaveSnippet: (code: string, language: string) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-const LATEX_SYMBOLS: Record<string, string> = {
-  '\\alpha': 'α',
-  '\\beta': 'β',
-  '\\gamma': 'γ',
-  '\\delta': 'δ',
-  '\\epsilon': 'ε',
-  '\\theta': 'θ',
-  '\\lambda': 'λ',
-  '\\mu': 'μ',
-  '\\pi': 'π',
-  '\\sigma': 'σ',
-  '\\tau': 'τ',
-  '\\phi': 'φ',
-  '\\omega': 'ω',
-  '\\Delta': 'Δ',
-  '\\Sigma': 'Σ',
-  '\\Omega': 'Ω',
-  '\\infty': '∞',
-  '\\approx': '≈',
-  '\\neq': '≠',
-  '\\leq': '≤',
-  '\\le': '≤',
-  '\\geq': '≥',
-  '\\ge': '≥',
-  '\\pm': '±',
-  '\\times': '×',
-  '\\cdot': '·',
-  '\\div': '÷',
-  '\\sqrt': '√',
-  '\\sum': '∑',
-  '\\prod': '∏',
-  '\\int': '∫',
-  '\\partial': '∂',
-  '\\nabla': '∇',
-  '\\rightarrow': '→',
-  '\\to': '→',
-  '\\Rightarrow': '⇒',
-  '\\leftarrow': '←',
-  '\\leftrightarrow': '↔',
-  '\\in': '∈',
-  '\\notin': '∉',
-  '\\subset': '⊂',
-  '\\subseteq': '⊆',
-  '\\cup': '∪',
-  '\\cap': '∩',
-  '\\forall': '∀',
-  '\\exists': '∃',
-};
-
-function formatMathExpression(raw: string): string {
-  let out = raw.trim();
-  // \frac{a}{b} -> (a)/(b)
-  out = out.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1) / ($2)');
-  out = out.replace(/\\text\{([^{}]+)\}/g, '$1');
-  for (const [k, v] of Object.entries(LATEX_SYMBOLS)) {
-    out = out.split(k).join(v);
-  }
-  return out;
+/** True for a moment after a copy that worked. */
+function useCopied(): [boolean, (text: string) => Promise<boolean>] {
+  const [done, setDone] = useState(false), timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return [done, async (text) => {
+    const ok = await copyTextToClipboard(text).catch(() => false);
+    window.clearTimeout(timer.current); setDone(ok); if (ok) timer.current = window.setTimeout(() => setDone(false), 1800);
+    return ok;
+  }];
 }
 
-const CODE_KEYWORDS = new Set([
-  'const',
-  'let',
-  'var',
-  'function',
-  'return',
-  'async',
-  'await',
-  'import',
-  'from',
-  'export',
-  'default',
-  'interface',
-  'type',
-  'class',
-  'extends',
-  'new',
-  'if',
-  'else',
-  'for',
-  'while',
-  'match',
-  'switch',
-  'case',
-  'break',
-  'continue',
-  'try',
-  'catch',
-  'finally',
-  'throw',
-  'fn',
-  'pub',
-  'struct',
-  'enum',
-  'impl',
-  'trait',
-  'use',
-  'mod',
-  'mut',
-  'ref',
-  'where',
-  'def',
-  'elif',
-  'lambda',
-  'with',
-  'as',
-  'yield',
-  'True',
-  'False',
-  'None',
-  'true',
-  'false',
-  'null',
-  'undefined',
-  'SELECT',
-  'FROM',
-  'WHERE',
-  'INSERT',
-  'UPDATE',
-  'DELETE',
-  'JOIN',
-  'CREATE',
-  'TABLE',
-]);
+/* ---- words ---- */
 
-function highlightCodeLine(line: string, lineIdx: number): React.ReactNode {
-  // Lightweight, deterministic, zero-XSS syntax tokenizer
-  const tokenRegex =
-    /(\/\/.*$|#.*$|--.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_][A-Za-z0-9_]*)\b/g;
+function drawMath(n: MathNode, key?: React.Key): React.ReactElement {
+  const { class: className, ...at } = n.at ?? {};
+  return React.createElement(n.tag, { key, className, ...at }, n.text ?? n.kids?.map(drawMath));
+}
+const Formula = React.memo(function Formula({ src, block = false }: { src: string; block?: boolean }) {
+  const drawn = useMemo(() => { try { return drawMath(mathOf(src, block)); } catch { return null; } }, [src, block]);
+  return drawn ?? <code>{src}</code>;
+});
 
-  const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = tokenRegex.exec(line)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(line.slice(lastIndex, match.index));
-    }
-    const [full, comment, strLit, numLit, ident] = match;
-    const key = `${lineIdx}_${match.index}`;
-    if (comment) {
-      parts.push(
-        <span key={key} className="text-[var(--text-muted)] italic">
-          {comment}
-        </span>
-      );
-    } else if (strLit) {
-      parts.push(
-        <span key={key} className="text-emerald-400">
-          {strLit}
-        </span>
-      );
-    } else if (numLit) {
-      parts.push(
-        <span key={key} className="text-amber-300">
-          {numLit}
-        </span>
-      );
-    } else if (ident && CODE_KEYWORDS.has(ident)) {
-      parts.push(
-        <span key={key} className="text-sky-400 font-semibold">
-          {ident}
-        </span>
-      );
-    } else {
-      parts.push(full);
-    }
-    lastIndex = match.index + full.length;
+const drawInline = (all: Inline[]): React.ReactNode[] => all.map((x, i) => {
+  switch (x.t) {
+    case 'text': return x.s;
+    case 'code': return <code key={i}>{x.s}</code>;
+    case 'math': return <Formula key={i} src={x.s} />;
+    case 'br': return <br key={i} />;
+    case 'link': return x.href ? <a key={i} href={x.href} target="_blank" rel="noopener noreferrer">{drawInline(x.kids)}<ExternalLink aria-hidden="true" /></a> : <React.Fragment key={i}>{drawInline(x.kids)}</React.Fragment>;
+    case 'b': return <strong key={i}>{drawInline(x.kids)}</strong>;
+    case 'i': return <em key={i}>{drawInline(x.kids)}</em>;
+    case 'del': return <del key={i}>{drawInline(x.kids)}</del>;
+    case 'sub': return <sub key={i}>{drawInline(x.kids)}</sub>;
+    case 'sup': return <sup key={i}>{drawInline(x.kids)}</sup>;
+    default: return <mark key={i}>{drawInline(x.kids)}</mark>;
   }
+});
+const Words = React.memo(function Words({ s }: { s: string }) { return <>{drawInline(inlineOf(s))}</>; });
 
-  if (lastIndex < line.length) {
-    parts.push(line.slice(lastIndex));
+/* ---- code ---- */
+
+const KEYWORDS = new Set(`const let var function return async await import from export default interface type class extends implements new if else for while do match switch case break continue try catch finally throw
+  fn pub struct enum impl trait use mod mut ref where def elif lambda with as yield pass raise in is not and or True False None true false null undefined this self static public private protected void int float double
+  char bool string final package namespace using func go defer chan map range then fi done echo end begin SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE JOIN LEFT INNER ON GROUP ORDER BY CREATE TABLE AND OR NOT NULL`.split(/\s+/));
+/** How each language begins a note. Without this "npm i --save" and "#ff8800" were notes too. */
+const HASH = /^(py|python|sh|bash|zsh|shell|console|ps1?|powershell|ya?ml|toml|rb|ruby|r|perl|make|makefile|docker(file)?|nginx|ini|conf|env|elixir|julia)$/i, DASH = /^(sql|mysql|pgsql|postgres(ql)?|sqlite|lua|haskell|hs|ada)$/i, MARKUP = /^(html?|xml|svg|vue|markdown|md)$/i;
+const noteOf = (language: string): string => (HASH.test(language) ? '(?<![^\\s;])#.*$' : DASH.test(language) ? '--.*$' : MARKUP.test(language) ? '<!--.*?(?:-->|$)' : language ? '(?<!:)//.*$|/\\*.*?(?:\\*/|$)' : '(?<!:)//.*$|^\\s*#\\s.*$');
+
+function paint(line: string, note: string): React.ReactNode {
+  const parts: React.ReactNode[] = [], re = new RegExp(`(${note})|("(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(?<![\\w.])(\\d[\\d_]*(?:\\.\\d+)?)\\b|\\b([A-Za-z_]\\w*)\\b`, 'g');
+  let last = 0;
+  for (const m of line.matchAll(re)) {
+    const kind = m[1] ? 'note' : m[2] ? 'text' : m[3] ? 'number' : KEYWORDS.has(m[4]) ? 'word' : null; if (!kind) continue;
+    if (m.index > last) parts.push(line.slice(last, m.index));
+    parts.push(<span key={m.index} data-ink={kind}>{m[0]}</span>); last = m.index + m[0].length;
   }
-  return parts.length > 0 ? parts : line;
+  parts.push(line.slice(last)); return parts;
 }
 
-function isSandboxRunnableLanguage(lang: string): 'js' | 'html' | null {
-  const clean = lang.trim().toLowerCase();
-  if (clean === 'js' || clean === 'javascript') return 'js';
-  if (clean === 'html' || clean === 'svg') return 'html';
-  return null;
-}
-
-const CodeBlockView: React.FC<
-  {
-    language: string;
-    code: string;
-    incomplete?: boolean;
-  } & CodeActionProps
-> = ({ language, code, incomplete = false, onSaveSnippet, onNotify }) => {
-  const [copied, setCopied] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [confirmRunOpen, setConfirmRunOpen] = useState(false);
-  const [sandboxOpen, setSandboxOpen] = useState(false);
-  const [jsLogs, setJsLogs] = useState<{ level: string; text: string }[]>([]);
-  const [jsRunning, setJsRunning] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const codeSentRef = useRef(false);
-  const copyCodeTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyCodeTimerRef.current !== null) {
-        window.clearTimeout(copyCodeTimerRef.current);
-      }
-    };
-  }, []);
-
-  const runnableKind = isSandboxRunnableLanguage(language);
-  const displayLang = language.trim() ? language.trim().toUpperCase() : 'CODE';
-
-  const handleCopy = async () => {
-    try {
-      const ok = await copyTextToClipboard(code);
-      if (!ok) throw new Error('clipboard unavailable');
-      setCopied(true);
-      onNotify('Copied code block to clipboard.', 'info');
-      if (copyCodeTimerRef.current !== null) {
-        window.clearTimeout(copyCodeTimerRef.current);
-      }
-      copyCodeTimerRef.current = window.setTimeout(() => {
-        copyCodeTimerRef.current = null;
-        setCopied(false);
-      }, 1800);
-    } catch {
-      onNotify('Unable to access clipboard.', 'error');
-    }
-  };
-
-  const handleSave = async () => {
+const Code: React.FC<{ language: string; code: string; incomplete: boolean } & Tools> = ({ language, code, incomplete, onSaveSnippet, onNotify }) => {
+  const [copied, copy] = useCopied(), [saving, setSaving] = useState(false), [folded, setFolded] = useState(false), [asking, setAsking] = useState(false), [trying, setTrying] = useState(false);
+  const lines = useMemo(() => code.split('\n'), [code]), note = noteOf(language), name = language ? language.toUpperCase() : 'CODE';
+  const runs = /^(js|javascript)$/i.test(language) ? 'js' : /^(html|svg)$/i.test(language) ? 'html' : null;
+  const drawn = useMemo(() => lines.map((l, i) => <div key={i} className="am-line"><span aria-hidden="true">{i + 1}</span><span>{paint(l, note)}{i < lines.length - 1 ? '\n' : ''}</span></div>), [lines, note]);
+  const save = async () => {
     setSaving(true);
-    try {
-      await onSaveSnippet(code, language);
-      onNotify('Saved code snippet to Downloads/NEXUS/AI-Snippets.', 'success');
-    } catch (e: unknown) {
-      onNotify(e instanceof Error ? e.message : 'Failed to save file.', 'error');
-    } finally {
-      setSaving(false);
-    }
+    try { await onSaveSnippet(code, language); onNotify('Saved in Downloads, NEXUS, AI-Snippets.', 'success'); } catch (e) { onNotify(e instanceof Error ? e.message : 'The code could not be saved.', 'error'); }
+    setSaving(false);
   };
-
-  useEffect(() => {
-    if (!sandboxOpen || runnableKind !== 'js') return;
-    const runToken = `nx_run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    setJsLogs([]);
-    setJsRunning(true);
-
-    const onMessage = (ev: MessageEvent) => {
-      const data = ev.data;
-      if (!data || typeof data !== 'object' || data.token !== runToken) return;
-      if (data.kind === 'log') {
-        setJsLogs((prev) =>
-          [...prev, { level: String(data.level || 'info'), text: String(data.text || '') }].slice(
-            0,
-            100
-          )
-        );
-      } else if (data.kind === 'done') {
-        setJsRunning(false);
-      } else if (data.kind === 'ready' && !codeSentRef.current) {
-        codeSentRef.current = true;
-        iframeRef.current?.contentWindow?.postMessage(
-          { token: runToken, kind: 'run', code },
-          '*'
-        );
-      }
-    };
-
-    codeSentRef.current = false;
-    window.addEventListener('message', onMessage);
-    const timeoutId = window.setTimeout(() => {
-      setJsRunning(false);
-      if (iframeRef.current) {
-        iframeRef.current.srcdoc = '';
-      }
-      setJsLogs((prev) => [
-        ...prev,
-        { level: 'warn', text: 'Sandbox execution stopped after 3.0s safety timeout.' },
-      ]);
-    }, 3000);
-
-    // r24: sandbox moved to a dedicated /sandbox.html page (null-origin iframe,
-    // own permissive CSP) — the parent document keeps its strict hash CSP and
-    // srcdoc frames would inherit it, blocking the runner's inline script.
-    const sandboxSrc = `/sandbox.html?token=${encodeURIComponent(runToken)}`;
-    if (iframeRef.current && iframeRef.current.getAttribute('data-src-for') !== runToken) {
-      iframeRef.current.setAttribute('data-src-for', runToken);
-      iframeRef.current.src = sandboxSrc;
-    }
-
-    return () => {
-      window.removeEventListener('message', onMessage);
-      window.clearTimeout(timeoutId);
-    };
-  }, [sandboxOpen, runnableKind, code]);
-
-  const rawLines = useMemo(() => code.split('\n'), [code]);
-  const lineCount = rawLines.length;
-
-  const highlightedLines = useMemo(() => {
-    return rawLines.map((ln, idx) => (
-      <div key={idx} className="leading-relaxed flex">
-        <span
-          aria-hidden="true"
-          className="select-none w-7 pr-2.5 text-right text-[11px] font-mono text-[var(--text-muted)] shrink-0"
-        >
-          {idx + 1}
-        </span>
-        <span className="flex-1 min-w-0">
-          {highlightCodeLine(ln, idx)}
-          {idx < rawLines.length - 1 ? '\n' : ''}
-        </span>
-      </div>
-    ));
-  }, [rawLines]);
-
-  const htmlPreviewSrcDoc = useMemo(() => {
-    if (runnableKind !== 'html') return '';
-    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline';"><style>body{margin:12px;font-family:system-ui,sans-serif;background:#0b1120;color:#f8fafc;}</style></head><body>${code}</body></html>`;
-  }, [runnableKind, code]);
-
   return (
-    <div
-      data-testid="ai-code-block"
-      data-material-role="solid-fallback"
-      className="my-3 rounded-xl overflow-hidden nexus-code-surface shadow-xs"
-    >
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2 nexus-code-header">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            data-testid="ai-code-collapse-btn"
-            onClick={() => setCollapsed((v) => !v)}
-            className="inline-flex min-h-7 items-center gap-1.5 text-left hover:text-[var(--text-primary)] transition"
-            title={collapsed ? 'Expand code block' : 'Collapse code block'}
-          >
-            {collapsed ? (
-              <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-            )}
-            <Terminal className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
-            <span className="text-[11px] font-mono font-semibold tracking-wider text-[var(--text-secondary)]">
-              {displayLang}
-            </span>
-          </button>
-          <span className="ai-code-lines text-[11px] font-mono px-1.5 py-0.5 rounded-sm bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
-            {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-          </span>
-          {incomplete && <StatusBadge label="Streaming…" tone="accent" pulse />}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="ai-code-copy-btn"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium solid-surface-subtle glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
-            title="Copy code block"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3 h-3 text-emerald-400" />
-                <span className="text-emerald-400">Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3 h-3" />
-                <span>Copy</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            data-testid="ai-code-save-btn"
-            disabled={saving || incomplete}
-            onClick={handleSave}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium solid-surface-subtle glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 transition"
-            title="Save code block to file"
-          >
-            <Download className="w-3 h-3" />
-            <span>Save</span>
-          </button>
-
-          {runnableKind && !incomplete && (
-            <button
-              type="button"
-              data-testid="ai-code-run-btn"
-              onClick={() => setConfirmRunOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium liquid-cta-tinted transition"
-              title="Run inside isolated zero-network browser sandbox"
-            >
-              <Play className="w-3 h-3" />
-              <span>Run Sandbox</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {collapsed ? (
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          className="w-full px-3.5 py-2 text-left text-[11px] font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-[var(--solid-card-subtle)] transition flex items-center justify-between"
-        >
-          <span className="truncate">
-            {rawLines[0]?.trim() || '…'}
-          </span>
-          <span className="shrink-0 ml-3 text-[var(--nexus-accent-ink)]">
-            Expand {lineCount} lines
-          </span>
+    <div data-testid="ai-code-block" className="am-code nexus-code-surface">
+      <div className="am-bar nexus-code-header">
+        <button type="button" className="am-fold" data-testid="ai-code-collapse-btn" aria-expanded={!folded} title={folded ? 'Show the code' : 'Fold the code'} onClick={() => setFolded(!folded)}>
+          {folded ? <ChevronRight /> : <ChevronDown />}<Terminal /><b>{name}</b>
         </button>
-      ) : (
-        <pre className="p-3.5 text-xs font-mono text-[var(--text-code)] overflow-x-auto select-text m-0">
-          <code>{highlightedLines}</code>
-        </pre>
-      )}
+        <span className="am-many ai-code-lines">{lines.length} {lines.length === 1 ? 'line' : 'lines'}</span>
+        {incomplete && <StatusBadge label="Writing…" tone="accent" pulse />}
+        <span className="am-do">
+          <button type="button" data-testid="ai-code-copy-btn" onClick={() => void copy(code).then((ok) => { if (!ok) onNotify('The clipboard cannot be used now.', 'error'); })}>{copied ? <Check data-done /> : <Copy />}<span>{copied ? 'Copied' : 'Copy'}</span></button>
+          <button type="button" data-testid="ai-code-save-btn" disabled={saving || incomplete} onClick={() => void save()}><Download /><span>Save</span></button>
+          {runs && !incomplete && <button type="button" data-testid="ai-code-run-btn" title="Try it in a closed page, without network" onClick={() => setAsking(true)}><Play /><span>Try it</span></button>}
+        </span>
+      </div>
+      {folded
+        ? <button type="button" className="am-folded" onClick={() => setFolded(false)}><span>{lines[0].trim() || '…'}</span><i>Show {lines.length} {lines.length === 1 ? 'line' : 'lines'}</i></button>
+        : <pre><code>{drawn}</code></pre>}
 
-      {/* Explicit Confirmation Modal Before Running Generated Code */}
-      <GlassModal
-        open={confirmRunOpen}
-        title="Run Code in Isolated Sandbox?"
-        subtitle="Explicit user confirmation required before executing AI-generated code"
-        onClose={() => setConfirmRunOpen(false)}
-        maxWidth="max-w-md"
-      >
+      <GlassModal open={asking} title="Try this code?" subtitle="It was written by an AI: read it before you try it." onClose={() => setAsking(false)} maxWidth="max-w-md">
         <div className="space-y-4">
-          <div className="flex items-start gap-3 p-3 rounded-xl tone-warning-badge">
-            <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
-            <div className="text-xs leading-relaxed space-y-1">
-              <div className="font-semibold">Isolated Execution Environment</div>
-              <p>
-                This {displayLang} snippet will run inside a null-origin browser iframe (
-                <code className="font-mono">sandbox=&quot;allow-scripts&quot;</code>) with{' '}
-                <strong>no network access, no filesystem access, and no NEXUS RPC privileges</strong>
-                . Review unfamiliar code before running.
-              </p>
-            </div>
-          </div>
+          <p className="am-warn tone-warning-badge"><ShieldAlert /><span>It runs in a closed page: <strong>no network, no files, nothing of NEXUS</strong>. It stops by itself after three seconds.</span></p>
           <div className="flex justify-end gap-2">
-            <GlassButton variant="ghost" onClick={() => setConfirmRunOpen(false)}>
-              Cancel
-            </GlassButton>
-            <GlassButton
-              variant="primary"
-              testId="ai-code-confirm-run-btn"
-              icon={<Play className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setConfirmRunOpen(false);
-                setSandboxOpen(true);
-              }}
-            >
-              Execute in Sandbox
-            </GlassButton>
+            <GlassButton variant="ghost" onClick={() => setAsking(false)}>Cancel</GlassButton>
+            <GlassButton variant="primary" testId="ai-code-confirm-run-btn" icon={<Play className="w-3.5 h-3.5" />} onClick={() => { setAsking(false); setTrying(true); }}>Try it</GlassButton>
           </div>
         </div>
       </GlassModal>
-
-      {/* Isolated Sandbox Output Modal */}
-      <GlassModal
-        open={sandboxOpen}
-        title={`Sandbox Output (${displayLang})`}
-        subtitle="Null-origin isolated sandbox • Network & Host APIs blocked"
-        onClose={() => setSandboxOpen(false)}
-        maxWidth="max-w-2xl"
-      >
-        {runnableKind === 'js' ? (
-          <div className="space-y-3">
-            <iframe
-              ref={iframeRef}
-              tabIndex={-1}
-              aria-hidden="true"
-              title="Isolated JS Sandbox"
-              sandbox="allow-scripts"
-              className="hidden"
-            />
-            <div
-              data-testid="ai-sandbox-console"
-              className="rounded-xl nexus-code-surface p-3.5 font-mono text-xs min-h-[120px] max-h-72 overflow-y-auto space-y-1.5"
-            >
-              {jsLogs.length === 0 ? (
-                <div className="text-[var(--text-muted)]">
-                  {jsRunning
-                    ? 'Executing in isolated sandbox…'
-                    : 'Execution finished with no console output.'}
-                </div>
-              ) : (
-                jsLogs.map((l, idx) => (
-                  <div
-                    key={idx}
-                    className={
-                      l.level === 'error'
-                        ? 'text-rose-400 whitespace-pre-wrap'
-                        : l.level === 'warn'
-                          ? 'text-amber-300 whitespace-pre-wrap'
-                          : l.level === 'result'
-                            ? 'text-emerald-400 whitespace-pre-wrap'
-                            : 'text-[var(--text-code)] whitespace-pre-wrap'
-                    }
-                  >
-                    {l.text}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        ) : (
-          <iframe
-            title="Isolated HTML/SVG Preview"
-            sandbox="allow-scripts"
-            srcDoc={htmlPreviewSrcDoc}
-            className="w-full h-80 rounded-xl nexus-code-surface"
-          />
-        )}
+      <GlassModal open={trying} title="What it does" subtitle="In a closed page, without network" onClose={() => setTrying(false)} maxWidth="max-w-2xl">
+        {runs === 'js' ? <Tried code={code} /> : <iframe title="Preview" sandbox="allow-scripts" srcDoc={closedPage(code)} className="w-full h-80 rounded-xl nexus-code-surface" />}
       </GlassModal>
     </div>
   );
 };
+/** A page of its own: no network, no way out. */
+const closedPage = (code: string): string => `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline';"><style>body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#fff;color:#111}</style></head><body>${code}</body></html>`;
 
-function sanitizeHref(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim();
-  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) {
-    return trimmed;
-  }
-  return null;
-}
-
-function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[] {
-  const nodes: React.ReactNode[] = [];
-  // Matches: inline code `...`, inline math $...$ or \(...\), links [label](url), bold **...**, strike ~~...~~, italic *...*
-  const inlineRe =
-    /(`[^`\n]+`)|(\\\([^\n]+?\\\)|\$(?!\s)[^$\n]+?(?<!\s)\$)|(\[([^\]\n]+)\]\(([^)\s]+)\))|(\*\*([^*]+)\*\*)|(~~([^~]+)~~)|(\*([^*\n]+)\*)/g;
-
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let idx = 0;
-
-  while ((m = inlineRe.exec(text)) !== null) {
-    if (m.index > last) {
-      nodes.push(text.slice(last, m.index));
-    }
-    const key = `${keyPrefix}_in_${idx++}`;
-    if (m[1]) {
-      nodes.push(
-        <code
-          key={key}
-          className="px-1.5 py-0.5 rounded-md bg-[var(--solid-card-elevated)] border border-[var(--solid-card-border)] font-mono text-[12px] font-medium text-[var(--nexus-accent-ink)]"
-        >
-          {m[1].slice(1, -1)}
-        </code>
-      );
-    } else if (m[2]) {
-      const rawMath = m[2].startsWith('\\(') ? m[2].slice(2, -2) : m[2].slice(1, -1);
-      nodes.push(
-        <span
-          key={key}
-          className="px-1.5 py-0.5 rounded-sm bg-[var(--solid-card-elevated)] border border-[var(--solid-card-border)] font-serif italic text-[13px] text-[var(--text-primary)]"
-        >
-          {formatMathExpression(rawMath)}
-        </span>
-      );
-    } else if (m[3]) {
-      const label = m[4];
-      const safeHref = sanitizeHref(m[5]);
-      if (safeHref) {
-        nodes.push(
-          <a
-            key={key}
-            href={safeHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[var(--nexus-accent-ink)] underline underline-offset-2 hover:opacity-85"
-          >
-            <span>{label}</span>
-            <ExternalLink className="w-3 h-3 inline shrink-0" />
-          </a>
-        );
-      } else {
-        nodes.push(label);
-      }
-    } else if (m[6]) {
-      nodes.push(
-        <strong key={key} className="font-semibold text-[var(--text-primary)]">
-          {renderInlineMarkdown(m[7], `${key}_b`)}
-        </strong>
-      );
-    } else if (m[8]) {
-      nodes.push(
-        <del key={key} className="opacity-70">
-          {m[9]}
-        </del>
-      );
-    } else if (m[10]) {
-      nodes.push(
-        <em key={key} className="italic">
-          {m[11]}
-        </em>
-      );
-    }
-    last = m.index + m[0].length;
-  }
-
-  if (last < text.length) {
-    nodes.push(text.slice(last));
-  }
-  return nodes;
-}
-
-type MdSegment =
-  | { kind: 'code'; language: string; code: string; incomplete: boolean }
-  | { kind: 'math'; expr: string }
-  | { kind: 'markdown'; content: string };
-
-function splitTopLevelBlocks(source: string): MdSegment[] {
-  const segments: MdSegment[] = [];
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
-  let mdBuf: string[] = [];
-  let i = 0;
-
-  const flushMd = () => {
-    if (mdBuf.length > 0) {
-      segments.push({ kind: 'markdown', content: mdBuf.join('\n') });
-      mdBuf = [];
-    }
-  };
-
-  while (i < lines.length) {
-    const line = lines[i];
-    const fenceMatch = line.match(/^\s*```([A-Za-z0-9_+.-]*)\s*$/);
-    if (fenceMatch) {
-      flushMd();
-      const lang = fenceMatch[1] || '';
-      const codeLines: string[] = [];
-      i += 1;
-      let closed = false;
-      while (i < lines.length) {
-        if (/^\s*```\s*$/.test(lines[i])) {
-          closed = true;
-          i += 1;
-          break;
-        }
-        codeLines.push(lines[i]);
-        i += 1;
-      }
-      segments.push({
-        kind: 'code',
-        language: lang,
-        code: codeLines.join('\n'),
-        incomplete: !closed,
-      });
-      continue;
-    }
-
-    // Block math $$ ... $$ or \[ ... \]
-    if (line.trim().startsWith('$$') || line.trim().startsWith('\\[')) {
-      const closer = line.trim().startsWith('$$') ? '$$' : '\\]';
-      const strippedStart = line.trim().slice(2);
-      if (strippedStart.endsWith(closer) && strippedStart.length > closer.length) {
-        flushMd();
-        segments.push({
-          kind: 'math',
-          expr: strippedStart.slice(0, -closer.length),
-        });
-        i += 1;
-        continue;
-      }
-      flushMd();
-      const mathLines: string[] = strippedStart ? [strippedStart] : [];
-      i += 1;
-      while (i < lines.length) {
-        const curTrim = lines[i].trim();
-        if (curTrim.endsWith(closer)) {
-          const before = curTrim.slice(0, -closer.length);
-          if (before) mathLines.push(before);
-          i += 1;
-          break;
-        }
-        mathLines.push(lines[i]);
-        i += 1;
-      }
-      segments.push({ kind: 'math', expr: mathLines.join('\n') });
-      continue;
-    }
-
-    mdBuf.push(line);
-    i += 1;
-  }
-
-  flushMd();
-  return segments;
-}
-
-function renderMarkdownProse(content: string, blockKey: string): React.ReactNode[] {
-  const lines = content.split('\n');
-  const out: React.ReactNode[] = [];
-  let i = 0;
-
-  while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
-    if (!trimmed) {
-      i += 1;
-      continue;
-    }
-
-    // Horizontal rule
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      out.push(
-        <hr
-          key={`${blockKey}_hr_${i}`}
-          className="my-3 border-0 border-t border-[var(--solid-card-border)]"
-        />
-      );
-      i += 1;
-      continue;
-    }
-
-    // Structured OMNIBRAIN Verified Calculation / Telemetry Callout Card
-    const hMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
-    if (hMatch) {
-      const level = hMatch[1].length;
-      const rawTitle = hMatch[2].trim();
-      const isVerifiedSection =
-        (level === 3 || level === 4) &&
-        /^(?:Verified\s|Dual-Method\s|SI\s+Dimensional\s|Hardware\s+Thermal\s|Static\s+Code\s+Audit|Native\s+Optical)/i.test(
-          rawTitle
-        );
-
-      if (isVerifiedSection) {
-        let j = i + 1;
-        while (j < lines.length && lines[j].trim() === '') j += 1;
-        const bulletRows: string[] = [];
-        while (j < lines.length && /^\s*[-*+]\s+/.test(lines[j])) {
-          bulletRows.push(lines[j].replace(/^\s*[-*+]\s+/, ''));
-          j += 1;
-        }
-        if (bulletRows.length > 0) {
-          out.push(
-            <div
-              key={`${blockKey}_vcard_${i}`}
-              data-testid="ai-verified-callout"
-              className="my-3 rounded-2xl border border-[var(--solid-card-border)] bg-[var(--solid-card-subtle)] overflow-hidden"
-            >
-              <div className="px-3.5 py-2 bg-[var(--solid-card-elevated)] border-b border-[var(--solid-card-border)] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <ShieldCheck className="w-4 h-4 text-[var(--status-success-text)] shrink-0" />
-                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                    {renderInlineMarkdown(rawTitle, `${blockKey}_vtitle_${i}`)}
-                  </span>
-                </div>
-                <span className="px-2 py-0.5 rounded-md tone-success-badge text-[11px] font-mono font-semibold shrink-0">
-                  VERIFIED
-                </span>
-              </div>
-              <div className="p-3.5 space-y-1.5 text-[13px]">
-                {bulletRows.map((rowText, bIdx) => {
-                  const kvMatch = rowText.match(/^\*\*([^*]+)\*\*\s*:\s*(.+)$/);
-                  if (kvMatch) {
-                    return (
-                      <div
-                        key={bIdx}
-                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1 border-b last:border-b-0 border-[var(--border-subtle)]"
-                      >
-                        <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                          {renderInlineMarkdown(kvMatch[1], `${blockKey}_vk_${i}_${bIdx}`)}
-                        </span>
-                        <span className="text-xs sm:text-[13px] text-[var(--text-primary)] tabular-nums text-right">
-                          {renderInlineMarkdown(kvMatch[2], `${blockKey}_vv_${i}_${bIdx}`)}
-                        </span>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={bIdx} className="text-xs sm:text-[13px] text-[var(--text-secondary)] leading-relaxed">
-                      {renderInlineMarkdown(rowText, `${blockKey}_vb_${i}_${bIdx}`)}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-          i = j;
-          continue;
-        }
-      }
-
-      const body = renderInlineMarkdown(rawTitle, `${blockKey}_h_${i}`);
-      const cls =
-        level === 1
-          ? 'text-lg font-bold tracking-tight mt-4 mb-2 pb-1.5 border-b border-[var(--solid-card-border)] text-[var(--text-primary)]'
-          : level === 2
-            ? 'text-base font-bold tracking-tight mt-4 mb-2 text-[var(--text-primary)]'
-            : level === 3
-              ? 'text-[14px] font-semibold mt-3.5 mb-1.5 text-[var(--text-primary)]'
-              : 'text-xs font-semibold uppercase tracking-wider mt-3 mb-1 text-[var(--text-secondary)]';
-      out.push(
-        <div key={`${blockKey}_hd_${i}`} role="heading" aria-level={level} className={cls}>
-          {body}
-        </div>
-      );
-      i += 1;
-      continue;
-    }
-
-    // Markdown Table (with Data-Grounded Table <-> Proportional Chart Toggle)
-    if (
-      trimmed.includes('|') &&
-      i + 1 < lines.length &&
-      /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
-    ) {
-      const parseRow = (r: string) =>
-        r
-          .trim()
-          .replace(/^\|/, '')
-          .replace(/\|$/, '')
-          .split('|')
-          .map((c) => c.trim());
-
-      const headers = parseRow(lines[i]);
-      i += 2; // skip header + separator
-      const rows: string[][] = [];
-      while (i < lines.length && lines[i].trim().includes('|')) {
-        rows.push(parseRow(lines[i]));
-        i += 1;
-      }
-      out.push(
-        <GroundedDataTableView
-          key={`${blockKey}_tbl_${i}`}
-          headers={headers}
-          rows={rows}
-          blockKey={`${blockKey}_tbl_${i}`}
-        />
-      );
-      continue;
-    }
-
-    // Blockquote
-    if (trimmed.startsWith('>')) {
-      const quoteLines: string[] = [];
-      while (i < lines.length && lines[i].trim().startsWith('>')) {
-        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
-        i += 1;
-      }
-      out.push(
-        <blockquote
-          key={`${blockKey}_bq_${i}`}
-          className="my-3 pl-3.5 pr-3 py-2 border-l-2 border-[var(--nexus-accent)] text-[13px] leading-relaxed text-[var(--text-secondary)] italic bg-[var(--solid-card-subtle)] rounded-r-xl max-w-[78ch]"
-        >
-          {renderInlineMarkdown(quoteLines.join(' '), `${blockKey}_bqi_${i}`)}
-        </blockquote>
-      );
-      continue;
-    }
-
-    // Unordered list
-    if (/^\s*[-*+]\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
-        i += 1;
-      }
-      out.push(
-        <ul
-          key={`${blockKey}_ul_${i}`}
-          className="my-2.5 pl-5 list-disc space-y-1.5 text-[14px] text-[var(--text-secondary)] max-w-[78ch] marker:text-[var(--nexus-accent-ink)]"
-        >
-          {items.map((it, idx) => (
-            <li key={idx} className="leading-[1.68]">
-              {renderInlineMarkdown(it, `${blockKey}_uli_${i}_${idx}`)}
-            </li>
-          ))}
-        </ul>
-      );
-      continue;
-    }
-
-    // Ordered list
-    if (/^\s*\d+\.\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
-        i += 1;
-      }
-      out.push(
-        <ol
-          key={`${blockKey}_ol_${i}`}
-          className="my-2.5 pl-5 list-decimal space-y-1.5 text-[14px] text-[var(--text-secondary)] max-w-[78ch] marker:text-[var(--nexus-accent-ink)] marker:font-semibold"
-        >
-          {items.map((it, idx) => (
-            <li key={idx} className="leading-[1.68]">
-              {renderInlineMarkdown(it, `${blockKey}_oli_${i}_${idx}`)}
-            </li>
-          ))}
-        </ol>
-      );
-      continue;
-    }
-
-    // Standard paragraph (coalesce consecutive plain lines)
-    const paraLines: string[] = [line];
-    i += 1;
-    while (
-      i < lines.length &&
-      lines[i].trim() !== '' &&
-      !/^(#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s?|---|\*\*\*)/.test(lines[i].trim()) &&
-      !(
-        lines[i].includes('|') &&
-        i + 1 < lines.length &&
-        /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
-      )
-    ) {
-      paraLines.push(lines[i]);
-      i += 1;
-    }
-
-    out.push(
-      <p
-        key={`${blockKey}_p_${i}`}
-        className="my-2.5 text-[14px] leading-[1.7] max-w-[78ch] text-[var(--text-primary)] whitespace-pre-wrap break-words"
-      >
-        {renderInlineMarkdown(paraLines.join('\n'), `${blockKey}_pi_${i}`)}
-      </p>
-    );
-  }
-
-  return out;
-}
-
-function parseGroundedMetricCell(raw: string): number | null {
-  const clean = raw
-    .replace(/[*`~$€£]/g, '')
-    .replace(/,/g, '')
-    .trim();
-  const m = clean.match(
-    /^(-?\d+(?:\.\d+)?)\s*(%|k|m|b|wh|kwh|w|ms|s|min|h|gb|mb|gib|mib|°c)?$/i
-  );
-  if (!m) return null;
-  let val = Number(m[1]);
-  if (!Number.isFinite(val)) return null;
-  const suffix = (m[2] || '').toLowerCase();
-  if (suffix === 'k') val *= 1_000;
-  else if (suffix === 'm') val *= 1_000_000;
-  else if (suffix === 'b') val *= 1_000_000_000;
-  return val;
-}
-
-const GroundedDataTableView: React.FC<{
-  headers: string[];
-  rows: string[][];
-  blockKey: string;
-}> = ({ headers, rows, blockKey }) => {
-  const [view, setView] = useState<'table' | 'chart'>('table');
-  const [copiedCsv, setCopiedCsv] = useState(false);
-
-  const chartSpec = useMemo(() => {
-    if (rows.length < 2 || headers.length < 2) return null;
-    for (let col = 1; col < headers.length; col++) {
-      const parsed = rows.map((r) => parseGroundedMetricCell(r[col] || ''));
-      if (parsed.every((v) => v !== null)) {
-        const nums = parsed as number[];
-        const maxAbs = Math.max(...nums.map((n) => Math.abs(n)), 1e-9);
-        return {
-          valueColIdx: col,
-          metricHeader: headers[col],
-          labelHeader: headers[0],
-          maxAbs,
-          points: rows.map((r, idx) => ({
-            label: (r[0] || `#${idx + 1}`).replace(/[*`]/g, ''),
-            rawDisplay: (r[col] || '').replace(/[*`]/g, ''),
-            numeric: nums[idx],
-          })),
-        };
-      }
-    }
-    return null;
-  }, [headers, rows]);
-
-  const copyCsvTimerRef = useRef<number | null>(null);
+/** Runs the code in sandbox.html (a page with rules of its own: this one never runs what is written in it) and shows what it says, for three seconds. */
+const Tried: React.FC<{ code: string }> = ({ code }) => {
+  const [said, setSaid] = useState<{ level: string; text: string }[]>([]), [state, setState] = useState<'running' | 'done' | 'stopped'>('running');
+  const [token] = useState(() => `nx_run_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`), frame = useRef<HTMLIFrameElement>(null);
+  const [open, setOpen] = useState(true);
   useEffect(() => {
-    return () => {
-      if (copyCsvTimerRef.current !== null) {
-        window.clearTimeout(copyCsvTimerRef.current);
-      }
+    let sent = false, done = false;
+    const hear = (e: MessageEvent) => {
+      const d = e.data as { token?: string; kind?: string; level?: string; text?: string } | null; if (!d || d.token !== token || e.source !== frame.current?.contentWindow) return;
+      if (d.kind === 'log') setSaid((all) => (all.length < 100 ? [...all, { level: String(d.level || 'info'), text: String(d.text ?? '') }] : all));
+      else if (d.kind === 'done') { done = true; setState('done'); } else if (d.kind === 'ready' && !sent) { sent = true; frame.current?.contentWindow?.postMessage({ token, kind: 'run', code }, '*'); }
     };
-  }, []);
-
-  const copyCsv = async () => {
-    const esc = (s: string) => `"${s.replace(/[*`]/g, '').replace(/"/g, '""')}"`;
-    const csv = [
-      headers.map(esc).join(','),
-      ...rows.map((r) => headers.map((_, i) => esc(r[i] || '')).join(',')),
-    ].join('\n');
-    try {
-      const ok = await copyTextToClipboard(csv);
-      if (!ok) throw new Error('clipboard unavailable');
-      setCopiedCsv(true);
-      if (copyCsvTimerRef.current !== null) {
-        window.clearTimeout(copyCsvTimerRef.current);
-      }
-      copyCsvTimerRef.current = window.setTimeout(() => {
-        copyCsvTimerRef.current = null;
-        setCopiedCsv(false);
-      }, 1600);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
+    window.addEventListener('message', hear);
+    // What has finished may still have something to say later (a timer): it is heard until the end, and then closed without a word.
+    const end = window.setTimeout(() => { setOpen(false); if (!done) setState('stopped'); }, 3000);
+    return () => { window.removeEventListener('message', hear); window.clearTimeout(end); };
+  }, [code, token]);
   return (
-    <div
-      data-testid="ai-markdown-table"
-      className="my-3.5 overflow-hidden rounded-xl solid-surface-subtle"
-    >
-      <div className="px-3 py-1.5 bg-[var(--solid-card-elevated)] border-b border-[var(--solid-card-border)] flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold text-[var(--text-muted)] truncate">
-          {headers[0] || 'Structured Data'} ({rows.length} rows)
-        </span>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {chartSpec && (
-            <div
-              data-testid="ai-table-chart-toggle"
-              className="liquid-segmented-strip inline-flex items-center p-0.5 rounded-lg"
-            >
-              <button
-                type="button"
-                onClick={() => setView('table')}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold transition ${
-                  view === 'table'
-                    ? 'liquid-active-pill text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <TableIcon className="w-3 h-3" />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('chart')}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold transition ${
-                  view === 'chart'
-                    ? 'liquid-active-pill text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <BarChart3 className="w-3 h-3" />
-                <span>Chart</span>
-              </button>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={copyCsv}
-            title="Copy table as CSV"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg glass-hover text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          >
-            {copiedCsv ? (
-              <Check className="w-3 h-3 text-emerald-400" />
-            ) : (
-              <Copy className="w-3 h-3" />
-            )}
-            <span>{copiedCsv ? 'Copied' : 'CSV'}</span>
-          </button>
-        </div>
+    <>
+      {open && <iframe ref={frame} tabIndex={-1} aria-hidden="true" title="Closed page" sandbox="allow-scripts" className="hidden" src={`/sandbox.html?token=${encodeURIComponent(token)}`} />}
+      <div data-testid="ai-sandbox-console" className="am-said nexus-code-surface">
+        {said.map((l, i) => <div key={i} data-level={l.level}>{l.text}</div>)}
+        {!said.length && state !== 'stopped' && <div data-level="quiet">{state === 'running' ? 'Running…' : 'It finished without writing anything.'}</div>}
+        {state === 'stopped' && <div data-level="warn">Stopped: it did not finish in three seconds.</div>}
       </div>
+    </>
+  );
+};
 
-      {view === 'chart' && chartSpec ? (
-        <div data-testid="ai-grounded-chart" className="p-4 space-y-2.5">
-          <div className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center justify-between">
-            <span>{chartSpec.labelHeader}</span>
-            <span>{chartSpec.metricHeader} (Grounded Values Only)</span>
-          </div>
-          {chartSpec.points.map((pt, idx) => {
-            const pct = Math.max(
-              3,
-              Math.min(100, (Math.abs(pt.numeric) / chartSpec.maxAbs) * 100)
-            );
-            return (
-              <div key={idx} className="space-y-1">
-                <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
-                  <span className="font-medium text-[var(--text-primary)] truncate">
-                    {pt.label}
-                  </span>
-                  <span className="font-bold text-[var(--nexus-accent-ink)] shrink-0">
-                    {pt.rawDisplay}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full glass-track overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      pt.numeric < 0 ? 'bg-rose-500' : 'bg-[var(--nexus-accent)]'
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+/* ---- tables ---- */
+
+const Grid: React.FC<{ head: string[]; align: (string | null)[]; rows: string[][] }> = ({ head, align, rows }) => {
+  const [chart, setChart] = useState(false), [copied, copy] = useCopied();
+  /** The first column that is all numbers of the same kind. */
+  const drawn = useMemo(() => {
+    for (let c = 1; c < head.length && rows.length > 1; c += 1) { const n = numbersOf(rows.map((r) => r[c] ?? '')); if (n) return { c, n, most: Math.max(...n.map(Math.abs), 1e-9) }; }
+    return null;
+  }, [head, rows]);
+  const csv = () => [head, ...rows].map((r) => head.map((_, i) => `"${plainOf(r[i] ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  return (
+    <div data-testid="ai-markdown-table" className="am-table solid-surface-subtle">
+      <div className="am-bar">
+        <span className="am-many">{rows.length} {rows.length === 1 ? 'row' : 'rows'}</span>
+        <span className="am-do">
+          {drawn && <button type="button" data-testid="ai-table-chart-toggle" aria-pressed={chart} onClick={() => setChart(!chart)}>{chart ? <TableIcon /> : <BarChart3 />}<span>{chart ? 'Table' : 'Chart'}</span></button>}
+          <button type="button" title="Copy the table for a spreadsheet" onClick={() => void copy(csv())}>{copied ? <Check data-done /> : <Copy />}<span>{copied ? 'Copied' : 'CSV'}</span></button>
+        </span>
+      </div>
+      {chart && drawn ? (
+        <div data-testid="ai-grounded-chart" className="am-chart">
+          <p><span><Words s={head[0]} /></span><span><Words s={head[drawn.c]} /></span></p>
+          {rows.map((r, i) => <div key={i}><span><Words s={r[0] || `${i + 1}`} /></span><b><Words s={r[drawn.c]} /></b><i data-below={drawn.n[i] < 0 || undefined} style={{ '--w': `${Math.max(drawn.n[i] ? 1.5 : 0, (Math.abs(drawn.n[i]) / drawn.most) * 100)}%` } as React.CSSProperties} /></div>)}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs sm:text-[13px] border-collapse tabular-nums">
-            <thead className="bg-[var(--solid-card-subtle)] text-[var(--text-primary)]">
-              <tr>
-                {headers.map((h, hIdx) => (
-                  <th
-                    key={hIdx}
-                    className="px-3.5 py-2 text-left font-semibold border-b border-[var(--solid-card-border)]"
-                  >
-                    {renderInlineMarkdown(h, `${blockKey}_th_${hIdx}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--solid-card-border)]">
-              {rows.map((r, rIdx) => (
-                <tr
-                  key={rIdx}
-                  className="hover:bg-[var(--mat-interactive-hover-bg)] transition-colors"
-                >
-                  {headers.map((_, cIdx) => (
-                    <td
-                      key={cIdx}
-                      className="px-3.5 py-2 text-[var(--text-secondary)] leading-relaxed"
-                    >
-                      {renderInlineMarkdown(r[cIdx] || '', `${blockKey}_td_${rIdx}_${cIdx}`)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
+        <div className="am-wide">
+          <table>
+            <thead><tr>{head.map((h, i) => <th key={i} data-to={align[i] ?? undefined}><Words s={h} /></th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{head.map((_, k) => <td key={k} data-to={align[k] ?? undefined}><Words s={r[k] ?? ''} /></td>)}</tr>)}</tbody>
           </table>
         </div>
       )}
@@ -1164,55 +185,62 @@ const GroundedDataTableView: React.FC<{
   );
 };
 
-export const AiMarkdown: React.FC<
-  {
-    content: string;
-    /** Summaries of the verified tool results of this answer, for the "checked" marks. */
-    verified?: string[];
-  } & CodeActionProps
-> = React.memo(({ content, onSaveSnippet, onNotify, verified }) => {
-  const segments = useMemo(() => splitTopLevelBlocks(content), [content]);
+/* ---- the pieces ---- */
 
+const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+type PieceProps = { b: Block; next?: Block; verified: string[] } & Tools;
+
+/** The title over what NEXUS adds to an answer that said something else, or left it out (omnibrain_verifier.rs). */
+const OWN = /^(?:Checked by NEXUS|Controllato da NEXUS)$/;
+
+/** The same in the conversations of older versions ("### Verified Unit Conversion", with its points): shown as checked only if a result of this answer
+ *  says the same thing. A model that only writes the word gets a title like any other. */
+const CHECKED = /^(?:(?:Byte-)?Verified|Static Code Audit|Native Optical|Hardware Thermal)\b/i;
+export const isChecked = (b: Block, next: Block | undefined, verified: string[]): next is Extract<Block, { kind: 'list' }> =>
+  b.kind === 'title' && b.level >= 3 && CHECKED.test(b.text) && next?.kind === 'list' && !next.ordered && next.items.some((it) => it.blocks.some((x) => x.kind === 'text' && [...x.text.matchAll(/`([^`]+)`|\*\*([^*`]+)\*\*(?!:)/g)].some((m) => checkedBy(verified, (m[1] ?? m[2]).trim()))));
+
+const Piece: React.FC<PieceProps> = React.memo(function Piece({ b, next, verified, ...tools }) {
+  switch (b.kind) {
+    case 'code': {
+      if (isWidget(b.language)) {
+        if (b.incomplete) return <div className="aw aw-wait" data-testid="ai-widget-drawing" aria-label="Drawing" />;
+        const value = parseWidget(b.language, b.code); if (value) return <AiWidget lang={b.language.toLowerCase() as never} value={value} verified={verified} />;
+      }
+      return <Code language={b.language} code={b.code} incomplete={b.incomplete} {...tools} />;
+    }
+    case 'math': return <div className="am-math"><Formula src={b.expr} block /></div>;
+    case 'rule': return <hr />;
+    case 'title': {
+      if (isChecked(b, next, verified)) return <div data-testid="ai-verified-callout" className="am-checked"><p><ShieldCheck /><b><Words s={b.text.replace(/^(?:Byte-)?Verified /i, '')} /></b><span className="tone-success-badge">Checked</span></p><Pieces all={[next]} verified={verified} {...tools} /></div>;
+      const H = `h${Math.min(6, b.level + 2)}` as 'h3'; return <H data-level={b.level}><Words s={b.text} /></H>;
+    }
+    case 'table': return <Grid head={b.head} align={b.align} rows={b.rows} />;
+    case 'quote': return <blockquote><Pieces all={b.blocks} verified={verified} {...tools} /></blockquote>;
+    case 'list': {
+      const items = b.items.map((it, i) => <li key={i} data-done={it.done ?? undefined}>{it.done !== null && <span className="am-tick" role="img" aria-label={it.done ? 'Done' : 'To do'}>{it.done && <Check />}</span>}<Pieces all={it.blocks} verified={verified} {...tools} /></li>);
+      return b.ordered ? <ol start={b.start}>{items}</ol> : <ul>{items}</ul>;
+    }
+    default: return <p><Words s={b.text} /></p>;
+  }
+}, (a, z) => same(a.b, z.b) && same(a.next, z.next) && same(a.verified, z.verified));
+
+const Pieces: React.FC<{ all: Block[]; verified: string[] } & Tools> = ({ all, ...rest }) => (
+  <>{all.map((b, i) => (i > 0 && isChecked(all[i - 1], b, rest.verified) ? null : <Piece key={i} b={b} next={b.kind === 'title' ? all[i + 1] : undefined} {...rest} />))}</>
+);
+
+const NONE: string[] = [];
+export const AiMarkdown: React.FC<{ content: string; /** summaries of the verified tool results of this answer, for the "checked" marks */ verified?: string[]; /** NEXUS put something right at the end */ corrected?: boolean } & Tools> = React.memo(({ content, verified = NONE, corrected = false, onSaveSnippet, onNotify }) => {
+  const all = useMemo(() => blocksOf(content), [content]);
+  // Only when NEXUS says that it added something: a model can write these words too.
+  const own = corrected ? all.map((b) => b.kind === 'title' && OWN.test(b.text)).lastIndexOf(true) : -1, title = all[own];
+  // The pieces keep these for as long as they live, and always call the ones of now.
+  const now = useRef({ onSaveSnippet, onNotify }); now.current = { onSaveSnippet, onNotify };
+  const [tools] = useState<Tools>(() => ({ onSaveSnippet: (code, l) => now.current.onSaveSnippet(code, l), onNotify: (m, t) => now.current.onNotify(m, t) }));
+  if (title?.kind !== 'title') return <div className="am"><Pieces all={all} verified={verified} {...tools} /></div>;
   return (
-    <div className="space-y-1 min-w-0">
-      {segments.map((seg, idx) => {
-        if (seg.kind === 'code' && isWidget(seg.language)) {
-          if (seg.incomplete) {
-            return <div key={`seg_w_${idx}`} className="aw aw-wait" data-testid="ai-widget-drawing" aria-label="Drawing" />;
-          }
-          const value = parseWidget(seg.language, seg.code);
-          if (value) {
-            return <AiWidget key={`seg_w_${idx}`} lang={seg.language.toLowerCase() as never} value={value} verified={verified} />;
-          }
-        }
-        if (seg.kind === 'code') {
-          return (
-            <CodeBlockView
-              key={`seg_code_${idx}`}
-              language={seg.language}
-              code={seg.code}
-              incomplete={seg.incomplete}
-              onSaveSnippet={onSaveSnippet}
-              onNotify={onNotify}
-            />
-          );
-        }
-        if (seg.kind === 'math') {
-          return (
-            <div
-              key={`seg_math_${idx}`}
-              className="my-2.5 px-4 py-2.5 rounded-xl bg-[var(--solid-card-elevated)] border border-[var(--solid-card-border)] font-serif italic text-sm text-[var(--text-primary)] overflow-x-auto text-center"
-            >
-              {formatMathExpression(seg.expr)}
-            </div>
-          );
-        }
-        return (
-          <React.Fragment key={`seg_md_${idx}`}>
-            {renderMarkdownProse(seg.content, `b${idx}`)}
-          </React.Fragment>
-        );
-      })}
+    <div className="am">
+      <Pieces all={all.slice(0, all[own - 1]?.kind === 'rule' ? own - 1 : own)} verified={verified} {...tools} />
+      <div data-testid="ai-verified-callout" className="am-checked"><p><ShieldCheck /><b>{title.text}</b></p><div><Pieces all={all.slice(own + 1)} verified={verified} {...tools} /></div></div>
     </div>
   );
 });

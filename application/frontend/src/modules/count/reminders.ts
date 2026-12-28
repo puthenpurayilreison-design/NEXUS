@@ -14,7 +14,7 @@ interface News {
   reached: boolean;
 }
 
-export { systemState, tellSystem, type SystemState } from '../../utils/system';
+export { systemState, tellSystem } from '../../utils/system';
 
 const HOUR = 3_600_000;
 const told = new Set<string>();

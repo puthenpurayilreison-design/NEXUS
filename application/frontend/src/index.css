@@ -25,16 +25,6 @@
   --radius-xl: 14px;
   --radius-2xl: 20px;
   --radius-3xl: 28px;
-
-  --radius-nexus-xs: var(--nexus-radius-xs);
-  --radius-nexus-sm: var(--nexus-radius-sm);
-  --radius-nexus-md: var(--nexus-radius-md);
-  --radius-nexus-lg: var(--nexus-radius-lg);
-  --radius-nexus-xl: var(--nexus-radius-xl);
-
-  --shadow-nexus-glass: var(--glass-shadow);
-  --shadow-nexus-solid: var(--solid-shadow);
-  --shadow-nexus-elevated: var(--solid-shadow-elevated);
 }
 
 /*

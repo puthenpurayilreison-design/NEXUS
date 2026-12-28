@@ -2,76 +2,19 @@
 //   node ui.mjs [sizes] [themes] [pages]     then: python3 ui_contrast.py
 // Finds: things outside the edge, cut text, texts one over the other, buttons without a
 // name, buttons too small, letters too small. ui_contrast.py reads the pictures and finds
-// text that is hard to read.
+// text and signs of buttons that are hard to read.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
 import { mock, act } from './look.mjs';
+import { look } from './see.mjs';
 import { hold } from './demo_around.mjs';
 const sizes = (process.argv[2] || '1440x900,1024x700,390x844').split(',').map((x) => x.split('x').map(Number));
 const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light,classic-dark,classic-light').split(',');
 const pages = process.argv[4] ? process.argv[4].split(',') : [...MODULES];
 fs.rmSync('ui', { recursive: true, force: true }); fs.mkdirSync('ui');
-const look = () => {
-  const out = []; const texts = [];
-  const name = (el) => `${el.tagName.toLowerCase()}.${String(el.className.baseVal ?? el.className).split(' ').slice(0, 3).join('.')}`;
-  const W = document.documentElement.clientWidth; const H = window.innerHeight;
-  const seen = (el) => { for (let p = el; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.05 || s.clipPath === 'inset(50%)') return false; /* read aloud, not shown */ } return true; };
-  const main = document.querySelector('main');
-  if (main.scrollWidth > main.clientWidth + 1) out.push(`EDGE main is ${main.scrollWidth - main.clientWidth}px too wide`);
-  const scrolls = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return p; return null; };
-  for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="tab"]')) {
-    const r = el.getBoundingClientRect(); if (r.width < 1 || !seen(el) || el.closest('[aria-hidden="true"], [inert], [data-paper]') /* a page is as large as one makes it */) continue;
-    const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText?.trim() || el.textContent?.trim() /* a row not drawn yet (content-visibility) */ || el.placeholder || el.labels?.[0]?.innerText || el.getAttribute('aria-labelledby') || el.querySelector('img[alt]')?.alt;
-    if (!label) out.push(`NAME ${name(el)} at ${Math.round(r.x)},${Math.round(r.y)}`);
-    const t = el.labels?.[0]?.getBoundingClientRect(); const h = Math.max(r.height, t?.height ?? 0); const w = Math.max(r.width, t?.width ?? 0);
-    if ((h < 24 || w < 24) && !/range|checkbox|radio|file|hidden/.test(el.type)) out.push(`SMALL ${name(el)} "${(label || '').slice(0, 30)}" ${Math.round(w)}x${Math.round(h)}`);
-  }
-  // A click on the words of a label goes to the first thing in it: that must not be a button.
-  for (const l of document.querySelectorAll('label')) if (l.control?.tagName === 'BUTTON' && l.querySelector('input:not([type=hidden]), select, textarea')) out.push(`LABEL "${l.innerText.trim().slice(0, 30)}" presses a button`);
-  // Behind an open dialog nothing is there to be read.
-  const front = [...document.querySelectorAll('[aria-modal="true"]')].filter(seen).pop();
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let node = 0; const owner = new Map();
-  /** A menu or a panel that lies on the page hides what is under it, if it is whole or blurs it. */
-  const whole = (e) => { const s = getComputedStyle(e), m = s.backgroundColor.match(/[\d.]+/g) ?? []; return Number(m[3] ?? 1) > 0.985 || s.backdropFilter !== 'none'; };
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    node += 1;
-    const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || (front && !front.contains(el)) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
-    const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
-    const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
-    if (px < 11 && !el.closest('[data-paper]')) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
-    owner.set(node, el);
-    const box = scrolls(n.parentElement.firstElementChild ?? n.parentElement) ?? el;
-    const inside = el.scrollWidth > el.clientWidth + 2 && /hidden|clip/.test(c.overflowX) && c.textOverflow !== 'ellipsis' && c.display !== 'inline';
-    if (inside) out.push(`CUT "${s.slice(0, 40)}" ${name(el)}`);
-    if (el.scrollHeight > el.clientHeight + 4 && /hidden|clip/.test(c.overflowY) && c.webkitLineClamp === 'none' && el.clientHeight > 0 && el.children.length === 0) out.push(`CUT-V "${s.slice(0, 40)}" ${name(el)}`);
-    if (r.right > W + 1 && !box.closest?.('[class*="scroll"]') && !scrolls(el)) out.push(`EDGE "${s.slice(0, 40)}" ${name(el)} right ${Math.round(r.right)}`);
-    const off = el.closest('[disabled], [aria-disabled="true"], :disabled');
-    let clip = { l: 0, t: 0, r: W, b: H };
-    for (let p = el; p && p !== document.body; p = p.parentElement) { const q = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(q.overflow)) { const b = p.getBoundingClientRect(); clip = { l: Math.max(clip.l, b.left), t: Math.max(clip.t, b.top), r: Math.min(clip.r, b.right), b: Math.min(clip.b, b.bottom) }; } }
-    // Words one by one where tabs and new lines are drawn: an empty tab is not a text.
-    const cuts = /[\t\n]/.test(n.textContent) && c.whiteSpaceCollapse !== 'collapse' ? [...n.textContent.matchAll(/\S+/g)].slice(0, 80).map((x) => { const w = document.createRange(); w.setStart(n, x.index); w.setEnd(n, x.index + x[0].length); return w; }) : [g];
-    for (const q of cuts.flatMap((x) => [...x.getClientRects()])) {
-      const b = { x: q.x, y: q.y, w: q.width, h: q.height };
-      if (q.width < 3 || q.left < clip.l - 1 || q.right > clip.r + 1 || q.top < clip.t - 1 || q.bottom > clip.b + 1) continue;
-      const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
-      // Rolled under the bar at the top, where the page fades out: not there to be read.
-      if (main.scrollTop > 2 && main.contains(el) && q.top < 72) continue;
-      const covered = top && !el.contains(top) && !top.contains(el) && getComputedStyle(el).pointerEvents !== 'none';
-      texts.push({ n: node, s: s.slice(0, 40), ...b, px, bold: +c.fontWeight >= 700, off: !!off, el: name(el), covered: covered ? name(top) : null });
-    }
-  }
-  const live = texts.filter((t) => !t.covered);
-  for (let i = 0; i < live.length; i += 1) for (let j = i + 1; j < live.length; j += 1) {
-    const a = live[i]; const b = live[j]; if (a.n === b.n) continue; /* a cut text has two boxes, with and without its end */ const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-    if (ox <= 3 || oy <= Math.min(a.h, b.h) * 0.35) continue;
-    const lid = document.elementFromPoint(Math.max(a.x, b.x) + ox / 2, Math.max(a.y, b.y) + oy / 2)?.closest('[role="menu"], .nexus-floating-surface');
-    if (lid && lid.contains(owner.get(a.n)) !== lid.contains(owner.get(b.n))) { if (!whole(lid)) out.push(`THROUGH "${(lid.contains(owner.get(a.n)) ? b : a).s}" is read through ${name(lid)}`); continue; }
-    out.push(`OVER "${a.s}" / "${b.s}" ${a.el}`);
-  }
-  return { out: [...new Set(out)], texts: live };
-};
+/** Under a finger the buttons that wait for the mouse are always there: with TOUCH=1 they are looked at in a wide window too. */
+const hand = (w) => !!process.env.TOUCH || w < 600;
 const b = await launch(); const found = {}; const all = [];
 await rpc('settings_reset');
 /** Pages with more than one thing to see: each part is looked at, not only the first. */
@@ -109,6 +52,7 @@ const PARTS = {
     copying: async (p) => { hold.at = 0.42; await p.getByTestId('copies-again').fill('Mare-Luna-7'); await p.getByTestId('copies-make').click(); await p.getByTestId('copies-making').waitFor(); await p.waitForTimeout(500); },
     copy: async (p) => { hold.at = null; await p.getByTestId('copies-made').waitFor(); await p.getByTestId('copies-open').nth(1).click(); await p.getByTestId('copies-word').fill('Mare-Luna-7'); await p.getByTestId('copies-look').click(); await p.getByTestId('copies-ready').waitFor(); },
     first: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('settings-section-smooth').click(); await p.getByTestId('smooth-start').waitFor(); },
+    credits: async (p) => { await p.getByTestId('settings-section-about').click(); await p.getByTestId('settings-open-credits-btn').click(); await p.getByTestId('about-credits-section').waitFor(); await p.waitForTimeout(600); },
     smooth: async (p) => { await p.evaluate((l) => localStorage.setItem('nexus.smooth.v1', JSON.stringify(l)), SMOOTH); await p.reload(); await p.getByTestId('settings-section-smooth').click(); await p.getByTestId('smooth-result').waitFor(); },
   },
   tempmail: {
@@ -197,7 +141,7 @@ const still = async (p) => { for (let k = 0; k < 20; k += 1) { await p.waitForTi
 for (const tm of themes) {
   const [t, m] = tm.split('-'); await setTheme(t, m, { motion_enabled: false, reduced_motion: true });
   for (const [w, h] of sizes) {
-    const p = await (await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', hasTouch: w < 600, isMobile: w < 600 })).newPage();
+    const p = await (await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', hasTouch: hand(w), isMobile: hand(w) })).newPage();
     p.on('pageerror', (e) => { (found[`ERROR ${e.message.slice(0, 120)}`] ??= new Set()).add(tm); });
     p.on('console', (x) => { if (x.type() === 'error' && !/accounts.google|ERR_|Failed to load|WebGL|GL /.test(x.text())) (found[`LOG ${x.text().slice(0, 160)}`] ??= new Set()).add(tm); });
     await mock(p);

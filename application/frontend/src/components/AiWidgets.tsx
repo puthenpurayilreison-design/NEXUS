@@ -68,11 +68,12 @@ export function parseWidget(lang: string, code: string): unknown | null {
 // ───────────────────────────── shared pieces ─────────────────────────────
 
 const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : Number(v.toPrecision(6)).toLocaleString(LANG));
-/** A number is "checked" when a verified tool result says the same number. */
-const checkedBy = (verified: string[], v: number | string) => {
-  const s = typeof v === 'number' ? fmt(v) : v;
-  const plain = s.replace(/\s/g, '');
-  return verified.some((t) => t.replace(/\s/g, '').includes(plain));
+/** A number is "checked" when a verified tool result says the same number: that one, whole. A 4 is not checked by a result of 40. */
+export const checkedBy = (verified: string[], v: number | string) => {
+  const plain = (typeof v === 'number' ? fmt(v) : v).replace(/\s/g, ''); if (!plain) return false;
+  const whole = new RegExp(`(?<![\\p{L}\\d]|\\d[.,])${plain.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')}(?![\\p{L}\\d]|[.,]\\d)`, 'u');
+  // Without its spaces "I = 2 A" becomes "I=2A": the unit after a number does not make it another one.
+  return verified.some((t) => whole.test(t) || whole.test(t.replace(/\s/g, '')) || (/\d$/.test(plain) && whole.test(t.replace(/(\d)\s*(\p{L})/gu, '$1 $2'))));
 };
 
 const Card: React.FC<{ kind: string; title?: string; children: React.ReactNode; extra?: React.ReactNode }> = ({ kind, title, children, extra }) => (

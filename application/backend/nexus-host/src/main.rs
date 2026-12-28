@@ -47,6 +47,20 @@ use tower_http::{
 static CLIENT_CONNECTED: AtomicBool = AtomicBool::new(false);
 static LAST_HEARTBEAT_MS: AtomicI64 = AtomicI64::new(0);
 static ACTIVE_WS_CLIENTS: AtomicUsize = AtomicUsize::new(0);
+/// On its way out: a film is put together, the media engine stops. Who opens NEXUS now waits for it to be gone.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+/// The next thing that happened. When too many came at once the oldest are lost, and the ones after them still count.
+async fn next_event(from: &mut tokio::sync::broadcast::Receiver<Value>) -> Value {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        match from.recv().await {
+            Ok(v) => return v,
+            Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => std::future::pending().await,
+        }
+    }
+}
 
 struct WsPresenceGuard;
 impl WsPresenceGuard {
@@ -82,17 +96,17 @@ async fn handle_ws_presence(
                         break;
                     }
                 }
-                Ok(evt) = tempmail_rx.recv() => {
+                evt = next_event(&mut tempmail_rx) => {
                     if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
                         break;
                     }
                 }
-                Ok(evt) = tempnumber_rx.recv() => {
+                evt = next_event(&mut tempnumber_rx) => {
                     if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
                         break;
                     }
                 }
-                Ok(evt) = around_rx.recv() => {
+                evt = next_event(&mut around_rx) => {
                     if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
                         break;
                     }
@@ -251,6 +265,7 @@ fn start_again(engine: &NexusEngine) -> Result<(), String> {
         if win32_webview::quit() {
             return; // the window closes everything on its way out
         }
+        CLOSING.store(true, Ordering::SeqCst);
         engine.shutdown().await;
         std::process::exit(0);
     });
@@ -1377,6 +1392,19 @@ fn origin_host_matches(host_hdr: &str, origin: &str) -> bool {
     !origin_host.is_empty() && origin_host.eq_ignore_ascii_case(host_hdr.trim())
 }
 
+/// Whether the page may go there inside the window; everything else opens in the browser of the user. The address is compared to
+/// its end: `http://127.0.0.1:4173@other.site` and `http://127.0.0.1:41730` begin like NEXUS and are somebody else.
+#[cfg(any(target_os = "windows", test))]
+fn is_internal_app_uri(uri: &str, local_port: u16) -> bool {
+    let lower = uri.trim().to_ascii_lowercase();
+    ["about:", "blob:", "data:", "javascript:"].iter().any(|own| lower.starts_with(own))
+        || ["127.0.0.1", "localhost"].iter().any(|host| {
+            lower
+                .strip_prefix(&format!("http://{host}:{local_port}"))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
+        })
+}
+
 #[cfg(target_os = "windows")]
 fn has_active_background_work(engine: &NexusEngine) -> bool {
     engine.is_working()
@@ -1421,7 +1449,8 @@ fn tie_window(engine: &NexusEngine) {
     });
     let mut said = engine.around.subscribe();
     tokio::spawn(async move {
-        while let Ok(v) = said.recv().await {
+        loop {
+            let v = next_event(&mut said).await;
             if v["event"] == "power" && v["power"]["phase"] == "soon" {
                 let what = match v["power"]["then"].as_str() { Some("off") => "turns off", Some("hibernate") => "hibernates", _ => "goes to sleep" };
                 win32_webview::tell("Everything is finished", &format!("The computer {what} in one minute. Move the mouse to stop the clock, or open NEXUS to say no."));
@@ -1430,8 +1459,47 @@ fn tie_window(engine: &NexusEngine) {
     });
 }
 
+/// Who answers at a port of this computer.
 #[cfg(target_os = "windows")]
-async fn check_existing_nexus_instance(port: u16) -> bool {
+enum There {
+    /// Nobody, another program, or a NEXUS of another version, which has just been stopped.
+    Nobody,
+    /// This same NEXUS.
+    Open,
+    /// This same NEXUS, on its way out.
+    Closing,
+}
+
+/// The port of a NEXUS that already works for this person, when this one has nothing to do. Two of them would work on the same files,
+/// so one that was opened with a click too many, or while the one before is still closing, waits until that is ready or gone.
+#[cfg(target_os = "windows")]
+async fn another_nexus(usual: u16) -> Option<u16> {
+    let mut without_window = 0;
+    for _ in 0..60 {
+        let window = win32_webview::port_of_running();
+        // A port that nobody has is not asked: Windows would let it wait for an answer.
+        let taken = window.is_some() || std::net::TcpListener::bind(("127.0.0.1", usual)).is_err();
+        let there = if taken { who_is_there(window.unwrap_or(usual)).await } else { There::Nobody };
+        match there {
+            There::Open if window.is_some() => return window,
+            There::Open => {
+                // It opens its window right now, or it lives in the browser: two seconds tell.
+                without_window += 1;
+                if without_window > 8 {
+                    return Some(usual);
+                }
+            }
+            There::Closing => {}
+            There::Nobody if win32_around::only_one() => return None,
+            There::Nobody => {}
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+async fn who_is_there(port: u16) -> There {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
@@ -1441,7 +1509,7 @@ async fn check_existing_nexus_instance(port: u16) -> bool {
     )
     .await
     else {
-        return false;
+        return There::Nobody;
     };
 
     let req = format!(
@@ -1449,7 +1517,7 @@ async fn check_existing_nexus_instance(port: u16) -> bool {
         port
     );
     if stream.write_all(req.as_bytes()).await.is_err() {
-        return false;
+        return There::Nobody;
     }
     let mut buf = Vec::with_capacity(512);
     let _ = tokio::time::timeout(
@@ -1459,7 +1527,7 @@ async fn check_existing_nexus_instance(port: u16) -> bool {
     .await;
     let body = String::from_utf8_lossy(&buf);
     if body.contains(NEXUS_BUILD_STAMP) {
-        return true;
+        return if body.contains("\"closing\"") { There::Closing } else { There::Open };
     }
     // An older NEXUS build is still listening on `port` — retire older NEXUS.exe PIDs cleanly
     // (excluding our own PID) so this updated build takes over seamlessly.
@@ -1477,7 +1545,7 @@ async fn check_existing_nexus_instance(port: u16) -> bool {
             .status();
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     }
-    false
+    There::Nobody
 }
 
 /// NEXUS has no console on Windows: a start that fails says why in a window of the system, instead
@@ -1510,10 +1578,8 @@ async fn main() {
     #[cfg(target_os = "windows")]
     {
         let headless = std::env::var("NEXUS_HEADLESS").ok().as_deref() == Some("1");
-        if !headless
-            && std::env::var("NEXUS_PORT").is_err()
-            && check_existing_nexus_instance(preferred_port).await
-        {
+        let there = if headless || std::env::var("NEXUS_PORT").is_ok() { None } else { another_nexus(preferred_port).await };
+        if let Some(port) = there {
             if !handed.is_empty() {
                 if !win32_webview::hand_files(&handed) {
                     win32_webview::say("NEXUS did not take the files", "Open NEXUS and drop them into its window.");
@@ -1523,7 +1589,7 @@ async fn main() {
             if !start_minimized_arg && !win32_webview::focus_existing_nexus_window() {
                 let ui_url = format!(
                     "http://127.0.0.1:{}/?v={}",
-                    preferred_port, NEXUS_BUILD_STAMP
+                    port, NEXUS_BUILD_STAMP
                 );
                 win32_webview::open_url_in_default_browser(&ui_url);
             }
@@ -1633,7 +1699,7 @@ async fn main() {
             "/api/health",
             get(|| async {
                 Json(json!({
-                    "status": "ok",
+                    "status": if CLOSING.load(Ordering::SeqCst) { "closing" } else { "ok" },
                     "service": "NEXUS",
                     "build": NEXUS_BUILD_STAMP
                 }))
@@ -1754,6 +1820,7 @@ async fn main() {
                     }
                     // The window is gone for good: the media engine is a
                     // program of its own and goes with it.
+                    CLOSING.store(true, Ordering::SeqCst);
                     runtime.block_on(win_engine.shutdown());
                     std::process::exit(0);
                 });
@@ -1789,6 +1856,8 @@ async fn main() {
                         && !keep_in_bg
                         && !has_active_background_work(&lifecycle_engine)
                     {
+                        CLOSING.store(true, Ordering::SeqCst);
+                        lifecycle_engine.shutdown().await;
                         std::process::exit(0);
                     }
                 }
@@ -1869,7 +1938,7 @@ fn host_of(authority: &str) -> String {
 fn is_loopback_name(host: &str) -> bool {
     matches!(
         host,
-        "127.0.0.1" | "localhost" | "[::1]" | "tauri.localhost"
+        "127.0.0.1" | "localhost" | "[::1]"
     )
 }
 
@@ -1896,9 +1965,6 @@ fn bind_host() -> IpAddr {
 
 fn is_permitted_cors_origin(origin: &str, path: &str) -> bool {
     let lower = origin.trim().to_ascii_lowercase();
-    if lower == "tauri://localhost" {
-        return true;
-    }
     if lower.starts_with("chrome-extension://") || lower.starts_with("moz-extension://") {
         // An extension may hand over a link. Every other command stays closed:
         // any installed extension could use it, not only a NEXUS one.
@@ -1924,8 +1990,7 @@ mod tests {
         assert!(ok("http://127.0.0.1:4173"));
         assert!(ok("http://localhost:5173"));
         assert!(ok("http://[::1]:4173"));
-        assert!(ok("tauri://localhost"));
-        assert!(ok("http://tauri.localhost"));
+        assert!(!ok("tauri://localhost"), "the window of before 1.0.0.81");
         assert!(!ok("https://evil.example"));
         assert!(!ok("http://127.0.0.1.evil.example"));
         assert!(!ok("null"));
@@ -1933,6 +1998,16 @@ mod tests {
             !ok("https://4173-sandbox.e2b.app"),
             "remote previews are opt-in"
         );
+    }
+
+    #[test]
+    fn only_nexus_stays_in_its_window() {
+        for ours in ["http://127.0.0.1:4173", "http://127.0.0.1:4173/", "http://LOCALHOST:4173/#live", "http://127.0.0.1:4173?x", "about:blank", "blob:http://127.0.0.1:4173/1", " http://localhost:4173/api/file?x=1"] {
+            assert!(is_internal_app_uri(ours, 4173), "{ours}");
+        }
+        for other in ["http://127.0.0.1:4173@other.site/", "http://127.0.0.1:41730/", "http://127.0.0.1:4173.other.site/", "http://127.0.0.1/", "https://127.0.0.1:4173/", "https://example.com/?u=http://127.0.0.1:4173/", "http://localhost:4174/", "file:///C:/Windows/win.ini", ""] {
+            assert!(!is_internal_app_uri(other, 4173), "{other}");
+        }
     }
 
     #[test]

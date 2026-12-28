@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, useLanded } from '../../components/sea';
 import { nextActions, NextSteps } from '../../components/NextSteps';
 import { SPRING } from '../../utils/motion';
@@ -13,6 +13,7 @@ import { pokeActivity } from '../../state/activity';
 import { isMotionDisabled } from '../../utils/motion';
 import { FileThumb } from './FileThumb';
 import type { Kind } from './formats';
+import { oneMore } from '../../utils/poll';
 
 /** `as`: the sign and the title it has in the island, for what is not just "done". */
 export type Notify = (msg: string, tone?: 'success' | 'error' | 'info', as?: { kind: string; title: string; open?: () => void }) => void;
@@ -44,20 +45,15 @@ export interface FileJob {
 /** The list of one tool. Asks often while something runs, seldom otherwise. */
 export function useJobs<T extends { status: string }>(cmd: string): { jobs: T[] | null; refresh: () => Promise<void> } {
   const [jobs, setJobs] = useState<T[] | null>(null);
-  const asking = useRef(false);
-  const refresh = useCallback(async () => {
-    if (asking.current) return;
-    asking.current = true;
+  const refresh = useMemo(() => oneMore(async () => {
     try {
       const next = await nexusRpc<T[]>(cmd);
       // An unchanged answer must not draw two hundred rows again.
       setJobs((old) => (old && JSON.stringify(old) === JSON.stringify(next) ? old : next));
     } catch {
       // The next question will tell.
-    } finally {
-      asking.current = false;
     }
-  }, [cmd]);
+  }), [cmd]);
   const busy = Boolean(jobs?.some((j) => j.status === 'queued' || j.status === 'converting' || j.status === 'compressing'));
   useEffect(() => {
     void refresh();

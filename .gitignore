@@ -69,3 +69,10 @@ application/frontend/web-bundle/imgly/
 /qa/s43/
 qa/hard/
 qa/broken/
+# What the tests write beside themselves when they run here
+qa/s43/
+qa/s44/
+qa/ui/
+qa/living/
+qa/analyzer/
+qa/stills/

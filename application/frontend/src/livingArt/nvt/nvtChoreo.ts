@@ -17,7 +17,7 @@
  */
 import { mulberry32 } from '../laUtils';
 import type { LaSceneId, LaTier } from '../laTypes';
-import { MOODS, lerpMood, moodValues } from './nvtMoods';
+import { lerpMood, moodValues } from './nvtMoods';
 import { NVT_PHASE_GRAPHS, NVT_FUSIONS } from './nvtPhaseGraphs';
 import type {
   NvtChoreoEvent,
@@ -400,55 +400,3 @@ export class NvtChoreographer {
   }
 }
 
-/**
- * Validate a scene graph — used by unit tests and by the QA harness:
- * every phase must exist, have valid outgoing edges and reachable structure.
- */
-export function validateGraphs(graphs: Record<LaSceneId, NvtSceneGraph>): string[] {
-  const problems: string[] = [];
-  const moods = MOODS;
-  for (const sceneId of Object.keys(graphs) as LaSceneId[]) {
-    const graph = graphs[sceneId];
-    if (!graph.phases[graph.intro]) problems.push(`${sceneId}: missing intro phase ${graph.intro}`);
-    for (const phase of Object.values(graph.phases)) {
-      if (!moods[phase.mood]) problems.push(`${sceneId}/${phase.id}: unknown mood ${phase.mood}`);
-      if (!phase.duration || phase.duration[0] <= 0 || phase.duration[1] < phase.duration[0]) {
-        problems.push(`${sceneId}/${phase.id}: invalid duration range`);
-      }
-      if (phase.next.length === 0 && phase.id !== 'ambient') {
-        problems.push(`${sceneId}/${phase.id}: dead-end phase (no outgoing edges)`);
-      }
-      for (const edge of phase.next) {
-        if (!graph.phases[edge.to]) problems.push(`${sceneId}/${phase.id}: edge to missing phase ${edge.to}`);
-        if (edge.weight <= 0) problems.push(`${sceneId}/${phase.id}: non-positive edge weight`);
-        const [tmin, tmax] = edge.transition;
-        if (tmin <= 0.2 || tmax < tmin) problems.push(`${sceneId}/${phase.id}: invalid transition range`);
-        if (edge.fusionGate) {
-          const target = graph.phases[edge.to];
-          if (!target?.fusion) problems.push(`${sceneId}/${phase.id}: fusionGate edge to phase without fusion`);
-        }
-      }
-      if (phase.fusion) {
-        const def = NVT_FUSIONS[phase.fusion];
-        if (!def) problems.push(`${sceneId}/${phase.id}: unknown fusion ${phase.fusion}`);
-        else if (!def.scenes.includes(sceneId)) problems.push(`${sceneId}/${phase.id}: fusion ${phase.fusion} not art-directed for scene`);
-      }
-    }
-    // reachability from intro
-    const seen = new Set<string>([graph.intro]);
-    const queue = [graph.intro];
-    while (queue.length > 0) {
-      const cur = queue.shift()!;
-      for (const edge of graph.phases[cur]?.next ?? []) {
-        if (!seen.has(edge.to)) {
-          seen.add(edge.to);
-          queue.push(edge.to);
-        }
-      }
-    }
-    for (const id of Object.keys(graph.phases)) {
-      if (!seen.has(id)) problems.push(`${sceneId}/${id}: unreachable from intro`);
-    }
-  }
-  return problems;
-}

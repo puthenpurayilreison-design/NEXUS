@@ -82,8 +82,6 @@ export function watchScreen(): () => void {
     window.removeEventListener('resize', look);
   };
 }
-/** Milliseconds between two pictures of this screen. */
-export const refresh = (): number => refreshMs;
 export const hertz = (): number => 1000 / refreshMs;
 /** Every how many pictures something has to be drawn for `fps` of them a second, or a few more. */
 export const stepFor = (fps: number): number => Math.max(1, Math.floor(hertz() / fps + 0.06));

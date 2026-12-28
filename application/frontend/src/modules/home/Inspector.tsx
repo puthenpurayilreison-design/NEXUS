@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react';
 import { Copy, CornerUpRight, ImagePlus, Settings2, Trash2, X } from 'lucide-react';
 import { getFileUrl } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
-import { BACKS, lookOf, MOST_PAGES, newId, STARTS, TINTS, type HomePage, type Item, type Look, type Options, type Skin } from './board';
+import { BACKS, lookOf, newId, STARTS, TINTS, type HomePage, type Item, type Look, type Options, type Skin } from './board';
 import { FORMS, Stepper } from './forms';
 import type { FaceProps } from './faces/parts';
 import { takePictures } from './faces/Yours';
@@ -105,4 +105,3 @@ export const PageSheet: React.FC<{ page: HomePage; notify: FaceProps['notify']; 
     </Sheet>
   );
 };
-export { MOST_PAGES };

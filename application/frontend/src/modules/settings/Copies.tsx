@@ -12,6 +12,7 @@ import { finish } from '../../utils/finish';
 import { LANG } from '../../utils/lang';
 import { startAgain } from '../../utils/restart';
 import { onPhone } from '../../utils/phone';
+import { poll } from '../../utils/poll';
 
 type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
 type Every = 'never' | 'day' | 'week' | 'month';
@@ -47,9 +48,8 @@ const OnComputer: React.FC<{ change: (p: Partial<AppSettings>) => void; notify: 
   const doing = s?.now.doing ?? null;
   useEffect(() => {
     if (!doing) return undefined;
-    const t = window.setInterval(() => void call('copies_state').catch(() => undefined), 300);
-    return () => window.clearInterval(t);
-  }, [doing, call]);
+    return poll(300, () => nexusRpc<State>('copies_state'), setS);
+  }, [doing]);
   useEffect(() => {
     const before = was.current;
     was.current = doing;

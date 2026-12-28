@@ -785,6 +785,7 @@ impl MediaDownloaderManager {
 
     /// Starts a finished, failed or cancelled job again with the same choice.
     /// Partial data of an interrupted transfer is picked up where it stopped.
+    /// A file that is there keeps its row: downloaded again, it is another download beside it.
     pub fn retry(&self, id: &str) -> NexusResult<MediaHistoryEntry> {
         let entry = self.get_entry(id)?.ok_or_else(|| {
             NexusError::NotFound("This download is no longer in the list.".into())
@@ -793,12 +794,22 @@ impl MediaDownloaderManager {
             return Ok(entry);
         }
         self.forget_inspection(&entry.source_url);
+        let there = entry.status == "completed" && entry.output_path.as_deref().is_some_and(|p| Path::new(p).is_file());
+        let id = &if there { Uuid::new_v4().to_string() } else { id.to_string() };
         self.db.with_conn(|c| {
-            c.execute(
-                "UPDATE media_history SET status = 'queued', error_msg = NULL, output_path = NULL, \
-                 size_bytes = NULL, completed_at = NULL, sponsor_summary=NULL, extras_said=NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
-                params![Utc::now().to_rfc3339(), id],
-            )?;
+            if there {
+                c.execute(
+                    "INSERT INTO media_history (id, platform, source_url, title, author, thumbnail_url, quality, audio_only, status, created_at, format_id, audio_format, extras_json) \
+                     SELECT ?1, platform, source_url, title, author, thumbnail_url, quality, audio_only, 'queued', ?2, format_id, audio_format, extras_json FROM media_history WHERE id = ?3",
+                    params![id, Utc::now().to_rfc3339(), entry.id],
+                )?;
+            } else {
+                c.execute(
+                    "UPDATE media_history SET status = 'queued', error_msg = NULL, output_path = NULL, \
+                     size_bytes = NULL, completed_at = NULL, sponsor_summary=NULL, extras_said=NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
+                    params![Utc::now().to_rfc3339(), id],
+                )?;
+            }
             Ok(())
         })?;
         self.launch(
@@ -2177,7 +2188,8 @@ mod tests {
         std::fs::write(&fake, b"<!doctype html><title>Sign in</title>").unwrap();
         std::fs::write(&other, b"not a film, and nobody said so").unwrap();
         for (from, to) in [("testsrc=d=1:s=64x64", &film), ("sine=d=1", &song)] {
-            assert!(crate::std_cmd_no_window(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", from]).arg(to).status().unwrap().success());
+            // The index at the end is asked for: some builds of ffmpeg write it first.
+            assert!(crate::std_cmd_no_window(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", from, "-movflags", "-faststart"]).arg(to).status().unwrap().success());
         }
         assert!(!plays(&fake).await);
         assert!(sounds(&song).await && !sounds(&film).await && !sounds(&fake).await);

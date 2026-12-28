@@ -2291,7 +2291,7 @@ mod tests {
         assert!(!used_fallback);
         assert_eq!(mbx.address, "ioadapter77@freshpool-mock.io");
         assert_eq!(mbx.secret.auth_token, "tok-io-1");
-        assert!(!mbx.capabilities.is_public_inbox);
+        assert!(!ProviderRegistry::capabilities_for("temp_mail_io").is_public_inbox);
 
         let (listings, full, secret_updated) = registry
             .sync_existing_mailbox(
@@ -2306,8 +2306,8 @@ mod tests {
             .unwrap();
         assert!(!secret_updated);
         assert_eq!(listings.len(), 1);
-        assert_eq!(listings[0].from_address, "no-reply@acme.example");
-        assert_eq!(listings[0].subject, "Your verification code");
+        assert_eq!(full[0].from_address, "no-reply@acme.example");
+        assert_eq!(full[0].subject, "Your verification code");
         assert_eq!(full.len(), 1);
         assert!(full[0].text_body.contains("448271"));
         assert!(full[0].html_body.contains("<b>448271</b>"));
@@ -2383,7 +2383,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(mbx.domain, "mailto.plus");
-        assert!(mbx.capabilities.is_public_inbox);
+        assert!(ProviderRegistry::capabilities_for("tempmail_plus").is_public_inbox);
 
         let (listings, full, _) = registry
             .sync_existing_mailbox(
@@ -2397,8 +2397,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(listings.len(), 1);
-        assert_eq!(listings[0].remote_id, "9901");
-        assert_eq!(listings[0].from_address, "ops@vendor.io");
+        assert_eq!(full[0].remote_id, "9901");
+        assert_eq!(full[0].from_address, "ops@vendor.io");
         assert_eq!(full.len(), 1);
         assert!(full[0].text_body.contains("631904"));
         assert!(full[0].html_body.contains("631904"));
@@ -2641,7 +2641,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(listings.len(), 1);
-        assert_eq!(listings[0].from_address, "auth@vendor.io");
+        assert_eq!(full[0].from_address, "auth@vendor.io");
         assert_eq!(full.len(), 1);
         assert!(full[0].text_body.contains("774153"));
 

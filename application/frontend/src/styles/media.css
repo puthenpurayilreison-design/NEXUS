@@ -59,7 +59,7 @@
 .md-read:hover:not(:disabled) { filter: brightness(1.07); }
 .md-read:active:not(:disabled) { transform: scale(0.985); }
 .md-read:disabled { opacity: 0.72; cursor: not-allowed; }
-.md-read:disabled:not([style]) { opacity: 1; color: var(--text-muted); background: var(--mat-interactive-hover-bg); }
+.md-read[data-empty] { opacity: 1; color: var(--text-muted); background: var(--mat-interactive-hover-bg); }
 .md-read:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 .md-read[data-quiet='true'] { background: var(--media-stage-subbtn-bg); border-color: var(--media-stage-subbtn-border); color: var(--text-primary); }
 .md-stage-foot { position: relative; z-index: 10; min-height: 20px; margin-top: 12px; font-size: var(--t-3); color: var(--text-muted); }
@@ -110,7 +110,6 @@
 .md-pick[data-busy='true'] { opacity: 0.5; pointer-events: none; }
 /* Beside the quality (media/Extras.tsx): a piece, the subtitles, the chapters. */
 .md-piece { display: grid; gap: 10px; padding: 2px 16px 14px 4px; }
-.md-piece .cl-strip { height: 34px; background: linear-gradient(90deg, color-mix(in srgb, var(--nexus-accent) 26%, var(--surface-code)), var(--surface-code)); }
 .md-piece > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-left: 12px; }
 .md-piece .rw-pick { max-width: 220px; }
 .md-langs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -374,7 +373,6 @@ html .md-get .md-get-main[data-g] { transition: width var(--d-4) cubic-bezier(0.
   .md-problem-do { width: 100%; }
 }
 
-html[data-user-motion-off='true'] .md-reading rect,
 html[data-user-motion-off='true'] .md-skeleton i,
 html[data-user-motion-off='true'] .md-engine-pill i,
 html[data-user-motion-off='true'] .md-engine-bar i { animation: none; }
@@ -432,7 +430,6 @@ html[data-user-motion-off='true'] .md-get-main:active:not(:disabled) { transform
   .dl-row { gap: 12px; }
   .dl-row + .dl-row::before { left: 58px; }
 }
-
 
 /* ---- the files of a page (modules/downloads/PageFiles.tsx) ---- */
 .dl-find { justify-self: start; font-size: var(--t-3); }

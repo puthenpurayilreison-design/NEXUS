@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.81` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.82` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.81
+./nexus new 1.0.0.82
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -103,7 +103,7 @@ Percorsi da `application/frontend/src/`.
 | Pagina | File | Motore (`nexus-core/src/`) |
 |---|---|---|
 | Home | `modules/HomeDashboard.tsx`, `modules/home/`: pagine e widget in `board.ts` (di che cosa è fatta) e `store.ts` (com'è adesso, annulla), la griglia in `HomeGrid.tsx`, il pulsante che sistema tutto in `tidy.ts` (solo numeri, `qa/tidy.mjs`), scelte in `Inspector.tsx` e `forms.tsx`, facce in `faces/` | `home.rs`, `weather.rs`, `activity.rs`, `readings.rs` |
-| NEXUS AI | `modules/AiAssistant.tsx`, `styles/ai.css` | `ai.rs` (parla col modello), `omnibrain_tools.rs` (calcoli esatti), `omnibrain_verifier.rs` (controlla la risposta), `omnibrain_policy.rs` (quanto può pensare) |
+| NEXUS AI | `modules/AiAssistant.tsx`, `styles/ai.css` | `ai.rs` (parla col modello), `omnibrain_router.rs` (quando basta uno strumento), `calc.rs` (conti), `units.rs` (conversioni), `quantities.rs` (quantità con le loro unità), `code_audit.rs` (codice letto senza eseguirlo), `omnibrain_tools.rs` (gli altri strumenti), `omnibrain_picture.rs` (misure delle immagini), `omnibrain_verifier.rs` (controlla la risposta), `omnibrain_policy.rs` (quanto può pensare) |
 | PC Analyzer | `modules/PcAnalyzer.tsx`, `modules/analyzer/` (`Internet.tsx`, `Vitals.tsx`, `ProgramSheet.tsx`) | `analyzer.rs`, `netspeed.rs` (velocità di Internet), `vitals.rs` (dischi e batteria), `programs.rs` (chiudere un programma), `screens.rs` (Hz degli schermi) |
 | Media Downloader | `modules/MediaDownloader.tsx`, `modules/media/` (`Extras.tsx`: pezzo, sottotitoli, capitoli) | `media*.rs`, `media_extras.rs` |
 | Download Manager | `modules/DownloadManager.tsx`, `modules/downloads/PageFiles.tsx` (i file di una pagina) | `downloader.rs`, `many.rs` (un file con più connessioni), `online.rs` (c'è la linea?) |
@@ -135,7 +135,7 @@ Percorsi da `application/frontend/src/`.
 | Album pubblici | `modules/media/EngineDialog.tsx`, `ResultCard.tsx` | `gallery.rs`, `media_engine.rs`, `media_runner.rs` |
 | SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
 | Humanizer (modello locale, Auto = primo modello installato, o una delle tue AI) | `modules/HumanizeDialog.tsx`, `AiAssistant.tsx` | `humanizer.rs` (`Target`, `edited_in`, `ai_signals`, modalità Human), `data/humanizer/` (`human.md`) |
-| NEXUS AI esperta: strumenti esatti di scienze e tecnica, dati di riferimento, revisore senior, esame | `components/AiMarkdown.tsx` | `science/` (`math.rs`, `chem.rs`, `phys.rs`, `it.rs`, `bio.rs`, `data.rs`, `review.rs`), `data/science/*.json`, esame `qa/ai_exam/questions.json` rifatto da `scripts/ai_exam.py` |
+| NEXUS AI esperta: strumenti esatti di scienze e tecnica, dati di riferimento, revisore senior, esame | `components/AiMarkdown.tsx`, `utils/markdown.ts` (il testo), `utils/latex.ts` (le formule), `styles/answer.css`; prova `qa/ai_text.mjs` | `science/` (`mod.rs` legge numeri e unità, `math.rs`, `chem.rs`, `phys.rs`, `it.rs`, `bio.rs`, `daily.rs` (batterie, consumi, download), `field.rs` (la materia della domanda), `data.rs`, `review.rs`), `data/science/*.json`, esame `qa/ai_exam/questions.json` rifatto da `scripts/ai_exam.py` |
 | Widget nelle risposte (grafici, passaggi, confronti, numeri, formule, linea del tempo, circuiti, molecole) | `components/AiWidgets.tsx`, `styles/widgets.css` | istruzioni al modello in `omnibrain_policy.rs` (`expert_line`) |
 | PDF Studio › Searchable (OCR offline, italiano e inglese) | `modules/pdf/SearchTab.tsx`, `utils/ocr.ts`, `public/ocr/` (copiati da `scripts/ocr-assets.mjs`) | `ocr_layer.rs`, `pdf_studio.rs` (`searchable`) |
 | Una foto del telefono (HEIC) o una scansione (TIFF): una finestra non le apre | `utils/upright.ts`: `openable(file)` prima di disegnarla, `isPicture`, `PICTURES` per la finestra di scelta | `pictures.rs` (`film_like`: le legge FFmpeg), `photo.rs` (`plain`). Prova: `phone_photo` |

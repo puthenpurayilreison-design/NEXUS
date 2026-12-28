@@ -6,6 +6,7 @@ import { formatBytes, nexusRpc, revealOutputFile } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
 import { programName } from '../../utils/hardware';
 import { said, type Notify } from '../files/JobList';
+import { poll } from '../../utils/poll';
 
 interface Program { name: string; pids: number[]; path: string | null; windows: string[]; stuck: boolean; kept: string | null }
 /** `asked`: its windows were told to close, `still`: some seconds later it is still there. */
@@ -16,12 +17,18 @@ export const ProgramSheet: React.FC<{ name: string | null; now: ProcessSummary |
   if (name) shown.current = programName(name);
   useEffect(() => {
     if (!name) return undefined;
-    let off = false;
+    let stop = () => undefined as void, off = false;
     setP(null); setState('here');
-    const look = () => nexusRpc<Program | null>('program_look', { name }).then((x) => { if (off) return; if (x) setP(x); else { notify(`${programName(name)} is closed.`, 'success'); onClose(); } }, () => undefined);
-    void look();
-    const t = window.setInterval(() => void look(), 700);
-    return () => { off = true; window.clearInterval(t); };
+    const look = () => nexusRpc<Program | null>('program_look', { name }), seen = (x: Program | null) => {
+      if (off) return;
+      if (x) return setP(x);
+      off = true; stop();
+      notify(`${programName(name)} is closed.`, 'success');
+      onClose();
+    };
+    void look().then(seen, () => undefined);
+    stop = poll(700, look, seen);
+    return () => { off = true; stop(); };
   }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (state !== 'asked') return undefined; const t = window.setTimeout(() => setState((s) => (s === 'asked' ? 'still' : s)), 4000); return () => window.clearTimeout(t); }, [state]);
   const close = async () => { try { const r = await nexusRpc<{ windows: number }>('program_close', { name }); setState(r.windows ? 'asked' : 'still'); } catch (e) { notify(said(e, 'It could not be asked to close.'), 'error'); } };

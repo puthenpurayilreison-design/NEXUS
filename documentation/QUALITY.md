@@ -4,6 +4,50 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 **VERIFIED** seen and reproduced, or proved by a test · **OBSERVED** read in the code or seen once · **HYPOTHESIS** likely, not proved · **BLOCKED** cannot be tried from here · **NOT TESTED** nobody has tried.
 
+## 1.0.0.81 (in preparation, not released)
+
+Asked by Reison on 28 December: Muse in the credits, then the whole application read and tried again. The release comes when he says so.
+
+### Closed
+
+| What | How sure |
+|---|---|
+| NEXUS AI: sums shown as checked and wrong ("3,5 × 2" = 70, "0,1 + 0,2" = 3, "1.250 + 750" = 751.25, "-5 + 3" = 8, the last digits of long products) | VERIFIED, engine tests (`calc.rs`), 6000 texts made by chance |
+| NEXUS AI: formulas on numbers read wrong ("1.200 kg" = 1.2 kg, "5 MW" = 5 mW, "× 10^24 kg" = 24 kg, "da 20 a 100 gradi" = 100 degrees, braking that speeds up, "2 resistenze da 10 ohm" = 12) | VERIFIED, engine test `right_or_nothing`: 59 questions with their answer |
+| NEXUS AI: tools that answered something else and, for a short question, were the whole answer (network port 25 for "trasporta 25 tonnellate", a protein for "attacca", the mass of the Moon) | VERIFIED, 91 questions that must get no tool, 106 with their answer |
+| NEXUS AI: a tool of 900 lines that guessed which number was the battery, the load or the time, and wrote "verified" (any percentage was the part that can be used; "ha ancora 40 Wh" was what had been used; MW read as mW) | VERIFIED, taken out; six exact ones in `science/daily.rs`, and `quantities.rs` for "12 kWh / 350 W" |
+| NEXUS AI: the model was told to answer as an expert of the wrong field ("serie TV" electrical engineer, "giornata" biologist, "cv" mechanic) | VERIFIED, `field.rs`: 33 everyday sentences with no field, the 202 of the exam with theirs |
+| NEXUS AI: "confirmed defect" on right code (docstrings, JSX, apostrophes in a log), Python flattened by the "formatter" | VERIFIED, `code_audit.rs`: 21 right pieces of code, some in languages it must leave alone, and 28000 texts made by chance |
+| NEXUS AI: lists, links, formulas and prices drawn wrong; "Checked" on any title that began with "Verified" | VERIFIED, `ai_text` |
+| NEXUS AI: "Checked by calculation" under answers that nothing had been compared with (every question with a picture, with code, or with numbers and no sum); a check that passed any answer with "920" in it | VERIFIED, engine test `nothing_is_called_checked_that_was_not` |
+| NEXUS AI: under every answer about a picture a page of measures in English, "Visual Defect: highlight clipping" for any white page; the size said was the one of the smaller copy | VERIFIED, `omnibrain_picture.rs`: only what was asked |
+| NEXUS AI: a photo taken upright reached the model lying on its side, a drawing without background black; old texts without accents, deleted words of a Word file, "aﬃtto" of a PDF | VERIFIED, engine test `a_file_given_to_the_ai_is_read_as_it_is_seen` |
+| NEXUS AI: of a page of the web the menus were read, not the article, and `&egrave;` as it is | VERIFIED, engine test `a_page_is_read_for_what_it_says` |
+| Temp Mail: letters in other alphabets unreadable, € and ’ of Windows lost, a boundary that begins like another one, parts without headers, long names of files in pieces, two padded pieces of base64 | VERIFIED, three engine tests in `mime.rs` |
+| Words and icons that touch the border of their button (NEXUS AI) | VERIFIED, looked for on every page, tab and menu at 1280 and 390 |
+| Late answers that took the place of the last thing asked for (Temp Number, NEXUS LIVE, Temp Mail, Download Manager, Study, System Cleaner) | VERIFIED, `late`: fails on 1.0.0.80, passes here |
+| Security: a file no longer chosen stayed blue, "Save" white on white; colours beyond the screen | VERIFIED, `glass`: 115 wrong panes on 5 pages of 1.0.0.80, none here |
+| Texts and signs hard to read on glass (Gold dark, Classic, the small print of what is chosen) | VERIFIED on pictures: every page in eight themes at 1440, four themes at 1024 and 390, three with the buttons that wait for the mouse |
+| Credits: a title that fell to the bottom beside the last page, two titles read at once | VERIFIED, `credits_film` 45 checks (1.0.0.80: 5 fail) |
+| NEXUS LIVE: `live_channel_resolve`, used by no page, gave out the address of a channel with name and password | VERIFIED, removed |
+| Media Downloader: a finished video downloaded again lost its place in the list | VERIFIED, `media_api` |
+| A page of the web given to NEXUS AI was downloaded whole, and could send to an address of the house | VERIFIED in code, the first 192 KB and no way home |
+| Windows: what is shown whole (a channel, a count) filled only the window: WebView2 leaves the rest to the program, and nobody did it | `whole_screen` in `win32_webview.rs`; the test `the_window_talks_to_windows` does it on the Windows of GitHub, from a normal window and from a maximised one |
+| Windows: started twice at once, or again while it was closing, a second NEXUS worked on the same files, or the browser opened on one that was going away | `another_nexus` in `main.rs`; the workflow `windows` starts four on a real Windows and counts them |
+| Windows: the setup stopped when NEXUS was open, also only beside the clock; its start with Windows stayed after uninstalling | VERIFIED in Wine with the real script and a program that stands for NEXUS: asked to close, waited for, replaced, removed. The forced end of one that does not answer needs PowerShell: NOT TESTED |
+| Windows: `http://127.0.0.1:4173@other.site` opened inside the window | VERIFIED, engine test `only_nexus_stays_in_its_window` |
+| Windows: every click in Settings started `reg` and waited for it | VERIFIED in code, only when the start with Windows changes |
+| Temp Mail: two frames around the mail that is open; addresses with a different glass by their height | VERIFIED in pictures, four themes, and looked for on every page |
+
+### Open
+
+| What | How sure |
+|---|---|
+| `npm audit`: two warnings for `zod` below 4.6.6 inside `@imgly/background-removal` 1.7.0, which has no newer version. It checks only the settings NEXUS writes itself | VERIFIED, not reachable from outside |
+| Left behind on purpose, out for less than three days: flate2 1.2.0, tokio 1.55.1, syn, thiserror, zbus, @fontsource 6.0.x; sevenz-rust2 0.30 needs lzma-rust2 0.27, another major version | OBSERVED |
+| A PDF that is only pictures of pages (a scan) cannot be given to NEXUS AI: it says so, and sends to PDF Studio for the pages as pictures | OBSERVED |
+| How many pictures per second the credits make on a real graphics card | NOT TESTED, here there is none: `credits_film` looks at each picture, not at the pace |
+
 ## 1.0.0.80 (in preparation, not released)
 
 Ordered ≠ done ≠ proved. The version is not out. Commit `03ed8f28` (27 Dec 18:12) full report 19:47 RED: group 3 + pages (liquid `tired`, hand count, css_order, smoke cleaner 39px, hard 390, broken slow, moves 115/154); groups 1/2/4/5, engine and pictures green, `credits_life` resolved in CI. Fixes for all reds are local, in the one-browser queue (world8, smoke, hard 390, sliders glassmorphism dark, moves, broken, 3 hard themes); no test removed, skipped or softened. `release.yml` online says `V: 1.0.0.80` (Reison, commit `2e376230`); never touch it, 1.0.0.79 must not be overwritten.
@@ -86,7 +130,6 @@ The comparison agent was closed on Reison's order; nobody classified these direc
 |---|---|
 | VLC stumbles on Reison's PC, also when the processor decodes. Missing: another video output, the statistics of VLC, the rate of the screen, the file | BLOCKED, it does not happen here |
 | How smooth the glass is on the Intel graphics of a real PC | NOT TESTED, the window is tried in Wine |
-| Retrying a finished download forgets where the first file is before the second is ready (the file itself stays) | OBSERVED |
 | Vault: number of entries, dates and favourites can be read without the password | VERIFIED, a limit told in `SECURITY_ARCHITECTURE.md` |
 | Vault: only pictures and PDF as documents, no other files on an entry | VERIFIED |
 

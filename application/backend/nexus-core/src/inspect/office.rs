@@ -441,7 +441,8 @@ fn properties(d: &[u8]) -> Vec<(u32, String)> {
 fn rtf(b: &[u8], found: &mut Found) {
     let s = encoding_rs::mem::decode_latin1(&b[..b.len().min(1 << 20)]).into_owned();
     let Some(i) = s.find("{\\info") else { return };
-    let info = &s[i..s.len().min(i + 20_000)];
+    // A letter with an accent takes two bytes here: cut in its middle the whole reading stopped.
+    let info = &s[i..s.floor_char_boundary(i + 20_000)];
     for (key, tag) in [("\\title ", "dc:title"), ("\\subject ", "dc:subject"), ("\\author ", "dc:creator"), ("\\operator ", "cp:lastModifiedBy"), ("\\keywords ", "cp:keywords"), ("\\company ", "Company"), ("\\manager ", "Manager")] {
         if let Some(v) = info.split_once(&format!("{{{key}")).or_else(|| info.split_once(&format!("{{\\*{key}"))).and_then(|x| x.1.split_once('}')) {
             put(tag, v.0, "RTF", found);
@@ -465,5 +466,18 @@ mod tests {
         assert_eq!(lasted("PT2H31M4S").as_deref(), Some("2 h 31 min"));
         assert_eq!(lasted("P1DT1H").as_deref(), Some("25 h 0 min"));
         assert_eq!(lasted("4").as_deref(), Some("4 minutes"));
+    }
+
+    #[test]
+    fn an_old_document_full_of_accents_is_read() {
+        for before in ["", " "] {
+            let mut b = format!("{{\\rtf1{before}{{\\info{{\\title Perch").into_bytes();
+            b.extend([0xE9; 4]);
+            b.extend(b"}}");
+            b.extend([0xE8; 40_000]);
+            let mut found = Found::new("x", "x.rtf", 1, super::super::kind::UNKNOWN, true);
+            rtf(&b, &mut found);
+            assert!(found.fields.iter().any(|f| f.value.starts_with("Perch\u{e9}")), "{before:?}");
+        }
     }
 }

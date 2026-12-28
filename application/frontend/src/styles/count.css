@@ -275,19 +275,9 @@ html[data-user-motion-off='true'] .nc-scene *, .nc[data-still='true'] .nc-scene 
 .nc-wish { display: flex; align-items: center; gap: 12px; margin: 10px 14px 0; padding: 9px 12px 9px 10px; border-radius: var(--r-md); background: var(--mat-active-pill-bg); box-shadow: inset 0 0 0 1px var(--border-subtle); animation: nc-wish 260ms var(--e-out); }
 @keyframes nc-wish { from { opacity: 0; transform: translateY(-8px); } }
 html[data-user-motion-off='true'] .nc-wish { animation: none; }
-:is(.nc-wish, .nc-home) > span { flex: 1; min-width: 0; display: grid; }
-:is(.nc-wish, .nc-home) :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:is(.nc-wish, .nc-home) > span strong { font-size: var(--t-4); font-weight: 600; } :is(.nc-wish, .nc-home) > span small { font-size: var(--t-3); color: var(--text-secondary); }
-.nc-home { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 16px 10px 12px; text-align: left; transition: translate var(--d-2) var(--nx-bounce); }
-.nc-home:hover { translate: 0 -2px; } .nc-home:active { translate: 0 0; }
-.nc-home:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
-.nc-home > svg { flex-shrink: 0; color: var(--text-muted); transition: translate var(--d-1); } .nc-home:hover > svg { translate: 3px 0; }
-.nc-home .nc-clock { display: flex; align-items: baseline; gap: 12px; color: var(--text-primary); }
-.nc-home .nc-clock > strong { font-size: var(--t-5); font-weight: 600; letter-spacing: 0; }
-.nc-home .nc-clock [data-part='d'] b { font-size: var(--t-7); letter-spacing: -0.03em; } .nc-home .nc-clock small { color: var(--text-secondary); font-size: var(--t-3); }
-.nc-home .nc-clock [data-part='t'], .nc-home .nc-clock[data-last='true'] [data-part='t'] { margin: 0; font-size: var(--t-4); font-weight: 500; letter-spacing: 0; color: var(--text-secondary); }
-.nc-home .nc-clock[data-last='true'] [data-part='t'] { font-size: var(--t-6); font-weight: 600; color: var(--text-primary); }
-@media (max-width: 560px) { .nc-home .nc-clock:not([data-last='true']) [data-part='t'] { display: none; } }
+.nc-wish > span { flex: 1; min-width: 0; display: grid; }
+.nc-wish :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-wish > span strong { font-size: var(--t-4); font-weight: 600; } .nc-wish > span small { font-size: var(--t-3); color: var(--text-secondary); }
 @container nc (max-width: 560px) { .nc-search { width: 100%; } }
 
 /* ---- scenes in 3D (tool3d/voyage.ts, hourglass.ts) ---- */

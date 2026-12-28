@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { nexusRpc } from '../../api/client';
 import { COUNTS_CHANGED, type Count, type HomeWidget, type Shelf } from '../count/model';
 import { comingOf } from './coming';
-import { fromOld, item, page, STARTS, type HomePage, type HomeState, type Item, type Options, type Wall } from './board';
+import { fromOld, page, STARTS, type HomePage, type HomeState, type Item, type Options, type Wall } from './board';
 
 interface Store {
   home: HomeState | null;
@@ -158,7 +158,6 @@ export function useHomeStore<T>(pick: (s: Store) => T): T {
   const read = () => pick(now);
   return useSyncExternalStore(watch, read, read);
 }
-export { item };
 
 /* ---------------------------------------------------------------- the countdowns, for the widgets that show them */
 

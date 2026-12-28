@@ -199,12 +199,14 @@ fn write_csv(content: &Content, dst: &Path) -> NexusResult<()> {
 
 // ---- Word ---------------------------------------------------------------------
 
-fn read_docx(path: &Path) -> NexusResult<String> {
+pub(crate) fn read_docx(path: &Path) -> NexusResult<String> {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(path)?)
         .map_err(|_| NexusError::Conversion("This is not a Word document (.docx).".into()))?;
     let mut xml = String::new();
+    // A small file can unpack into an enormous one.
     zip.by_name("word/document.xml")
         .map_err(|_| NexusError::Conversion("This is not a Word document (.docx).".into()))?
+        .take(256 << 20)
         .read_to_string(&mut xml)?;
     docx_text(&xml)
 }

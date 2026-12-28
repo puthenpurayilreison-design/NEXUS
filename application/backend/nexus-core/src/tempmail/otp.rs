@@ -226,7 +226,7 @@ fn score_numeric_candidate(
         return None;
     }
     // Reject `600px`
-    if text[end..].to_ascii_lowercase().starts_with("px") {
+    if text[end..].get(..2).is_some_and(|unit| unit.eq_ignore_ascii_case("px")) {
         return None;
     }
 

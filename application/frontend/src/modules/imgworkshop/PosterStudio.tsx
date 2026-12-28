@@ -20,6 +20,7 @@ import { frameIn, placeOf, Slot, type Framed, type Look } from './frame';
 import { BG, build, fontsOf, type Named, type Template } from './templates';
 import { Templates } from './TemplateSheet';
 import { isPicture, openable, upright, PICTURES } from '../../utils/upright';
+import { stamp } from '../../utils/lang';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 
@@ -495,7 +496,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     setBusy(`Exporting ${kind.toUpperCase()}`);
     setSaved(null);
     try {
-      const stem = `Poster ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}`;
+      const stem = `Poster ${stamp().replace(':', '.')}`;
       const blob = await render(kind === 'jpg' ? 'jpeg' : 'png');
       let staged = (await stageWorkspaceFile(new File([blob], `${stem}.${kind === 'jpg' ? 'jpg' : 'png'}`, { type: blob.type }))).staged_path;
       if (kind === 'pdf') {

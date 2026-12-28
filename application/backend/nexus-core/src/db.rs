@@ -76,6 +76,7 @@ impl Database {
         Ok(db)
     }
 
+    #[cfg(test)]
     pub fn path(&self) -> &Path {
         &self.db_path
     }

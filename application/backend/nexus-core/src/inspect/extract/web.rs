@@ -626,6 +626,22 @@ fn text(b: &[u8], kind: &str) -> String {
 
 /* ---------------------------------------------------------------- what is on it */
 
+/// The title of a page and what it is there to say: the article, where the page marks it, without the menus around it. What is no page (JSON,
+/// plain text) stays as it is.
+pub fn article(bytes: &[u8], kind: &str) -> (String, String) {
+    let page = text(bytes, &kind.to_ascii_lowercase());
+    if !kind.to_ascii_lowercase().contains("html") {
+        return (String::new(), page);
+    }
+    let d = Html::parse_document(&page);
+    let sel = |x: &str| Selector::parse(x).expect("a selector that was tested");
+    let title = d.select(&sel("title")).next().map(|t| t.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    let whole = page_text(d.root_element());
+    let told = d.select(&sel("main, article, [role=main]")).map(page_text).max_by_key(String::len).unwrap_or_default();
+    // A page may call "article" one box among many: then all of it is read.
+    (title, if told.len() * 3 >= whole.len() || told.len() > 2000 { told } else { whole })
+}
+
 fn heads(h: &reqwest::header::HeaderMap, https: bool, s: &mut Seen) {
     const SAY: [(&str, &str); 22] = [
         ("server", "The program that serves the page"),
@@ -1039,6 +1055,21 @@ mod tests {
         }
         assert_eq!(g.check("www.ravenna.it/a b#top").unwrap().as_str(), "https://www.ravenna.it/a%20b");
         assert_eq!(g.check("http://8.8.8.8/").unwrap().as_str(), "http://8.8.8.8/");
+    }
+
+    #[test]
+    fn a_page_is_read_for_what_it_says() {
+        let menu = "<nav>".to_string() + &"<a href=/x>Voce di menu</a> ".repeat(60) + "</nav>";
+        let body = "Il treno per Ravenna parte alle 8:15 &egrave; puntuale. ".repeat(8);
+        let page = format!("<html><head><title>Orari\n &amp; treni</title></head><body>{menu}<main><h1>Orari</h1><p>{body}</p><script>var a=1</script></main><footer>Cookie</footer></body></html>");
+        let (title, text) = article(page.as_bytes(), "text/html; charset=utf-8");
+        assert_eq!(title, "Orari & treni");
+        assert!(text.starts_with("Orari\nIl treno per Ravenna parte alle 8:15 è puntuale.") && !text.contains("menu") && !text.contains("var a"), "{text}");
+        // One small box called "article" is not the page.
+        let list = format!("<body><p>{body}</p><article>Leggi anche</article></body>");
+        assert!(article(list.as_bytes(), "text/html").1.contains("Ravenna"));
+        assert_eq!(article(b"Citt\xe0", "text/plain; charset=iso-8859-1").1, "Città");
+        assert_eq!(article(br#"{"a": "<b>"}"#, "application/json").1, r#"{"a": "<b>"}"#);
     }
 
     #[test]

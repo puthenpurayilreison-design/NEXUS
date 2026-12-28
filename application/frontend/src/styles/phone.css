@@ -37,7 +37,7 @@
 /* Opened from the Home Screen: there is no Safari bar, the page goes under the status bar */
 @media (display-mode: standalone) {
   html.nexus-touch body { -webkit-user-select: none; user-select: none; }
-  html.nexus-touch :is(input, textarea, [contenteditable='true'], .ai-msg, code, pre) { -webkit-user-select: text; user-select: text; }
+  html.nexus-touch :is(input, textarea, [contenteditable='true'], code, pre) { -webkit-user-select: text; user-select: text; }
 }
 
 /* iPhone: no menu when a picture or button is held, smooth text */

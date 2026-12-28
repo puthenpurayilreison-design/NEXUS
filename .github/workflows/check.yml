@@ -41,12 +41,16 @@ jobs:
           bash scripts/ci/changed.sh /tmp/files.txt | tee -a "$GITHUB_OUTPUT"
           echo "DOCS=$(grep -qE '^(application|qa|scripts|nexus|\.github)' /tmp/files.txt && echo no || echo yes)" | tee -a "$GITHUB_OUTPUT"
 
-  # Types, build, every page of the demo with made-up data.
+  # Types, build, every page of the demo with made-up data: on three computers, one would need more than an hour.
   pages:
     needs: what
     if: needs.what.outputs.DOCS == 'no'
     runs-on: ubuntu-latest
     timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,24 +64,28 @@ jobs:
           {
             (cd application/frontend && npm ci --no-audit --no-fund) &&
             (cd application/frontend && node scripts/imgly-assets.mjs && npx tsc -b && npx vite build)
-          } 2>&1 | tee /tmp/report/pages.txt
+          } 2>&1 | tee /tmp/report/pages-${{ matrix.part }}.txt
           NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &
           sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"; OK=0
           # Awkward data, an engine that refuses or is slow, a double click, hours of use, a window made narrow. One that fails does not hide the others.
           try() { echo "== $*"; "$@" 2>&1 || { OK=1; echo "  FAIL $*"; }; }
           {
-            try node smoke.mjs; try node explain_test.mjs; try node css_order.mjs
-            try node hard.mjs long nexus-dark 1280x800; try node hard.mjs rtl gold-light 1024x640; try node hard.mjs big classic-dark 853x533
-            try node broken.mjs refuse; try node broken.mjs slow; try node twice.mjs count,transfers,live,ai; try node leaks.mjs
-            try node sliders.mjs glassmorphism dark; try node sliders.mjs gold light analyzer,settings,qr
-            try node reach.mjs; try node bars.mjs; try node pieces.mjs; try node moves.mjs
-            try env TABS=1 node hard.mjs plain glassmorphism-light 1000x640; try env TABS=1 node hard.mjs long nexus-dark 390x844
+            case ${{ matrix.part }} in
+            1) try node smoke.mjs; try node explain_test.mjs; try node css_order.mjs; try node ai_store.mjs; try node ai_text.mjs
+               try node hard.mjs long nexus-dark 1280x800; try node hard.mjs rtl gold-light 1024x640; try node hard.mjs big classic-dark 853x533
+               try env TABS=1 node hard.mjs long nexus-dark 390x844;;
+            2) try node broken.mjs refuse; try node broken.mjs slow; try node twice.mjs count,transfers,live,ai; try node late.mjs; try node leaks.mjs
+               try node sliders.mjs glassmorphism dark; try node sliders.mjs gold light analyzer,settings,qr
+               try env TABS=1 node hard.mjs plain glassmorphism-light 1000x640;;
+            3) try node reach.mjs; try node bars.mjs; try node pieces.mjs; try node moves.mjs; try node credits_path.mjs
+               try node glass.mjs gold-dark,classic-light;;
+            esac
             echo "$OK" > /tmp/ok
-          } > >(tee -a /tmp/report/pages.txt) 2>&1
+          } > >(tee -a /tmp/report/pages-${{ matrix.part }}.txt) 2>&1
           sleep 1; exit "$(cat /tmp/ok)"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: report-pages, path: /tmp/report, retention-days: 3 }
+        with: { name: 'report-pages-${{ matrix.part }}', path: /tmp/report, retention-days: 3 }
 
   # Every page photographed in every theme and size: what sticks out, is cut, covered, too small or hard to read.
   pictures:
@@ -247,7 +255,7 @@ jobs:
       - name: write the result
         run: |
           mkdir -p /tmp/report; cd /tmp/report
-          for n in suites ui overlays; do cat $n-*.txt > $n.all 2>/dev/null || true; rm -f $n-*.txt; [ -s $n.all ] && mv $n.all $n.txt || rm -f $n.all; done
+          for n in pages suites ui overlays; do cat $n-*.txt > $n.all 2>/dev/null || true; rm -f $n-*.txt; [ -s $n.all ] && mv $n.all $n.txt || rm -f $n.all; done
           STATE=green
           line() { case "$2" in success) echo "- OK: $1";; failure|cancelled) echo "- FAILED: $1"; STATE=red;; *) ;; esac; }
           R=/tmp/report/report.md

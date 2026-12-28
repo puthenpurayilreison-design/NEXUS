@@ -9,7 +9,6 @@ export const TAU = Math.PI * 2;
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
 /** Deterministic PRNG (mulberry32) — scenes stay reproducible across reloads. */
 export function mulberry32(seed: number): () => number {
@@ -54,20 +53,6 @@ export function noise1(x: number): number {
   return lerp(a, b, fade(xf)) * 0.5;
 }
 
-/** 2D value noise in [-1, 1] (cheap, smooth enough for plasma/clouds). */
-export function noise2(x: number, y: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = fade(x - xi);
-  const yf = fade(y - yi);
-  const idx = (ix: number, iy: number) => perm[(perm[ix & 255] + (iy & 255)) & 255] / 127.5 - 1;
-  const v00 = idx(xi, yi);
-  const v10 = idx(xi + 1, yi);
-  const v01 = idx(xi, yi + 1);
-  const v11 = idx(xi + 1, yi + 1);
-  return lerp(lerp(v00, v10, xf), lerp(v01, v11, xf), yf);
-}
-
 export function fbm1(x: number, octaves = 3): number {
   let sum = 0;
   let amp = 0.55;
@@ -75,18 +60,6 @@ export function fbm1(x: number, octaves = 3): number {
   for (let i = 0; i < octaves; i++) {
     sum += noise1(x * freq) * amp;
     freq *= 2.13;
-    amp *= 0.5;
-  }
-  return clamp(sum, -1, 1);
-}
-
-export function fbm2(x: number, y: number, octaves = 4): number {
-  let sum = 0;
-  let amp = 0.55;
-  let freq = 1;
-  for (let i = 0; i < octaves; i++) {
-    sum += noise2(x * freq, y * freq) * amp;
-    freq *= 2.07;
     amp *= 0.5;
   }
   return clamp(sum, -1, 1);
@@ -295,26 +268,6 @@ export function particleBudget(base: number, tier: string, intensity: number): n
 export function hsla(h: number, s: number, l: number, a: number): string {
   const hh = ((h % 360) + 360) % 360;
   return `hsla(${hh.toFixed(1)},${clamp(s, 0, 100)}%,${clamp(l, 0, 100)}%,${clamp(a, 0, 1)})`;
-}
-
-/** Rotation-aware sprite stamp (transform + alpha in one save/restore). */
-export function stampRot(
-  g: CanvasRenderingContext2D,
-  sprite: HTMLCanvasElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  ang: number,
-  alpha = 1
-): void {
-  g.save();
-  g.translate(x, y);
-  g.rotate(ang);
-  g.globalAlpha = alpha;
-  g.drawImage(sprite, -w / 2, -h / 2, w, h);
-  g.restore();
-  g.globalAlpha = 1;
 }
 
 export interface SphereShadeOpts {

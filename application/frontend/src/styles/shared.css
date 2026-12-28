@@ -101,9 +101,6 @@
 .nx-icon-btn:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
 .nx-icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 
-/* A shortcut nobody can press on a touch screen. */
-html.nexus-touch .nx-kbd { display: none; }
-
 /* ---- rows of running work (pill, Home, library) --------------------------- */
 .nx-act-row { display: flex; align-items: center; gap: 4px; border-radius: var(--r-md); padding: 4px; }
 .nx-act-row + .nx-act-row { margin-top: 2px; }

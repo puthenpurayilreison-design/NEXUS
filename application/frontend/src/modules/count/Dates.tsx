@@ -1,5 +1,5 @@
 /** NX COUNT and calendars: dates from a calendar, a list of contacts or a table, to choose from; and a calendar file with your own. */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck, CalendarDays, FileUp, FolderOpen, Link2, Undo2 } from 'lucide-react';
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
@@ -34,18 +34,22 @@ export const DatesIn: React.FC<{
 }> = ({ open, given, notify, onOne, onClose, onChanged }) => {
   const [read, setRead] = useState<(Read & { from: string }) | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string | null>(null), [url, setUrl] = useState('');
   const [on, setOn] = useState<Set<number>>(new Set()), [word, setWord] = useState(''), [past, setPast] = useState(false), [done, setDone] = useState<{ ids: string[]; wrong: { title: string; why: string }[] } | null>(null);
+  const turn = useRef(0);
   const take = async (from: { file?: File; url?: string }) => {
+    const mine = (turn.current += 1);
     setBusy(true); setWrong(null); setDone(null); setRead(null);
     try {
       const r = await nexusRpc<Read>('count_dates', from.url ? { url: from.url } : { path: (await stageWorkspaceFile(from.file!)).staged_path });
+      // Closed while it was being read, or another calendar was given.
+      if (mine !== turn.current) return;
       // One single date goes straight into the form.
       if (r.found.length === 1 && !r.found[0].already) { onClose(); onOne(asPlan(r.found[0])); return; }
       const coming = r.found.map((f, i) => [f, i] as const).filter(([f]) => !f.past && !f.already);
       setOn(new Set(r.kind !== 'calendar' || coming.length <= FEW ? coming.map(([, i]) => i) : []));
       setPast(!r.found.some((f) => !f.past)); setWord(''); setRead({ ...r, from: from.file?.name ?? 'calendar' });
-    } catch (e: unknown) { setWrong(said(e, 'These dates could not be read.')); } finally { setBusy(false); }
+    } catch (e: unknown) { if (mine === turn.current) setWrong(said(e, 'These dates could not be read.')); } finally { if (mine === turn.current) setBusy(false); }
   };
-  useEffect(() => { if (!open) return; setRead(null); setWrong(null); setDone(null); setUrl(given?.url ?? ''); if (given) void take(given); }, [open, given]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { turn.current += 1; setBusy(false); if (!open) return; setRead(null); setWrong(null); setDone(null); setUrl(given?.url ?? ''); if (given) void take(given); }, [open, given]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = read?.found ?? [], many = useMemo(() => [all.filter((f) => !f.past).length, all.filter((f) => f.past).length], [all]);
   const shown = useMemo(() => { const w = plain(word.trim()); return all.map((f, i) => [f, i] as const).filter(([f]) => f.past === past && (!w || plain(`${f.plan.title} ${f.plan.place}`).includes(w))); }, [all, word, past]);
   const here = shown.filter(([, i]) => on.has(i)).length, chosen = on.size;

@@ -203,11 +203,6 @@ pub struct CreateMailboxResponse {
     pub fallback_notice: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct SyncMailboxRequest {
-    pub mailbox_id: String,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncMailboxResponse {
     pub mailbox: MailboxRecord,

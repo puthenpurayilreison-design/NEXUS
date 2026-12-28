@@ -10,6 +10,7 @@ import { LANG } from '../../utils/lang';
 import { said, type Notify } from '../files/JobList';
 import { BARS, looks } from './kinds';
 import { LookPane, type Style } from './LookPane';
+import { poll } from '../../utils/poll';
 
 type What = 'text' | 'barcode' | 'contact' | 'wifi';
 interface Paper { id: string; label: string; cols: number; rows: number; wide: number; high: number; left: number; top: number; gap_x?: number; gap_y?: number; cut?: boolean }
@@ -78,8 +79,9 @@ export const Many: React.FC<{ style: Style; onStyle: (p: Partial<Style>) => void
   const paper = PAPERS.find((p) => p.id === k.paper) ?? PAPERS[0], ask = ASKS[k.what], perPage = paper.cols * paper.rows, sheet = k.out === 'sheet', bars = k.what === 'barcode';
   useEffect(() => {
     if (k.by !== 'count') return undefined;
-    const t = window.setTimeout(() => void nexusRpc<{ lines: string[] }>('qr_many_count', { pattern: k.pattern }).then((r) => setCounted({ lines: k.pattern.trim() ? r.lines : [], error: null }), (e: unknown) => setCounted({ lines: [], error: said(e, 'This cannot be counted.') })), 160);
-    return () => window.clearTimeout(t);
+    let gone = false;
+    const t = window.setTimeout(() => void nexusRpc<{ lines: string[] }>('qr_many_count', { pattern: k.pattern }).then((r) => !gone && setCounted({ lines: k.pattern.trim() ? r.lines : [], error: null }), (e: unknown) => !gone && setCounted({ lines: [], error: said(e, 'This cannot be counted.') })), 160);
+    return () => { gone = true; window.clearTimeout(t); };
   }, [k.by, k.pattern]);
   const items = useMemo(() => itemsOf(k.by === 'count' ? counted.lines : k.text.split('\n'), k.what, k.bar), [k.by, k.text, k.what, k.bar, counted]);
   const look = useMemo(() => looks(style.look, bars ? null : style.logo, style.logoSize, false), [style, bars]);
@@ -94,8 +96,7 @@ export const Many: React.FC<{ style: Style; onStyle: (p: Partial<Style>) => void
   useEffect(() => { void nexusRpc<State>('qr_many_state').then(setState, () => undefined); }, []);
   useEffect(() => {
     if (!state.running) return undefined;
-    const t = window.setInterval(() => void nexusRpc<State>('qr_many_state').then(setState, () => undefined), 220);
-    return () => window.clearInterval(t);
+    return poll(220, () => nexusRpc<State>('qr_many_state'), setState);
   }, [state.running]);
 
   const open = async (f: File | undefined) => {

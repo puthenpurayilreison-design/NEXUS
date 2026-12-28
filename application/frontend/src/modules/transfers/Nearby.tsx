@@ -11,6 +11,7 @@ import { ITALIAN } from '../../utils/lang';
 import { asLink } from '../../utils/links';
 import type { Notify } from '../media/actions';
 import { stageAll, type Picked } from './model';
+import { poll } from '../../utils/poll';
 
 interface State {
   open: boolean; url: string | null; svg: string | null; problem: string | null; addresses: string[]; closes_in: number; text: string;
@@ -26,15 +27,16 @@ const FOLDER = ITALIAN ? 'Dal telefono' : 'From my phone';
 export const Nearby: React.FC<{ list: Picked[]; name: string; notify: Notify; copy: (text: string, what?: string) => Promise<void> }> = ({ list, name, notify, copy }) => {
   const [s, setS] = useState<State | null>(null), [host, setHost] = useState(0), [text, setText] = useState(''), [stage, setStage] = useState<number | null>(null), [help, setHelp] = useState(false);
   const stop = useRef<AbortController | null>(null), open = Boolean(s?.open), touched = useRef(false);
-  const look = useCallback(async (h: number) => { try { setS(await nexusRpc<State>('nearby_state', { host: h })); } catch { /* asked again in a moment */ } }, []);
   // It goes on while another tool is open: coming back finds it as it was.
   useEffect(() => { void nexusRpc<State>('nearby_state').then((n) => { setS(n); if (n.open) setText(n.text); }, () => setS({ open: false } as State)); return () => stop.current?.abort(); }, []);
   useEffect(() => {
     if (!open) return undefined;
-    void look(host);
-    const t = window.setInterval(() => { if (!document.hidden) void look(host); }, 900);
-    return () => window.clearInterval(t);
-  }, [open, host, look]);
+    let here = true;
+    const look = () => nexusRpc<State>('nearby_state', { host });
+    void look().then((n) => { if (here) setS(n); }, () => undefined);
+    const stop = poll(900, () => (document.hidden ? Promise.reject(new Error('hidden')) : look()), setS);
+    return () => { here = false; stop(); };
+  }, [open, host]);
 
   const put = useCallback(async (files: Picked[], words: string) => {
     stop.current?.abort();

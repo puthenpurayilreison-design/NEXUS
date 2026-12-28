@@ -37,13 +37,13 @@ fn unreadable(e: image::ImageError) -> NexusError {
     )
 }
 
-/// Any picture NEXUS knows, drawings and AVIF included.
 /// HEIC, how an iPhone keeps its photos, and AVIF: files like a film of one picture. FFmpeg reads them, puts the tiles of a large photo
 /// together, turns it upright, and hands on its colours and its details.
 fn film_like(brand: &[u8]) -> bool {
     matches!(brand, b"avif" | b"avis" | b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"mif1" | b"msf1")
 }
 
+/// Any picture NEXUS knows, drawings, HEIC and AVIF included.
 pub fn open(path: &Path) -> NexusResult<Picture> {
     let mut head = Vec::new();
     std::fs::File::open(path)?
@@ -254,6 +254,25 @@ fn to_srgb(img: &mut DynamicImage, icc: &[u8]) {
 /// JPEG has no transparency. Dropping the alpha channel shows whatever colour
 /// the invisible pixels happened to have, often black: paper is white.
 pub fn on_white(img: &DynamicImage) -> RgbImage {
+    over(img, 255)
+}
+
+/// On white, or on dark grey where what is drawn is itself almost white: a white logo on white paper cannot be seen.
+pub fn on_paper(img: &DynamicImage) -> RgbImage {
+    let (mut light, mut drawn) = (0u64, 0u64);
+    if img.color().has_alpha() {
+        for p in img.to_rgba8().pixels() {
+            let [r, g, b, a] = p.0.map(u64::from);
+            light += a * ((r * 218 + g * 732 + b * 74) >> 10);
+            drawn += a;
+        }
+    }
+    let all = u64::from(img.width()) * u64::from(img.height()) * 255;
+    over(img, if drawn < all && light > drawn * 225 { 56 } else { 255 })
+}
+
+/// A picture on a grey of that lightness.
+fn over(img: &DynamicImage, paper: u32) -> RgbImage {
     if !img.color().has_alpha() {
         return img.to_rgb8();
     }
@@ -262,7 +281,7 @@ pub fn on_white(img: &DynamicImage) -> RgbImage {
     for (o, p) in out.pixels_mut().zip(src.pixels()) {
         let a = p.0[3] as u32;
         for c in 0..3 {
-            o.0[c] = ((p.0[c] as u32 * a + 255 * (255 - a) + 127) / 255) as u8;
+            o.0[c] = ((p.0[c] as u32 * a + paper * (255 - a) + 127) / 255) as u8;
         }
     }
     out

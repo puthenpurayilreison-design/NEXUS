@@ -103,8 +103,6 @@ const tidy = (): void => {
     }
   }
 };
-/** How many are in memory: for the tests. */
-export const picturesOpen = (): { large: number; small: number } => ({ large: [...open.values()].filter((h) => !h.small).length, small: [...open.values()].filter((h) => h.small).length });
 
 /** A picture of a page as an address that works only in this window, until it is let go or the vault is locked. */
 function take(doc: string, page: string, small: boolean): { url: Promise<string>; done: () => void } {

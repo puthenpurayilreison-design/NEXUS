@@ -75,19 +75,22 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
     setRound((n) => n + 1);
   });
 
+  /** The reading that counts: one that was under way when it locked brings nothing back into memory. */
+  const turn = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = (turn.current += 1);
     try {
-      const now = await nexusRpc<VaultStatus>('vault_status');
+      let now = await nexusRpc<VaultStatus>('vault_status'), list: VaultItem[] = [];
       if (now.unlocked) {
-        setItems(await nexusRpc<VaultItem[]>('vault_list_items', {}));
-        setStatus(await nexusRpc<VaultStatus>('vault_status'));
-      } else {
-        setItems([]);
-        setStatus(now);
+        list = await nexusRpc<VaultItem[]>('vault_list_items', {});
+        now = await nexusRpc<VaultStatus>('vault_status');
       }
+      if (mine !== turn.current) return;
+      setItems(now.unlocked ? list : []);
+      setStatus(now);
       setLost(null);
     } catch (e: unknown) {
-      setLost(said(e, 'The vault does not answer.'));
+      if (mine === turn.current) setLost(said(e, 'The vault does not answer.'));
     }
   }, []);
   useEffect(() => {
@@ -101,6 +104,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
 
   // Everything readable goes away with the lock, open windows included.
   const wipe = useCallback(() => {
+    turn.current += 1;
     setItems([]);
     setEditing(null);
     setSheet(null);

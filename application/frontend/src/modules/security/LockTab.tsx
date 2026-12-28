@@ -5,7 +5,7 @@ import { Showcase } from '../../components/Showcase';
 import { GuessScene, KeyFileScene, SealScene } from '../../components/showcaseTools';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Eye, EyeOff, FileKey2, FolderOpen, LockKeyhole, LockOpen, Sparkles, X } from 'lucide-react';
-import { formatBytes, nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
+import { copyTextToClipboard, formatBytes, nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { DropCard } from '../files/DropCard';
 import { asList, Bench, filesIn, useBench, usePageDrop, type Incoming } from '../files/bench';
@@ -100,8 +100,9 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean; given?: File[]
       setPw(r.password);
       setAgain(r.password);
       setShow(true);
-      await navigator.clipboard.writeText(r.password).catch(() => undefined);
-      notify('A strong password is ready and copied. Keep it somewhere safe.', 'success');
+      // Never said to be copied when it is not: without it the file stays shut.
+      if (await copyTextToClipboard(r.password)) notify('A strong password is ready and copied. Keep it somewhere safe.', 'success');
+      else notify('A strong password is ready. It could not be copied: write it down before you go on.', 'info');
     } catch (e) {
       notify(said(e, 'No password could be made.'), 'error');
     }
@@ -235,7 +236,7 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean; given?: File[]
             </label>
             <div className="sx-row">
               <GlassButton size="sm" variant="ghost" testId="sx-suggest" onClick={() => void suggest()}><Sparkles className="w-4 h-4" /> Suggest a strong password</GlassButton>
-              {pw && <GlassButton size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(pw).then(() => notify('Password copied.', 'success'))}><Copy className="w-4 h-4" /> Copy</GlassButton>}
+              {pw && <GlassButton size="sm" variant="ghost" onClick={() => void copyTextToClipboard(pw).then((ok) => notify(ok ? 'Password copied.' : 'The password was not copied. Write it down.', ok ? 'success' : 'error'))}><Copy className="w-4 h-4" /> Copy</GlassButton>}
             </div>
           </>
         )}

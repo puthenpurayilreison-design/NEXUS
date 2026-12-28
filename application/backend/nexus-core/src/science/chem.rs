@@ -116,12 +116,13 @@ const IT_NAMES: &[(&str, &str)] = &[
     ("afnio", "Hf"),
 ];
 
-pub(crate) fn element_by_word(word: &str) -> Option<&'static Element> {
-    let w = word.trim().to_lowercase();
+fn element_by_name(word: &str) -> Option<&'static Element> {
+    if word.len() < 3 {
+        return None;
+    }
+    let w = word.to_lowercase();
     let sym = IT_NAMES.iter().find(|(n, _)| *n == w).map(|(_, s)| *s);
-    table().elements.iter().find(|e| {
-        Some(e.symbol.as_str()) == sym || e.name.to_lowercase() == w || e.symbol == word.trim()
-    })
+    table().elements.iter().find(|e| Some(e.symbol.as_str()) == sym || e.name.to_lowercase() == w)
 }
 
 fn clean_formula(s: &str) -> String {
@@ -327,20 +328,20 @@ pub(crate) fn balance(ask: &Ask) -> Option<Work> {
 // ───────────────────────────── moles ─────────────────────────────
 
 pub(crate) fn moles(ask: &Ask) -> Option<Work> {
-    if !ask.has(&["mol", "grammi", "grams", "massa di", "mass of"])
-        || ask.has(&["massa molare", "molar mass"]) && !ask.has(&[" g ", "grammi", "grams"])
-    {
+    let asks_moles = ask.word(&["mol", "moli", "mole", "moles"]);
+    let asks_mass = ask.has(&["gramm", "massa", "quanto pesa", "quanto pesano"]) || ask.word(&["gram", "grams", "mass", "weigh", "weight", "g"]);
+    if !asks_moles {
         return None;
     }
-    let f = formulas(ask.raw).into_iter().next()?;
-    let grams = ask.qty(&[
-        ("g", 1.0),
-        ("grammi", 1.0),
-        ("grams", 1.0),
-        ("kg", 1000.0),
-        ("mg", 0.001),
-    ]);
-    let mols = ask.qty(&[("mol", 1.0), ("moli", 1.0), ("moles", 1.0), ("mmol", 0.001)]);
+    // How much of one thing comes out of another is a reaction, not a change of unit.
+    if ask.has(&["produc", "prodott", "otteng", "ottien", "reag", "reaz", "react", "brucia", "burn", "combust", "decompo", "yield", "obtain", "liter", "litri", "molarit"]) {
+        return None;
+    }
+    let mut found = formulas(ask.raw);
+    found.dedup_by(|a, b| a.0 == b.0);
+    let [f] = found.as_slice() else { return None };
+    let grams = ask.qty(&[("g", 1.0), ("grammi", 1.0), ("grammo", 1.0), ("grams", 1.0), ("gram", 1.0), ("kg", 1000.0), ("mg", 0.001)]);
+    let mols = ask.qty(&[("mol", 1.0), ("moli", 1.0), ("mole", 1.0), ("moles", 1.0), ("mmol", 0.001)]);
     let (name, mm) = (&f.0, f.1);
     let w = Work::new("moles_grams", ask.t("Moli e grammi", "Moles and grams")).step(
         ask.t("Massa molare", "Molar mass"),
@@ -361,7 +362,7 @@ pub(crate) fn moles(ask: &Ask) -> Option<Work> {
                     ),
             )
         }
-        (None, Some(n)) => {
+        (None, Some(n)) if asks_mass => {
             let g = n * mm;
             Some(
                 w.step(ask.t("Formula", "Formula"), "m = n · M")
@@ -391,14 +392,12 @@ pub(crate) fn gas(ask: &Ask) -> Option<Work> {
         "stp",
         "condizioni normali",
         "c.n.",
-    ]) {
+    ]) || ask.has(&["van der waals", "gas reale", "real gas", "fahrenheit", "adiabatic", "miscela", "mixture"])
+    {
         return None;
     }
-    let n = ask.qty(&[("mol", 1.0), ("moli", 1.0), ("moles", 1.0)]);
-    let t = ask.qty(&[("k", 1.0), ("kelvin", 1.0)]).or_else(|| {
-        ask.qty(&[("°c", 1.0), ("gradi", 1.0), ("c", 1.0)])
-            .map(|c| c + 273.15)
-    });
+    let n = ask.qty(&[("mol", 1.0), ("moli", 1.0), ("mole", 1.0), ("moles", 1.0)]);
+    let t = ask.qty(&[("k", 1.0), ("kelvin", 1.0)]).or_else(|| ask.qty(&[("°c", 1.0), ("gradi", 1.0), ("C", 1.0)]).map(|c| c + 273.15));
     let p = ask.qty(&[
         ("atm", 101_325.0),
         ("kpa", 1000.0),
@@ -473,6 +472,9 @@ const BASES: &[(&str, f64)] = &[
     ("Ba(OH)2", 2.0),
 ];
 
+/// Concentrations: "0,1 M" is molar and "2 m" is two metres.
+const MOLAR: super::Units = &[("mol/l", 1.0), ("mol/dm3", 1.0), ("mol/dm³", 1.0), ("M", 1.0), ("mM", 0.001), ("µM", 1e-6), ("molare", 1.0), ("molar", 1.0)];
+
 pub(crate) fn ph(ask: &Ask) -> Option<Work> {
     if !ask
         .low
@@ -482,18 +484,15 @@ pub(crate) fn ph(ask: &Ask) -> Option<Work> {
         return None;
     }
     let w = Work::new("ph_strong", ask.t("pH", "pH"));
+    // Two solutions together, one being diluted, a buffer: not the pH of one strong acid or base.
+    if ask.has(&["mescol", "mix", "aggiun", "adding", "added", "diluit", "diluted", "titol", "titrat", "tampon", "buffer", "neutraliz"]) {
+        return None;
+    }
     // Direct [H+] or [OH-]
-    let h_re = re!(r"\[\s*h\+?\s*\]|\[\s*h3o\+?\s*\]|\[\s*oh-?\s*\]");
-    let conc = ask.qty(&[
-        ("mol/l", 1.0),
-        ("mol/dm3", 1.0),
-        ("m", 1.0),
-        ("mm", 0.001),
-        ("molare", 1.0),
-        ("molar", 1.0),
-    ]);
+    let h_re = re!(r"\[\s*h[+⁺]?\s*\]|\[\s*h[3₃]o[+⁺]?\s*\]|\[\s*oh[-−⁻]?\s*\]");
+    let conc = ask.qty(MOLAR);
     let (h, how) = if let Some(m) = h_re.find(&ask.low) {
-        let v = ask.numbers().into_iter().find(|v| *v > 0.0)?;
+        let v = ask.next_number(m.end()).filter(|v| *v > 0.0)?;
         if m.as_str().contains("oh") {
             (
                 1e-14 / v,
@@ -507,10 +506,13 @@ pub(crate) fn ph(ask: &Ask) -> Option<Work> {
         if c <= 0.0 {
             return None;
         }
-        let acid = ACIDS.iter().find(|(f, _)| ask.raw.contains(f));
-        let base = BASES.iter().find(|(f, _)| ask.raw.contains(f));
+        // As words: there is no HCl in HClO, nor HI in CHI.
+        let named = |f: &str| ask.raw.split(|c: char| !c.is_ascii_alphanumeric() && !"()".contains(c)).any(|w| w == f);
+        let acid = ACIDS.iter().find(|(f, _)| named(f));
+        let base = BASES.iter().find(|(f, _)| named(f));
         match (acid, base) {
-            (Some((f, k)), _) => {
+            (Some(_), Some(_)) => return None,
+            (Some((f, k)), None) => {
                 let ca = c * k;
                 // Exact with water: [H+] = Ca/2 + sqrt(Ca²/4 + Kw)
                 let h = ca / 2.0 + (ca * ca / 4.0 + 1e-14).sqrt();
@@ -540,44 +542,54 @@ pub(crate) fn dilution(ask: &Ask) -> Option<Work> {
     if !ask.has(&["diluiz", "dilui", "dilut", "c1v1", "c1 v1"]) {
         return None;
     }
-    let cs = ask.qtys(&[("mol/l", 1.0), ("m", 1.0), ("mm", 0.001)]);
-    let vs = ask.qtys(&[("ml", 1.0), ("l", 1000.0), ("litri", 1000.0)]);
-    let w = Work::new("dilution", ask.t("Diluizione", "Dilution"))
-        .step(ask.t("Legge", "Law"), "C₁V₁ = C₂V₂");
+    let cs = ask.quantities(MOLAR);
+    let vs = ask.quantities(&[("ml", 1.0), ("cl", 10.0), ("l", 1000.0), ("litri", 1000.0), ("litro", 1000.0), ("liters", 1000.0), ("litres", 1000.0)]);
+    let w = Work::new("dilution", ask.t("Diluizione", "Dilution")).step(ask.t("Legge", "Law"), "C₁V₁ = C₂V₂");
+    let adds = ask.has(&["aggiun", "adding", "added"]) || ask.word(&["add"]);
+    let far = |a: &super::Num, b: &super::Num| if a.at < b.at { b.at.saturating_sub(a.end) } else { a.at.saturating_sub(b.end) };
+    let calculation = |w: Work, s: String| w.step(ask.t("Calcolo", "Calculation"), s);
     match (cs.as_slice(), vs.as_slice()) {
-        ([c1, c2], [v1]) => {
-            if c2 > c1 {
-                return Some(w.fail(ask.t(
-                    "Diluendo la concentrazione non può aumentare",
-                    "Dilution cannot increase the concentration",
-                )));
+        ([first, last], [v]) if !adds => {
+            // The strong one and the weak one; the volume is that of the one it is written next to.
+            let of_first = far(first, v) <= far(last, v);
+            let prepares = ask.has(&["prepar", "ottener", "obtain"]) || ask.word(&["make"]);
+            if last.v > first.v && (of_first || !prepares) {
+                return Some(w.fail(ask.t("Diluendo la concentrazione non può aumentare", "Dilution cannot increase the concentration")));
             }
-            let v2 = c1 * v1 / c2;
-            Some(
-                w.step(
-                    ask.t("Calcolo", "Calculation"),
-                    format!("V₂ = {}·{} / {}", fmt(*c1, 4), fmt(*v1, 4), fmt(*c2, 4)),
-                )
-                .result(
-                    format!(
-                        "V₂ = {} mL ({} {} mL)",
-                        fmt(v2, 4),
-                        ask.t("aggiungi", "add"),
-                        fmt(v2 - v1, 4)
-                    ),
-                    json!({"v2_ml": v2, "water_ml": v2 - v1}),
-                ),
-            )
+            let (strong, weak) = (first.v.max(last.v), first.v.min(last.v));
+            if weak <= 0.0 {
+                return None;
+            }
+            let is_strong = of_first == (first.v == strong);
+            if is_strong && !prepares {
+                let v2 = strong * v.v / weak;
+                return Some(calculation(w, format!("V₂ = {}·{} / {}", fmt(strong, 4), fmt(v.v, 4), fmt(weak, 4))).result(
+                    format!("V₂ = {} mL ({} {} mL)", fmt(v2, 4), ask.t("aggiungi", "add"), fmt(v2 - v.v, 4)),
+                    json!({"v2_ml": v2, "water_ml": v2 - v.v}),
+                ));
+            }
+            if !is_strong && prepares {
+                let v1 = weak * v.v / strong;
+                return Some(calculation(w, format!("V₁ = {}·{} / {}", fmt(weak, 4), fmt(v.v, 4), fmt(strong, 4))).result(
+                    format!("V₁ = {} mL ({} {} mL)", fmt(v1, 4), ask.t("porta con acqua a", "bring with water to"), fmt(v.v, 4)),
+                    json!({"v1_ml": v1, "water_ml": v.v - v1}),
+                ));
+            }
+            None
         }
-        ([c1], [v1, v2]) => {
-            let c2 = c1 * v1 / v2;
-            Some(
-                w.step(
-                    ask.t("Calcolo", "Calculation"),
-                    format!("C₂ = {}·{} / {}", fmt(*c1, 4), fmt(*v1, 4), fmt(*v2, 4)),
-                )
-                .result(format!("C₂ = {} mol/L", fmt(c2, 4)), json!({"c2": c2})),
-            )
+        ([c1], [a, b]) => {
+            // Bringing 10 mL to 100 mL, or adding 90 mL of water to 10 mL.
+            let (v1, v2) = if adds {
+                let own = if far(c1, a) <= far(c1, b) { a.v } else { b.v };
+                (own, a.v + b.v)
+            } else {
+                (a.v.min(b.v), a.v.max(b.v))
+            };
+            if v2 <= 0.0 {
+                return None;
+            }
+            let c2 = c1.v * v1 / v2;
+            Some(calculation(w, format!("C₂ = {}·{} / {}", fmt(c1.v, 4), fmt(v1, 4), fmt(v2, 4))).result(format!("C₂ = {} mol/L", fmt(c2, 4)), json!({"c2": c2})))
         }
         _ => None,
     }
@@ -601,18 +613,21 @@ pub(crate) fn element(ask: &Ask) -> Option<Work> {
         "chemical symbol",
         "tavola periodica",
         "periodic table",
-    ]) || (ask.has(&["gruppo", "group"])
-        && ask.has(&["periodo", "period"])
-        && !ask.has(&["orbit", "keplero", "kepler"]));
+    ]) || (ask.word(&["gruppo", "group"]) && ask.word(&["periodo", "period"]) && ask.has(&["element", "chimic", "chemical", "atom"]));
     if !wants {
         return None;
     }
-    let el = ask
-        .raw
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .filter_map(element_by_word)
-        .last()?;
+    let mut named: Vec<&'static Element> = ask.raw.split(|c: char| !c.is_alphabetic()).filter_map(element_by_name).collect();
+    if named.is_empty() {
+        // A symbol, where it can only be one: "Se puoi, dimmi…" speaks of no selenium.
+        named = re!(r"(?:\b(?i:di|del|dell|dello|of|for|elemento|element|simbolo|symbol)\s*['’:]?\s*|\(\s*|^)([A-Z][a-z]?)(?:\s*\)|\s*[?.!,;:]|\s*$)")
+            .captures_iter(ask.raw)
+            .filter_map(|c| table().elements.iter().find(|e| e.symbol == c[1]))
+            .collect();
+    }
+    named.dedup_by_key(|e| e.number);
+    // One element: two are a comparison, for the model to make.
+    let [el] = named[..] else { return None };
     let it = ask.it;
     let w = Work::new("element_facts", ask.t("Tavola periodica", "Periodic table"))
         .step(

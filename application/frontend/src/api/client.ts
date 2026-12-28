@@ -2,18 +2,7 @@
 import { endOf } from '../utils/finish';
 import { saidCopied } from '../utils/copied';
 import { placeOf } from '../utils/places';
-import { invoke } from '@tauri-apps/api/core';
 import { onPhone } from '../utils/phone';
-
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__?: unknown;
-  }
-}
-
-export function isTauriDesktop(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__);
-}
 
 export class NexusRpcError extends Error {
   code: string;
@@ -25,53 +14,6 @@ export class NexusRpcError extends Error {
 }
 
 /**
- * NEX-6 cross-platform backend resolution.
- * - 'tauri':  native Windows desktop app (full capability set).
- * - 'rpc':    browser served by a running NEXUS engine (Axum host) — full
- *             backend capabilities over HTTP.
- * - 'static': Netlify/CDN static edition — NO engine attached. Capabilities
- *             are honestly limited; nexusRpc fails fast with
- *             BACKEND_UNAVAILABLE instead of retrying into a void.
- */
-export type NexusBackendMode = 'tauri' | 'rpc' | 'static';
-
-let resolvedBackendMode: NexusBackendMode | null = null;
-let backendModePromise: Promise<NexusBackendMode> | null = null;
-
-export function getBackendMode(): Promise<NexusBackendMode> {
-  if (isTauriDesktop()) {
-    resolvedBackendMode = 'tauri';
-    return Promise.resolve('tauri');
-  }
-  if (backendModePromise) return backendModePromise;
-  backendModePromise = (async () => {
-    try {
-      const resp = await fetch('./api/health', { method: 'GET' });
-      const ct = resp.headers.get('content-type') || '';
-      const text = await resp.clone().text().catch(() => '');
-      if (
-        resp.ok &&
-        ct.includes('json') &&
-        text.trimStart().startsWith('{')
-      ) {
-        resolvedBackendMode = 'rpc';
-        return 'rpc' as NexusBackendMode;
-      }
-    } catch {
-      // no engine reachable
-    }
-    resolvedBackendMode = 'static';
-    return 'static' as NexusBackendMode;
-  })();
-  return backendModePromise;
-}
-
-/** True when running as the CDN static edition (no NEXUS engine attached). */
-export function isStaticEdition(): boolean {
-  return resolvedBackendMode === 'static';
-}
-
-/**
  * Questions. Asking twice changes nothing, so a lost answer is asked again.
  * Everything else is sent once: the answer can get lost after the work was
  * done, and a repeated "start this download" starts a second one.
@@ -80,11 +22,11 @@ const QUESTIONS = new Set(
   `activity app_info global_search logs_recent dashboard_overview settings_get notifications_list
    downloads_overview media_inspect media_engine_status media_activity media_history
    converter_formats converter_list file_preview_text compressor_list pdf_images_history pdf_inspect pdf_studio_history
-   live_playlists_list live_channels live_channel_resolve live_groups live_facets live_epg_now live_playlist_health_report
+   live_playlists_list live_channels live_groups live_facets live_epg_now live_playlist_health_report
    qr_history qr_evaluate_safety vault_status vault_list_items vault_generate_password
    analyzer_snapshot analyzer_startup_apps analyzer_list_benchmarks analyzer_diagnostics
-   cleaner_scan_progress cleaner_latest_report cleaner_calculate_selection cleaner_execute_progress cleaner_history
-   ai_status ai_get_config ai_inspect_model ai_tools_list ai_memory_list ai_telemetry_summary ai_list_conversations ai_get_conversation
+   cleaner_scan_progress cleaner_latest_report cleaner_execute_progress
+   ai_status ai_get_config ai_inspect_model ai_memory_list ai_telemetry_summary ai_list_conversations ai_get_conversation
    tempmail_get_state tempmail_get_message tempnumber_get_state tempnumber_countries tempnumber_numbers tempnumber_messages
    tempnumber_search_messages`.split(/\s+/)
 );
@@ -116,30 +58,7 @@ export function nexusRpc<T = unknown>(
 }
 
 async function ask<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
-  if (isTauriDesktop()) {
-    try {
-      return await invoke<T>('nexus_rpc', { cmd, args });
-    } catch (err: unknown) {
-      if (err && typeof err === 'object' && 'message' in err) {
-        const e = err as { code?: string; message: string };
-        throw new NexusRpcError(e.code || 'TAURI_ERROR', e.message);
-      }
-      throw new NexusRpcError('TAURI_ERROR', String(err));
-    }
-  }
-
-  // NEX-6: static edition short-circuit — one honest failure instead of
-  // three futile retries against a CDN that has no NEXUS engine.
-  const mode = await getBackendMode();
-  if (mode === 'static') {
-    throw new NexusRpcError(
-      'BACKEND_UNAVAILABLE',
-      'This capability requires the NEXUS engine. Open NEXUS Desktop for the full experience, or connect this web edition to a running NEXUS backend.'
-    );
-  }
-
   const body = JSON.stringify({ cmd, args });
-  const endpoints = ['./api/rpc', '/api/rpc'];
   const retryDelaysMs = QUESTIONS.has(cmd) ? [0, 350, 900] : [0];
   let lastNetworkErr: unknown = null;
 
@@ -147,9 +66,8 @@ async function ask<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
     if (retryDelaysMs[attempt] > 0) {
       await new Promise((r) => setTimeout(r, retryDelaysMs[attempt]));
     }
-    const endpoint = endpoints[Math.min(attempt, endpoints.length - 1)];
     try {
-      const resp = await fetch(endpoint, {
+      const resp = await fetch('./api/rpc', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
@@ -231,10 +149,6 @@ export function getFileUrl(path: string, inline = false): string {
 }
 
 export function triggerBrowserDownload(path: string, filename?: string): void {
-  if (isTauriDesktop()) {
-    nexusRpc('open_in_file_explorer', { path }).catch(() => {});
-    return;
-  }
   const link = document.createElement('a');
   link.href = getFileUrl(path, false);
   if (filename) link.download = filename;
@@ -250,14 +164,6 @@ export function triggerBrowserDownload(path: string, filename?: string): void {
  * unavailable so callers can surface a proper error notification instead.
  */
 export async function saveOutputFile(path: string, filename?: string): Promise<boolean> {
-  if (isTauriDesktop()) {
-    try {
-      await nexusRpc('open_in_file_explorer', { path });
-      return true;
-    } catch {
-      return false;
-    }
-  }
   try {
     const head = await fetch(getFileUrl(path, true), { method: 'HEAD' });
     if (!head.ok) return false;
@@ -309,25 +215,6 @@ export function openExternalUrl(url: string): void {
   window.open(clean, '_blank', 'noopener,noreferrer');
 }
 
-/**
- * Triggers a local client-side text/HTML/JSON blob download without round-tripping disk paths
- */
-export function triggerTextBlobDownload(
-  content: string,
-  filename: string,
-  mimeType = 'text/html;charset=utf-8'
-): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -359,12 +246,6 @@ export async function stageWorkspaceFile(
     if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
     onProgress?.(1);
     return r;
-  }
-  if (isTauriDesktop()) {
-    return nexusRpc<StagedWorkspaceFile>('converter_stage_base64_file', {
-      filename: file.name,
-      data_b64: await fileToDataUrl(file),
-    });
   }
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
@@ -438,17 +319,3 @@ export function formatClock(secs: number | null | undefined): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-export function formatDuration(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
-    return '—';
-  }
-  const s = Math.floor(seconds);
-  const days = Math.floor(s / 86400);
-  const hrs = Math.floor((s % 86400) / 3600);
-  const mins = Math.floor((s % 3600) / 60);
-  const secs = s % 60;
-  if (days > 0) return `${days}d ${hrs}h ${mins}m`;
-  if (hrs > 0) return `${hrs}h ${mins}m`;
-  if (mins > 0) return `${mins}m ${secs}s`;
-  return `${secs}s`;
-}

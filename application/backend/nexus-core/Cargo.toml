@@ -26,7 +26,6 @@ zeroize = { version = "1.8", features = ["derive"] }
 sha2 = "0.11"
 sha1 = "0.11"
 md-5 = "0.11"
-similar = "3"
 oxipng = { version = "10", default-features = false, features = ["parallel"] }
 mozjpeg = { version = "0.10", default-features = false }
 hex = "0.4"
@@ -42,6 +41,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 futures-util = "0.3"
 url = "2.5"
 regex = "1.10"
+# Whole numbers and fractions as long as they need to be, for the sums of NEXUS AI. Already part of the build through others.
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
 scraper = "0.29"
 ego-tree = "0.11"
 

@@ -19,6 +19,8 @@ export interface ToolWorld<D> {
   resize?(w: number, h: number): void;
   /** does at once what is otherwise spread over many pictures: for a single one */
   settle?(): void;
+  /** draws once, tiny and before it is shown, all that comes into the picture only later: whatever a graphics card does at a first drawing is then done */
+  rehearse?(draw: () => void): void;
   /** this computer is slow: 1 is everything, 0.5 is half of what is countable */
   ease?(share: number): void;
   exposure?: number;

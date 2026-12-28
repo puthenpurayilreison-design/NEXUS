@@ -57,7 +57,7 @@
 .ph-pull b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .ph-pull[data-moved] b { font-weight: 600; color: var(--nexus-accent-ink); }
 .ph-pull input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; }
-.ph-pull input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--track-1, var(--nx-track)) var(--a), var(--nexus-accent) var(--a) var(--b), var(--track-2, var(--nx-track)) var(--b)); }
+.ph-pull input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--nx-track) var(--a), var(--nexus-accent) var(--a) var(--b), var(--nx-track) var(--b)); }
 .ph-pull[data-tone='temperature'] input::-webkit-slider-runnable-track { background: linear-gradient(90deg, #4c8dff, #cfd6e2, #ffb03b); } .ph-pull[data-tone='tint'] input::-webkit-slider-runnable-track { background: linear-gradient(90deg, #3ec27a, #cfd6e2, #d85bc4); }
 .ph-pull:is([data-tone='saturation'], [data-tone='vibrance']) input::-webkit-slider-runnable-track { background: linear-gradient(90deg, #9aa3b2, #7fa6c9, #ff5b5b, #ffc23d, #3fd07a, #4c8dff); }
 .ph-pull input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(0, 0, 0, 0.14); transition: scale var(--d-1); }

@@ -10,6 +10,7 @@ import { QuickLook, type QuickLookItem } from '../components/QuickLook';
 import { Showcase } from '../components/Showcase';
 import { FindScene, JoinScene, LockPageScene, MarkScene, NumbersScene, PicturesInScene, PicturesOutScene, SignScene, SmallerScene } from '../components/showcaseScenes';
 import { useHandoff } from '../utils/handoff';
+import { isMotionDisabled } from '../utils/motion';
 import { filesIn, NOT_PAGE, usePageDrop } from './files/bench';
 import { FileNav } from './files/FileNav';
 import { FileThumb } from './files/FileThumb';
@@ -78,7 +79,7 @@ export const PdfStudio: React.FC<Props> = ({ onNavigate, notify, initialTab = 'm
     setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
     // On a narrow screen the row of tabs scrolls: the open one stays in sight.
     const tabOf = bar.current?.querySelector<HTMLElement>(`[data-testid="pdf-tab-${id}"]`);
-    if (tabOf && bar.current) bar.current.scrollTo({ left: tabOf.offsetLeft - 40, behavior: 'smooth' });
+    if (tabOf && bar.current) bar.current.scrollTo({ left: tabOf.offsetLeft - 40, behavior: isMotionDisabled() ? 'auto' : 'smooth' });
   }, []);
   useEffect(() => show(initialTab), [initialTab, show]);
 

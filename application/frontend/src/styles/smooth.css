@@ -1,7 +1,7 @@
 /* The smoothness test fills the window, so that what is counted is what NEXUS really draws. */
 .smt { position: fixed; inset: 0; z-index: 320; }
 .smt[data-step='pages'] { pointer-events: none; }
-.smt-stage { position: absolute; inset: 0; overflow: hidden; background: var(--solid-canvas, var(--solid-card-bg)); }
+.smt-stage { position: absolute; inset: 0; overflow: hidden; background: var(--solid-card-bg); }
 .smt-stage::before { content: ''; position: absolute; inset: -20%; background: radial-gradient(circle at 24% 28%, color-mix(in srgb, var(--nexus-accent) 42%, transparent), transparent 46%), radial-gradient(circle at 78% 66%, color-mix(in srgb, #a855f7 34%, transparent), transparent 48%), radial-gradient(circle at 52% 92%, color-mix(in srgb, #10b981 26%, transparent), transparent 44%); }
 .smt-list { position: absolute; inset: 0; overflow: hidden; display: grid; gap: 10px; align-content: start; justify-content: center; grid-template-columns: minmax(0, 760px); padding: 40px 20px 200px; }
 .smt-row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px; border-radius: var(--r-lg); }

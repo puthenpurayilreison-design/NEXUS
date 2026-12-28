@@ -9,7 +9,6 @@ export const yOf = (lat: number): number => {
   const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
   return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * SIDE;
 };
-export const lonOf = (x: number): number => (x / SIDE) * 360 - 180;
 export const latOf = (y: number): number => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / SIDE))) * 180) / Math.PI;
 
 interface Raw { s: [[number, number], [number, number]]; a: string; c: [string, number[][] | number[][][]][] }

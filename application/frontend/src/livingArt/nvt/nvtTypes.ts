@@ -130,17 +130,6 @@ export type NvtFusionId =
   | 'starfield-reveal'
   | 'pulse-exchange';
 
-export interface NvtFusionDef {
-  id: NvtFusionId;
-  label: string;
-  /** cost class used by the performance governor */
-  cost: 'light' | 'medium' | 'heavy';
-  /** minimum quality tier for the fusion to activate */
-  minTier: LaTier;
-  /** scenes this fusion is art-directed for */
-  scenes: readonly LaSceneId[];
-}
-
 /* ---------------------------------------------------------- runtime state */
 
 /** Interpolated mood values handed to scene adapters every frame. */

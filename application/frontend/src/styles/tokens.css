@@ -21,14 +21,6 @@
   --r-xl: 28px;
   --r-full: 999px;
 
-  /* Space, in steps of four. */
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 24px;
-  --s-6: 32px;
-
   /* Time: under the finger, small change, a panel, a page. */
   --d-1: 150ms;
   --d-2: 240ms;

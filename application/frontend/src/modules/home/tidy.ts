@@ -144,8 +144,3 @@ export function close(out: Placed[], pieces: Map<string, Piece>, cols = COLS): P
   return out.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
-/** How much of the rectangle around everything is empty, from 0 to 1. For the tests, and to choose. */
-export function empty(list: Placed[], cols = COLS): number {
-  const end = Math.max(0, ...list.map((b) => b.y + b.h));
-  return end ? 1 - list.reduce((a, b) => a + b.w * b.h, 0) / (cols * end) : 0;
-}

@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-Up to date with 1.0.0.73. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
+Up to date with 1.0.0.81. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`19.x`) — MIT License, Meta Platforms, Inc.
@@ -14,15 +14,13 @@ Up to date with 1.0.0.73. NEXUS is licensed under the **MIT License** (`LICENSE`
 - **IMG.LY Background Removal** (`@imgly/background-removal` 1.7, `@imgly/background-removal-data`) — **AGPL-3.0** License, img.ly GmbH. NEXUS is a personal, non-commercial app; a public or commercial release would need IMG.LY's commercial licence or another model.
 - **ONNX Runtime Web** (`onnxruntime-web` 1.21) — MIT License, Microsoft
 - **Fonts of Poster Studio** (`@fontsource/*`, 35 families) — SIL Open Font License 1.1 (each family's own authors)
-- **Three.js** (`0.187`) — MIT License
+- **Three.js** (`0.188`) — MIT License
 - **procedural-animals** (12 species, copied into `src/vendor/procedural-animals` from github.com/majidmanzarpour/threejs-procedural-animals, commit `c95ae49`) — MIT License, © 2026 Majid Manzarpour and contributors
 - **hls.js** — Apache-2.0 License
-- **Tauri JS API (`@tauri-apps/api`)** (`2.x`) — Apache-2.0 OR MIT License, Tauri Programme within The Commons Conservancy
 - **Inter** (`@fontsource-variable/inter`) — SIL Open Font License 1.1, The Inter Project Authors
 - **Vite (8, Rolldown) & TypeScript (7)** — MIT / Apache-2.0 Licenses
 
 ## Rust Crates (`application/backend/Cargo.toml`)
-- **Tauri (`tauri`, `tauri-build`, `wry`, `tao`)** (`2.x`) — Apache-2.0 OR MIT License
 - **Tokio & Axum (`tokio`, `axum`, `tower-http`)** — MIT License, Tokio Contributors
 - **Reqwest (`reqwest`, `rustls`, `ring`)** — MIT OR Apache-2.0 License (`ring`: ISC-style)
 - **Rusqlite & Bundled SQLite (`rusqlite`, `libsqlite3-sys`)** — MIT License (SQLite is Public Domain)
@@ -37,10 +35,10 @@ Up to date with 1.0.0.73. NEXUS is licensed under the **MIT License** (`LICENSE`
 - **`cfb`** (Office files of 1997–2003) — MIT License, Matthew D. Steele
 - **`rustls-webpki`** (the seal of a signed picture) — ISC License
 - **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses
-- **System Telemetry (`sysinfo`, `winreg`)** — MIT License
-- **Text diffs (`similar`)** — Apache-2.0 License, Armin Ronacher (diffs shown before a NEXUS Multibrain pull request is approved)
+- **System Telemetry (`sysinfo`)** — MIT License
 
 ## External Companion Binaries (Optional Runtime Tools)
+- **WebView2Loader** (`application/backend/nexus-host/vendor/x64/`, of the Microsoft.Web.WebView2 SDK) — BSD-3-Clause License, © Microsoft Corporation. All rights reserved. It only finds the WebView2 runtime, which comes with Windows and is not part of NEXUS.
 - **FFmpeg / FFprobe** (`https://ffmpeg.org`) — Licensed under the **LGPL v2.1+ or GPL v2+/v3+** depending on enabled codec flags in the user-supplied or bundled build. Invoked strictly as an external out-of-process CLI executable (`std::process::Command` / `tokio::process::Command`) without static linking into NEXUS binaries.
 - **yt-dlp** (`https://github.com/yt-dlp/yt-dlp`) — **Unlicense** (Public Domain). Optional user-supplied external CLI helper for public, non-DRM media format inspection.
 

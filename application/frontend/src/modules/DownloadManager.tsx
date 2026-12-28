@@ -1,5 +1,5 @@
 /** Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
 import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
@@ -58,6 +58,7 @@ import { FolderRow } from '../components/Rows';
 import { detectMediaPlatform } from '../utils/platformDetect';
 import { PageFiles, type Found, type PageFile } from './downloads/PageFiles';
 import { LANG } from '../utils/lang';
+import { oneMore } from '../utils/poll';
 
 interface Props {
   settings: AppSettings;
@@ -153,22 +154,17 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const [expected, setExpected] = useState('');
   const [toDelete, setToDelete] = useState<DownloadItem | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
-  const asking = useRef(false);
   const still = isMotionDisabled();
 
-  const refresh = useCallback(async () => {
-    if (asking.current) return;
-    asking.current = true;
+  const refresh = useMemo(() => oneMore(async () => {
     try {
       setOverview(await nexusRpc<DownloadOverview>('downloads_overview'));
       setWrong(null);
     } catch (e) {
       // With a list on the screen the next question will tell.
       setWrong(said(e, 'The list cannot be read.'));
-    } finally {
-      asking.current = false;
     }
-  }, []);
+  }), []);
 
   const busy = Boolean(overview && overview.active_count + overview.queued_count > 0);
   useEffect(() => {
@@ -200,7 +196,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
     if (!links.length || sending) return;
     setSending(true);
     let ok = 0;
-    const bad: string[] = [];
+    const bad: string[] = [], left: string[] = [];
     for (const url of links) {
       try {
         await nexusRpc('downloads_enqueue', {
@@ -213,13 +209,15 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
         ok += 1;
       } catch (x: unknown) {
         bad.push(`${hostOf(url)}: ${said(x, 'refused')}`);
+        left.push(url);
       }
     }
     setSending(false);
     pokeActivity();
     await refresh();
-    if (bad.length) notify(bad[0], 'error');
-    if (!ok) return;
+    if (bad.length) notify(links.length > 1 ? `${bad.length} of ${links.length} could not be added. ${bad[0]}` : bad[0], 'error');
+    // The ones that did not work stay in the window, to be put right.
+    if (bad.length) return setText(left.join('\n'));
     setText('');
     setName('');
     setLater('');
@@ -230,10 +228,15 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   };
 
   /** Every file a page leads to: it is read once, when it is asked for. */
+  const looked = useRef(0);
   const lookAt = async (url: string) => {
+    const mine = (looked.current += 1);
     setText(url); setAdding(true); setPage('looking');
-    try { setPage(await nexusRpc<Found>('downloads_page', { url })); } catch (x: unknown) { setPage({ url, title: null, stopped: said(x, 'This page could not be read.'), files: [] }); }
+    const got = await nexusRpc<Found>('downloads_page', { url }).catch((x: unknown): Found => ({ url, title: null, stopped: said(x, 'This page could not be read.'), files: [] }));
+    // "Back" was pressed, or another page is being read.
+    if (mine === looked.current) setPage(got);
   };
+  const back = () => { looked.current += 1; setPage(null); };
   const get = async (list: PageFile[], folder: string | null) => {
     const from = page && page !== 'looking' ? page.url : null, bad: string[] = [];
     setAdds([0, list.length]);
@@ -248,7 +251,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
     if (bad.length === list.length) return;
     setPage(null); setText(''); setAdding(false); setShow('all');
   };
-  const close = () => { setAdding(false); setPage(null); };
+  const close = () => { setAdding(false); back(); };
   /** A video page holds no file to fetch: Media Downloader knows how to get the video out of it. */
   const getFilm = (url: string) => { close(); setText(''); handOff({ module: 'media', url }); window.location.hash = 'media'; };
 
@@ -335,7 +338,8 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
     if (browser) bookmarkRef.current?.setAttribute('href', bookmark);
   }, [browser, bookmark]);
 
-  const match = expected.trim().toLowerCase().replace(/\s+/g, '');
+  // Publishers write it in many ways: "sha256:…", with the name of the file after it, in groups of eight.
+  const match = expected.toLowerCase().match(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/)?.[0] ?? expected.trim().toLowerCase().replace(/\s+/g, '');
 
   return (
     <div className="dl" data-testid="download-manager-module">
@@ -536,8 +540,8 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
 
       <GlassModal open={adding} title={page && page !== 'looking' ? page.title ?? hostOf(page.url) : 'New download'} subtitle={page && page !== 'looking' ? hostOf(page.url) : undefined} onClose={close} testId="dl-modal">
         {page === 'looking' ? (
-          <div className="dl-page"><p role="status">Reading {hostOf(text.trim())}, first what it allows (robots.txt), then the page.</p><footer><GlassButton onClick={() => setPage(null)}>Back</GlassButton></footer></div>
-        ) : page ? <PageFiles found={page} busy={adds} onBack={() => setPage(null)} onGet={(l, folder) => void get(l, folder)} /> : <form onSubmit={(e) => void add(e)} className="dl-form">
+          <div className="dl-page"><p role="status">Reading {hostOf(text.trim())}, first what it allows (robots.txt), then the page.</p><footer><GlassButton onClick={back}>Back</GlassButton></footer></div>
+        ) : page ? <PageFiles found={page} busy={adds} onBack={back} onGet={(l, folder) => void get(l, folder)} /> : <form onSubmit={(e) => void add(e)} className="dl-form">
           <label>
             <span>Link</span>
             <textarea

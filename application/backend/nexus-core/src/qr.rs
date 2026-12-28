@@ -1175,6 +1175,7 @@ impl QrStudioManager {
         })
     }
 
+    #[cfg(test)]
     pub fn scan_image_file(path: &Path) -> NexusResult<QrScanResult> {
         let bytes = std::fs::read(path)?;
         Self::scan_image_bytes(&bytes)

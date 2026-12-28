@@ -31,21 +31,7 @@ pub struct ProvisionedMailbox {
     pub remote_account_id: String,
     pub retention_label: String,
     pub expires_at: Option<String>,
-    pub capabilities: ProviderCapabilities,
     pub secret: MailboxSecret,
-}
-
-#[derive(Debug, Clone)]
-pub struct RemoteMessageListing {
-    pub remote_id: String,
-    pub from_name: String,
-    pub from_address: String,
-    pub to_address: String,
-    pub subject: String,
-    pub intro: String,
-    pub received_at: String,
-    pub size_bytes: u64,
-    pub is_seen: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -290,6 +276,7 @@ pub struct ProviderRegistry {
 }
 
 impl ProviderRegistry {
+    #[cfg(test)]
     pub fn new(http: reqwest::Client, keyring: CredentialVault) -> Self {
         Self::with_endpoints(http, keyring, ProviderEndpoints::default())
     }
@@ -1008,7 +995,7 @@ impl ProviderRegistry {
         remote_account_id: &str,
         secret: &mut MailboxSecret,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         let started = Instant::now();
         let res = match provider_id {
             "mail_tm" => {
@@ -1079,7 +1066,7 @@ impl ProviderRegistry {
                         let newest = listings
                             .iter()
                             .filter_map(|m| {
-                                DateTime::parse_from_rfc3339(&m.received_at)
+                                DateTime::parse_from_rfc3339(m)
                                     .ok()
                                     .map(|d| d.with_timezone(&Utc))
                             })
@@ -1543,7 +1530,6 @@ impl ProviderRegistry {
             } else {
                 None
             },
-            capabilities: Self::capabilities_for(provider_id),
             secret,
         })
     }
@@ -1606,7 +1592,7 @@ impl ProviderRegistry {
         address: &str,
         secret: &mut MailboxSecret,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         let mut secret_updated = false;
         if secret.auth_token.is_empty() {
             self.hydra_refresh_jwt(provider_id, base_url, address, secret)
@@ -1674,55 +1660,13 @@ impl ProviderRegistry {
             let Some(rid) = item.get("id").and_then(|v| v.as_str()) else {
                 continue;
             };
-            let from_obj = item.get("from");
-            let from_addr = from_obj
-                .and_then(|f| f.get("address"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let from_name = decode_rfc2047(
-                from_obj
-                    .and_then(|f| f.get("name"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or(""),
-            )
-            .trim()
-            .to_string();
-            let raw_subj =
-                decode_rfc2047(item.get("subject").and_then(|v| v.as_str()).unwrap_or(""));
-            let subject = if raw_subj.trim().is_empty() {
-                "(No Subject)".to_string()
-            } else {
-                raw_subj.trim().to_string()
-            };
-            let intro = item
-                .get("intro")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
             let received_at = item
                 .get("createdAt")
                 .and_then(|v| v.as_str())
                 .unwrap_or_else(|| "")
                 .to_string();
-            let size_bytes = item.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-            let is_seen = item.get("seen").and_then(|v| v.as_bool()).unwrap_or(false);
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.to_string(),
-                from_name: from_name.clone(),
-                from_address: from_addr.clone(),
-                to_address: address.to_string(),
-                subject: subject.clone(),
-                intro,
-                received_at: if received_at.is_empty() {
-                    Utc::now().to_rfc3339()
-                } else {
-                    received_at.clone()
-                },
-                size_bytes,
-                is_seen,
-            });
+            listings.push(if received_at.is_empty() { Utc::now().to_rfc3339() } else { received_at.clone() });
 
             if !known_remote_ids.contains(rid) {
                 if let Ok(full) = self
@@ -2281,7 +2225,6 @@ impl ProviderRegistry {
             remote_account_id: addr_id.clone(),
             retention_label: "Auto-recoverable session inbox (restore key sealed)".into(),
             expires_at,
-            capabilities: Self::capabilities_for("dropmail"),
             secret: MailboxSecret {
                 password: String::new(),
                 auth_token: String::new(),
@@ -2352,7 +2295,7 @@ impl ProviderRegistry {
         address: &str,
         secret: &mut MailboxSecret,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         let mut secret_updated = false;
         if secret.session_id.is_empty() {
             self.dropmail_restore_session(address, secret).await?;
@@ -2460,25 +2403,8 @@ impl ProviderRegistry {
                 .unwrap_or_else(|| Utc::now().to_rfc3339());
             let size_bytes = m.get("rawSize").and_then(|v| v.as_u64()).unwrap_or(0);
 
-            let intro: String = text_body
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .chars()
-                .take(140)
-                .collect();
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.to_string(),
-                from_name: parsed_name.clone(),
-                from_address: from_addr.clone(),
-                to_address: to_addr.clone(),
-                subject: subject.clone(),
-                intro,
-                received_at: received_at.clone(),
-                size_bytes,
-                is_seen: false,
-            });
+            listings.push(received_at.clone());
 
             if !known_remote_ids.contains(rid) {
                 let mut remote_attachments = Vec::new();
@@ -2719,7 +2645,6 @@ impl ProviderRegistry {
             remote_account_id: local.to_string(),
             retention_label: "60-minute message retention".into(),
             expires_at: None,
-            capabilities: Self::capabilities_for("guerrilla"),
             secret: MailboxSecret {
                 password: String::new(),
                 auth_token: sid_token,
@@ -2735,7 +2660,7 @@ impl ProviderRegistry {
         local_part: &str,
         secret: &mut MailboxSecret,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         let mut secret_updated = false;
         // Ensure session is bound to the exact local_part
         self.pace_provider("guerrilla").await;
@@ -2828,11 +2753,6 @@ impl ProviderRegistry {
             } else {
                 raw_subj.trim().to_string()
             };
-            let excerpt = item
-                .get("mail_excerpt")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
             let ts_epoch = item
                 .get("mail_timestamp")
                 .and_then(|v| {
@@ -2845,17 +2765,7 @@ impl ProviderRegistry {
                 .map(|dt| dt.to_rfc3339())
                 .unwrap_or_else(|| Utc::now().to_rfc3339());
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.clone(),
-                from_name: parsed_from_name.clone(),
-                from_address: mail_from.clone(),
-                to_address: bound_addr.clone(),
-                subject: subject.clone(),
-                intro: excerpt,
-                received_at: received_at.clone(),
-                size_bytes: 0,
-                is_seen: item.get("mail_read").and_then(|v| v.as_str()) == Some("1"),
-            });
+            listings.push(received_at.clone());
 
             if !known_remote_ids.contains(&rid) {
                 self.pace_provider("guerrilla").await;
@@ -3014,7 +2924,6 @@ impl ProviderRegistry {
             remote_account_id: local,
             retention_label: "24h idle expiry • Public inbox (no password)".into(),
             expires_at: None,
-            capabilities: Self::capabilities_for("maildrop"),
             secret: MailboxSecret::default(),
         })
     }
@@ -3023,7 +2932,7 @@ impl ProviderRegistry {
         &self,
         local_part: &str,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         self.pace_provider("maildrop").await;
         let resp = self
             .http
@@ -3074,17 +2983,7 @@ impl ProviderRegistry {
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| Utc::now().to_rfc3339());
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.to_string(),
-                from_name: fname.clone(),
-                from_address: faddr.clone(),
-                to_address: address.clone(),
-                subject: subj.clone(),
-                intro: String::new(),
-                received_at: dt.clone(),
-                size_bytes: 0,
-                is_seen: false,
-            });
+            listings.push(dt.clone());
 
             if !known_remote_ids.contains(rid) {
                 self.pace_provider("maildrop").await;
@@ -3181,6 +3080,7 @@ impl ProviderRegistry {
     }
 
     /// Blocklist Radar deliverability helper: true when any cached domain is unlisted.
+    #[cfg(test)]
     pub fn provider_has_clean_domain(&self, provider_id: &str) -> bool {
         self.radar_deliverability_group(provider_id) == 0
     }
@@ -3328,7 +3228,6 @@ impl ProviderRegistry {
             remote_account_id: address.clone(),
             retention_label: "Rotating fresh-domain pool • token-sealed inbox".into(),
             expires_at: None,
-            capabilities: Self::capabilities_for("temp_mail_io"),
             secret: MailboxSecret {
                 password: String::new(),
                 auth_token: token,
@@ -3344,7 +3243,7 @@ impl ProviderRegistry {
         address: &str,
         _secret: &mut MailboxSecret,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         self.pace_provider("temp_mail_io").await;
         let resp = self
             .http
@@ -3407,20 +3306,9 @@ impl ProviderRegistry {
                 .unwrap_or("")
                 .to_string();
             let size_bytes = (text.len() + html.len()) as u64;
-            let intro: String = text.chars().take(140).collect();
             let is_new = !known_remote_ids.contains(&rid);
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.clone(),
-                from_name: fname.clone(),
-                from_address: faddr.clone(),
-                to_address: to_addr.clone(),
-                subject: subj.clone(),
-                intro,
-                received_at: received_at.clone(),
-                size_bytes,
-                is_seen: !is_new,
-            });
+            listings.push(received_at.clone());
 
             if is_new {
                 let mut remote_attachments = Vec::new();
@@ -3613,7 +3501,6 @@ impl ProviderRegistry {
             remote_account_id: address,
             retention_label: "Stateless public inbox • unlimited alias lifespan".into(),
             expires_at: None,
-            capabilities: Self::capabilities_for("tempmail_plus"),
             secret: MailboxSecret::default(),
         })
     }
@@ -3622,7 +3509,7 @@ impl ProviderRegistry {
         &self,
         address: &str,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         self.pace_provider("tempmail_plus").await;
         let resp = self
             .http
@@ -3678,17 +3565,7 @@ impl ProviderRegistry {
             };
             let is_new = !known_remote_ids.contains(&rid);
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.clone(),
-                from_name: fname.clone(),
-                from_address: faddr.clone(),
-                to_address: address.to_string(),
-                subject: subj.clone(),
-                intro: String::new(),
-                received_at: received_at.clone(),
-                size_bytes: 0,
-                is_seen: !is_new,
-            });
+            listings.push(received_at.clone());
 
             if is_new {
                 // Fetch full body defensively (field names vary across provider versions)
@@ -3831,7 +3708,6 @@ impl ProviderRegistry {
             remote_account_id: address.clone(),
             retention_label: "1-hour inbox lifespan (free tier) • token sealed in keyring".into(),
             expires_at: Some((Utc::now() + ChronoDuration::hours(1)).to_rfc3339()),
-            capabilities: Self::capabilities_for("tempmail_lol"),
             secret: MailboxSecret {
                 password: String::new(),
                 auth_token: token,
@@ -3846,7 +3722,7 @@ impl ProviderRegistry {
         &self,
         secret: &mut MailboxSecret,
         known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<(Vec<RemoteMessageListing>, Vec<RemoteFullMessage>, bool)> {
+    ) -> NexusResult<(Vec<String>, Vec<RemoteFullMessage>, bool)> {
         let token = secret.auth_token.clone();
         if token.is_empty() {
             return Err(NexusError::Validation(
@@ -3918,20 +3794,9 @@ impl ProviderRegistry {
                 .unwrap_or("")
                 .to_string();
             let size_bytes = (text.len() + html.len()) as u64;
-            let intro: String = text.chars().take(140).collect();
             let is_new = !known_remote_ids.contains(&rid);
 
-            listings.push(RemoteMessageListing {
-                remote_id: rid.clone(),
-                from_name: fname.clone(),
-                from_address: faddr.clone(),
-                to_address: to_addr.clone(),
-                subject: subject.clone(),
-                intro,
-                received_at: received_at.clone(),
-                size_bytes,
-                is_seen: !is_new,
-            });
+            listings.push(received_at.clone());
 
             if is_new {
                 new_full.push(RemoteFullMessage {

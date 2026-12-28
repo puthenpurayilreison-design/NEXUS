@@ -521,7 +521,6 @@ pub fn parse_xmltv_text(text: &str) -> (Vec<EpgEntry>, usize) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HealthState {
-    Untested,
     Reachable,
     Unavailable,
     TemporaryError,
@@ -531,20 +530,10 @@ pub enum HealthState {
 impl HealthState {
     pub fn as_str(self) -> &'static str {
         match self {
-            HealthState::Untested => "untested",
             HealthState::Reachable => "reachable",
             HealthState::Unavailable => "unavailable",
             HealthState::TemporaryError => "temporary_error",
             HealthState::Unsupported => "unsupported",
-        }
-    }
-    pub fn from_str(s: &str) -> Self {
-        match s {
-            "reachable" => HealthState::Reachable,
-            "unavailable" => HealthState::Unavailable,
-            "temporary_error" => HealthState::TemporaryError,
-            "unsupported" => HealthState::Unsupported,
-            _ => HealthState::Untested,
         }
     }
 }
@@ -1806,33 +1795,6 @@ impl LiveManager {
         Ok(json!({ "now": now, "entries": out }))
     }
 
-    /// Remove ALL NEXUS LIVE data (playlists, channels, EPG, history, secrets).
-    pub fn reset_all(&self) -> NexusResult<Value> {
-        let xtream_ids: Vec<String> = self.db.with_conn(|conn| {
-            let mut stmt = conn.prepare("SELECT id FROM live_playlists WHERE kind='xtream'")?;
-            let rows = stmt
-                .query_map([], |r| r.get::<_, String>(0))?
-                .collect::<Result<Vec<String>, rusqlite::Error>>()?;
-            Ok(rows)
-        })?;
-        let counts = self.db.with_conn(|conn| {
-            let channels = conn.execute("DELETE FROM live_channels", [])?;
-            let epg = conn.execute("DELETE FROM live_epg_entries", [])?;
-            let hist = conn.execute("DELETE FROM live_play_history", [])?;
-            conn.execute("DELETE FROM live_hidden_groups", [])?;
-            let playlists = conn.execute("DELETE FROM live_playlists", [])?;
-            Ok((playlists, channels, epg, hist))
-        })?;
-        for id in xtream_ids {
-            let _ = self.keyring.delete_secret(&Self::secret_key(&id));
-        }
-        Ok(json!({
-            "removed_playlists": counts.0,
-            "removed_channels": counts.1,
-            "removed_epg": counts.2,
-            "removed_history": counts.3,
-        }))
-    }
 }
 
 // ---------------------------------------------------------------------------

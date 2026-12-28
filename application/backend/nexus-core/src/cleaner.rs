@@ -352,18 +352,6 @@ pub struct CleanerExecuteProgress {
     pub elapsed_ms: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CleanerSelectionCalcResult {
-    pub selected_count: usize,
-    pub effective_deduplicated_count: usize,
-    pub logical_reclaimable_bytes: u64,
-    pub allocated_reclaimable_bytes: u64,
-    pub green_count: usize,
-    pub yellow_count: usize,
-    pub blocked_red_count: usize,
-    pub pruned_nested_paths: Vec<String>,
-}
-
 #[derive(Clone)]
 pub struct CleanerManager {
     db: Database,
@@ -1253,67 +1241,6 @@ impl CleanerManager {
             ),
         );
         Ok(report)
-    }
-
-    pub fn calculate_selection(&self, selected_paths: &[String]) -> CleanerSelectionCalcResult {
-        let cached = self.last_report.lock().ok().and_then(|g| g.clone());
-        let by_path: HashMap<String, &CleanerCandidateItem> = cached
-            .as_ref()
-            .map(|r| r.candidates.iter().map(|c| (c.path.clone(), c)).collect())
-            .unwrap_or_default();
-
-        let (kept_paths, pruned) = prune_nested_descendant_paths(selected_paths);
-        let mut seen_hl: HashSet<String> = HashSet::new();
-        let mut logical_sum = 0u64;
-        let mut alloc_sum = 0u64;
-        let mut green_cnt = 0usize;
-        let mut yellow_cnt = 0usize;
-        let mut red_cnt = 0usize;
-        let mut eff_cnt = 0usize;
-
-        for p in &kept_paths {
-            if let Some(item) = by_path.get(p) {
-                if item.risk_tier == "RED" || !item.eligible_for_selection {
-                    red_cnt += 1;
-                    continue;
-                }
-                if let Some(ref hk) = item.hardlink_key {
-                    if !seen_hl.insert(hk.clone()) {
-                        continue;
-                    }
-                }
-                eff_cnt += 1;
-                if item.risk_tier == "GREEN" {
-                    green_cnt += 1;
-                } else {
-                    yellow_cnt += 1;
-                }
-                logical_sum = logical_sum.saturating_add(item.logical_bytes);
-                alloc_sum = alloc_sum.saturating_add(item.allocated_bytes);
-            } else {
-                let pb = PathBuf::from(p);
-                if let Ok(m) = fs::symlink_metadata(&pb) {
-                    if is_symlink_or_reparse(&m) {
-                        red_cnt += 1;
-                        continue;
-                    }
-                    eff_cnt += 1;
-                    logical_sum = logical_sum.saturating_add(m.len());
-                    alloc_sum = alloc_sum.saturating_add(physical_allocated_bytes(&pb, &m));
-                }
-            }
-        }
-
-        CleanerSelectionCalcResult {
-            selected_count: selected_paths.len(),
-            effective_deduplicated_count: eff_cnt,
-            logical_reclaimable_bytes: logical_sum,
-            allocated_reclaimable_bytes: alloc_sum,
-            green_count: green_cnt,
-            yellow_count: yellow_cnt,
-            blocked_red_count: red_cnt,
-            pruned_nested_paths: pruned,
-        }
     }
 
     /// Executes user-confirmed Move-to-Recycle-Bin / Trash workflow:
@@ -2345,7 +2272,9 @@ impl CleanerManager {
         }))
     }
 
-    pub fn list_history(&self, limit: usize) -> NexusResult<Vec<CleanerMovedRecord>> {
+    /// Everything that was ever removed, one by one: the page reads it by batches.
+    #[cfg(test)]
+    fn list_history(&self, limit: usize) -> NexusResult<Vec<CleanerMovedRecord>> {
         self.db
             .with_conn(|conn| {
                 let mut stmt = conn.prepare(

@@ -16,7 +16,6 @@ import {
   OmniVerificationReport,
 } from '../types/nexus';
 import {
-  isTauriDesktop,
   nexusRpc,
   NexusRpcError,
   stageWorkspaceFile,
@@ -143,6 +142,26 @@ class NexusAiStore {
   private initPromise: Promise<void> | null = null;
   private rafScheduled = false;
   private rafId: number | null = null;
+  /** Which conversation was asked for last: a slower answer about another one does not take its place. */
+  private opening = 0;
+  /** The settings are saved one after the other: two changes made quickly undid each other. */
+  private saving: Promise<unknown> = Promise.resolve();
+  private savings = 0;
+  /** The answer that is being written, whole, also while another conversation is open. The one on the disk is always a little behind. */
+  private live: { conv: string; msg: string; content: string; thinking: string } | null = null;
+
+  /** A conversation as it is on the disk, with what has been written since. */
+  private withLive(d: AiConversationDetail, status: AiChatMessage['status'] = 'generating', of = this.live): AiConversationDetail {
+    if (!of || of.conv !== d.id) return d;
+    return {
+      ...d,
+      messages: d.messages.map((m) =>
+        m.id === of.msg
+          ? { ...m, status, content: of.content.length >= m.content.length ? of.content : m.content, thinking: of.thinking.length >= m.thinking.length ? of.thinking : m.thinking }
+          : m
+      ),
+    };
+  }
 
   getSnapshot = (): AiWorkspaceState => this.state;
 
@@ -346,17 +365,22 @@ class NexusAiStore {
   }
 
   async updateConfig(nextPartial: Partial<AiRuntimeConfig>): Promise<AiRuntimeConfig> {
-    const merged: AiRuntimeConfig = {
-      ...this.state.config,
-      ...nextPartial,
-    };
-    const saved = await nexusRpc<AiRuntimeConfig>(
-      'ai_save_config',
-      merged as unknown as Record<string, unknown>
-    );
-    const endpointChanged = saved.endpoint_url !== this.state.config.endpoint_url;
-    this.patch({ config: saved, lastError: null });
-    if (endpointChanged) {
+    const before = this.state.config;
+    const merged: AiRuntimeConfig = { ...before, ...nextPartial };
+    const mine = (this.savings += 1);
+    // Shown at once: the next change starts from here, not from what was saved last.
+    this.patch({ config: merged, lastError: null });
+    const save = this.saving.then(() => nexusRpc<AiRuntimeConfig>('ai_save_config', merged as unknown as Record<string, unknown>));
+    this.saving = save.catch(() => undefined);
+    let saved: AiRuntimeConfig;
+    try {
+      saved = await save;
+    } catch (e) {
+      if (mine === this.savings) this.patch({ config: before });
+      throw e;
+    }
+    if (mine === this.savings) this.patch({ config: saved });
+    if (saved.endpoint_url !== before.endpoint_url) {
       await this.refreshStatus(saved.endpoint_url);
     }
     return saved;
@@ -376,7 +400,7 @@ class NexusAiStore {
   async loadSelectedModel(): Promise<void> {
     const model = this.state.config.selected_model || this.state.status?.selected_model || '';
     if (!model) {
-      throw new Error('Select a locally installed Qwen 3.5 model first.');
+      throw new Error('Choose a model first.');
     }
     this.patch({ modelLoading: true, lastError: null });
     try {
@@ -409,6 +433,7 @@ class NexusAiStore {
   }
 
   async selectConversation(id: string | null): Promise<void> {
+    const mine = (this.opening += 1);
     if (!id) {
       this.patch({
         activeConversationId: null,
@@ -427,14 +452,16 @@ class NexusAiStore {
       return;
     }
     const detail = await nexusRpc<AiConversationDetail>('ai_get_conversation', { id });
+    if (mine !== this.opening) return;
     this.patch({
       activeConversationId: id,
-      activeConversation: detail,
+      activeConversation: this.withLive(detail),
       lastError: null,
     });
   }
 
   async startNewConversation(): Promise<void> {
+    this.opening += 1;
     this.patch({
       activeConversationId: null,
       activeConversation: null,
@@ -482,7 +509,7 @@ class NexusAiStore {
       message_id: messageId,
     });
     if (this.state.activeConversationId === conversationId) {
-      this.patch({ activeConversation: detail });
+      this.patch({ activeConversation: this.withLive(detail) });
     }
     await this.refreshConversations();
   }
@@ -500,13 +527,13 @@ class NexusAiStore {
     this.patch({ uploadingAttachment: true });
     try {
       for (const file of arr) {
-        const isImage = isPicture(file);
+        const isImage = isPicture(file) && !/\.svg$/i.test(file.name); // a drawing in letters is read as text
 
         if (isImage && !supportsVision) {
           errors.push(
             this.state.config.routing_mode === 'manual' && selectedModel
-              ? `Image "${file.name}" blocked: pinned model "${selectedModel.name}" does not support vision inputs (switch to Auto OmniBrain or a vision Qwen 3.5 model).`
-              : `Image "${file.name}" blocked: install a vision-capable Qwen 3.5 model or enable a vision provider first.`
+              ? `${file.name}: ${selectedModel.name} cannot see pictures. Choose “Best for each question”, or a model that can.`
+              : `${file.name}: no model here can see pictures. Get one in Ollama, for example qwen3.5:9b.`
           );
           continue;
         }
@@ -690,7 +717,7 @@ class NexusAiStore {
 
     if (!concreteModel && !hasSecondaryProvider && !canDeterministicOffline) {
       const msg =
-        'No local Qwen 3.5 model is available. Ensure Ollama is running with a Qwen 3.5 model, or enter a deterministic local tool query.';
+        'NEXUS AI needs a model: open Ollama and get a Qwen 3.5, or add one of your own AIs in My AIs. Sums and conversions work without one.';
       this.patch({ lastError: msg });
       throw new NexusRpcError('NO_MODEL', msg);
     }
@@ -713,39 +740,6 @@ class NexusAiStore {
       system_prompt: this.state.config.system_prompt || null,
     };
 
-    // Fallback for native Tauri IPC if HTTP host stream endpoint is absent
-    if (isTauriDesktop()) {
-      this.patch({
-        generating: true,
-        activeStreamId: streamId,
-        liveExecution: null,
-        lastError: null,
-      });
-      try {
-        const detail = await nexusRpc<AiConversationDetail>(
-          'ai_chat_sync',
-          payload as unknown as Record<string, unknown>
-        );
-        await this.refreshConversations();
-        void this.refreshTelemetry();
-        this.patch({
-          generating: false,
-          activeStreamId: null,
-          liveExecution: null,
-          activeConversationId: detail.id,
-          activeConversation: detail,
-        });
-      } catch (err: unknown) {
-        this.patch({
-          generating: false,
-          activeStreamId: null,
-          liveExecution: null,
-          lastError: err instanceof Error ? err.message : String(err),
-        });
-      }
-      return;
-    }
-
     const abortController = new AbortController();
     this.chatAbortController = abortController;
 
@@ -757,7 +751,7 @@ class NexusAiStore {
       liveExecution: {
         executionMode: isAuto ? 'AUTO' : 'MANUAL',
         providerUsed: 'local_ollama',
-        modelUsed: isAuto ? 'OmniBrain Routing…' : concreteModel,
+        modelUsed: isAuto ? '' : concreteModel,
         escalatedFrom: null,
         tools: [],
         verification: null,
@@ -767,6 +761,7 @@ class NexusAiStore {
 
     let boundConvId = params.conversationId;
     let boundAssistantId: string | null = null;
+    let mine: typeof this.live = null;
 
     try {
       const resp = await fetch('./api/ai/chat/stream', {
@@ -823,10 +818,14 @@ class NexusAiStore {
               }),
               nexusRpc<AiConversationSummary[]>('ai_list_conversations'),
             ]);
+            // Whoever has opened another conversation meanwhile, or a new one, stays there.
             const viewingSame =
-              !this.state.activeConversationId ||
               this.state.activeConversationId === params.conversationId ||
               this.state.activeConversationId === boundConvId;
+            // Only "Go on from here" begins with words that are there already. The first of any other answer may
+            // be on the disk by now, and they come here too.
+            const begun = params.action === 'continue' ? detail.messages.find((m) => m.id === boundAssistantId) : undefined;
+            this.live = mine = { conv: boundConvId, msg: boundAssistantId, content: begun?.content ?? '', thinking: begun?.thinking ?? '' };
 
             this.patch({
               conversations: convs,
@@ -849,7 +848,10 @@ class NexusAiStore {
               ...(viewingSame
                 ? {
                     activeConversationId: boundConvId,
-                    activeConversation: detail,
+                    activeConversation: {
+                      ...detail,
+                      messages: detail.messages.map((m) => (m.id === boundAssistantId ? { ...m, content: this.live!.content, thinking: this.live!.thinking } : m)),
+                    },
                   }
                 : {}),
             });
@@ -895,27 +897,9 @@ class NexusAiStore {
             });
           } else if (evType === 'verification') {
             const curExec = this.state.liveExecution;
-            if (curExec) {
-              this.patch({
-                liveExecution: {
-                  ...curExec,
-                  verification: {
-                    status: String(ev.status || 'model_only'),
-                    checks_run: Number(ev.checks_run || 0),
-                    checks_passed: Number(ev.checks_passed || 0),
-                    confirmed_errors: [],
-                    suggestions: [],
-                    evidence: [],
-                  },
-                },
-              });
-            }
-          } else if (evType === 'thinking' && boundAssistantId) {
-            const delta = String(ev.delta || '');
-            this.appendDeltaToActiveMessage(boundConvId, boundAssistantId, delta, 'thinking');
-          } else if (evType === 'token' && boundAssistantId) {
-            const delta = String(ev.delta || '');
-            this.appendDeltaToActiveMessage(boundConvId, boundAssistantId, delta, 'content');
+            if (curExec && ev.report) this.patch({ liveExecution: { ...curExec, verification: ev.report as OmniVerificationReport } });
+          } else if (evType === 'thinking' || evType === 'token') {
+            this.write(String(ev.delta || ''), evType === 'token' ? 'content' : 'thinking');
           } else if (evType === 'done') {
             const stats = (ev.stats || null) as AiGenerationStats | null;
             void this.refreshTelemetry();
@@ -929,6 +913,7 @@ class NexusAiStore {
                 ),
               ]);
               const isActive = this.state.activeConversationId === boundConvId;
+              this.live = null;
               this.patch({
                 generating: false,
                 activeStreamId: null,
@@ -962,6 +947,7 @@ class NexusAiStore {
               const convs = await nexusRpc<AiConversationSummary[]>(
                 'ai_list_conversations'
               ).catch(() => this.state.conversations);
+              this.live = null;
               this.patch({
                 generating: false,
                 activeStreamId: null,
@@ -989,13 +975,16 @@ class NexusAiStore {
       const isAbort =
         err instanceof DOMException && err.name === 'AbortError';
       if (isAbort) {
+        // The engine notes a moment later that it was stopped: read now, the answer would look as if it were still being written.
+        const written = this.live;
+        this.live = null;
         if (boundConvId) {
           const detail = await nexusRpc<AiConversationDetail>(
             'ai_get_conversation',
             { id: boundConvId }
           ).catch(() => null);
           if (detail && this.state.activeConversationId === boundConvId) {
-            this.patch({ activeConversation: detail });
+            this.patch({ activeConversation: this.withLive(detail, 'cancelled', written) });
           }
         }
         return;
@@ -1014,42 +1003,26 @@ class NexusAiStore {
         this.chatAbortController = null;
       }
       if (this.state.generating && this.state.activeStreamId === streamId) {
+        // It broke off without a last word: what is there stays, and can be gone on from.
+        const open = this.state.activeConversation;
         this.patch({
           generating: false,
           activeStreamId: null,
           generatingConversationId: null,
           generatingMessageId: null,
+          ...(open ? { activeConversation: this.withLive(open, 'interrupted', mine) } : {}),
         });
       }
+      if (this.live === mine) this.live = null;
     }
   }
 
-  private appendDeltaToActiveMessage(
-    convId: string | null,
-    msgId: string,
-    delta: string,
-    field: 'content' | 'thinking'
-  ): void {
-    if (!delta || !convId) return;
+  private write(delta: string, field: 'content' | 'thinking'): void {
+    if (!delta || !this.live) return;
+    this.live[field] += delta;
     const cur = this.state.activeConversation;
-    if (!cur || cur.id !== convId) return;
-
-    const nextMessages = cur.messages.map((m) => {
-      if (m.id !== msgId) return m;
-      return field === 'thinking'
-        ? { ...m, thinking: m.thinking + delta, status: 'generating' as const }
-        : { ...m, content: m.content + delta, status: 'generating' as const };
-    });
-
-    this.patch(
-      {
-        activeConversation: {
-          ...cur,
-          messages: nextMessages,
-        },
-      },
-      false // Coalesce rapid token updates on animation frame to prevent layout thrashing
-    );
+    // Together, once for each picture of the screen: a word at a time drew the page again and again.
+    if (cur?.id === this.live.conv) this.patch({ activeConversation: this.withLive(cur) }, false);
   }
 
   // =========================================================================

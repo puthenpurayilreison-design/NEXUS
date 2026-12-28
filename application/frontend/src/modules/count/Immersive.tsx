@@ -121,7 +121,7 @@ export const Immersive: React.FC<{ c: Count; dir: string; still: boolean; more: 
   const facts = [turnText(c), untilText(c), c.place, c.film?.director && `Directed by ${c.film.director}`].filter(Boolean);
   const now = Date.now();
   return createPortal(
-    <div ref={root} tabIndex={-1} className="nc-full" data-hand="true" role="dialog" aria-modal="true" aria-label={c.title} data-cat={c.category} data-look={c.look || undefined} data-quiet={quiet} data-still={still} data-grown={from !== null} data-testid="count-immersive">
+    <div ref={root} tabIndex={-1} className="nc-full nx-night" data-hand="true" role="dialog" aria-modal="true" aria-label={c.title} data-cat={c.category} data-look={c.look || undefined} data-quiet={quiet} data-still={still} data-grown={from !== null} data-testid="count-immersive">
       <div className="nc-full-in" key={c.id}>
         <Scene c={c} dir={dir} large live={!still} />
         <div className="nc-full-text">

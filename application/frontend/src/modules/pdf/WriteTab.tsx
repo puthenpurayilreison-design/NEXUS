@@ -63,19 +63,23 @@ export const WriteTab: React.FC<TabProps> = ({ active, incoming, over, look, onM
   }, [setDesk]);
   const patch = useCallback((id: number, p: Partial<Item>) => change((l) => l.map((i) => (i.id === id ? ({ ...i, ...p } as Item) : i))), [change]);
 
+  const turn = useRef(0);
   const take = useCallback((files: File[]) => {
     const file = files.find(isPdf);
     if (!file) { if (files.length) notify('Only a PDF file fits here.', 'error'); return; }
+    const mine = (turn.current += 1), late = () => mine !== turn.current;
     setReading(file.name);
     openPdf(file)
       .then(async (d) => {
         const f = await nexusRpc<{ fields: Field[]; sealed: boolean }>('pdf_fields', { source_path: d.path }).catch(() => ({ fields: [], sealed: false }));
+        if (late()) return d.art.close(); // another PDF was given meanwhile
         kept.doc?.art.close();
         setDesk(() => ({ ...EMPTY, doc: d, fields: f.fields, sealed: f.sealed, values: Object.fromEntries(f.fields.map((x) => [x.id, x.value])) }));
         setOn(null); setMade(null); setTool('pick'); setZoom(null);
+        return undefined;
       })
-      .catch((e: unknown) => notify(said(e, 'This PDF could not be read.'), 'error'))
-      .finally(() => setReading(''));
+      .catch((e: unknown) => { if (!late()) notify(said(e, 'This PDF could not be read.'), 'error'); })
+      .finally(() => { if (!late()) setReading(''); });
   }, [notify, setDesk]);
   useEffect(() => { if (incoming) take(incoming.files); }, [incoming, take]);
 

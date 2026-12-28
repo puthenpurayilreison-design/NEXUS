@@ -184,41 +184,6 @@ impl Edit {
         f
     }
 
-    /// In words, for the list of finished work.
-    pub fn said(&self) -> String {
-        let mut l = Vec::new();
-        match (self.from, self.to) {
-            _ if !self.join.is_empty() => {}
-            (None, None) => {}
-            (f, Some(t)) => l.push(format!("{} to {}", clock(f.unwrap_or(0.0)), clock(t))),
-            (Some(f), None) => l.push(format!("from {}", clock(f))),
-        }
-        if !self.join.is_empty() {
-            l.push(format!("{} files joined", self.join.len() + 1));
-        }
-        if let Some(n) = self.size {
-            l.push(format!("{n} pixels"));
-        }
-        if let Some(n) = self.fps {
-            l.push(format!("{n} pictures a second"));
-        }
-        if let Some(x) = self.speed {
-            l.push(format!("{x} times as fast"));
-        }
-        if self.turn > 0 {
-            l.push("turned".into());
-        }
-        if self.mirror {
-            l.push("mirrored".into());
-        }
-        if self.mute {
-            l.push("without sound".into());
-        }
-        if self.even {
-            l.push("even loudness".into());
-        }
-        l.join(", ")
-    }
 }
 
 /// Several films or sounds one after the other. Films get the shape that fills most of the time, at its largest, with
@@ -458,7 +423,6 @@ mod tests {
         let e = Edit { from: Some(10.0), to: Some(30.0), speed: Some(2.0), mute: true, size: Some(720), ..Edit::default() };
         assert_eq!(e.length(Some(100.0)), Some(10.0));
         assert_eq!(e.length(Some(20.0)), Some(5.0));
-        assert_eq!(e.said(), "0:10 to 0:30, 720 pixels, 2 times as fast, without sound");
         assert_eq!((clock(3725.4), clock(5.0), clock(0.25)), ("1:02:05.4".into(), "0:05".into(), "0:00.3".into()));
         assert_eq!(Edit { speed: Some(4.0), ..Edit::default() }.sound_filters(), ["atempo=2", "atempo=2.0000"]);
         assert_eq!(Edit { speed: Some(0.25), ..Edit::default() }.sound_filters(), ["atempo=0.5", "atempo=0.5000"]);

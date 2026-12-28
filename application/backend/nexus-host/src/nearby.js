@@ -46,7 +46,7 @@ function draw(d) {
   all.hidden = d.files.length < 2;
   all.disabled = Boolean(p && p.share !== undefined);
   all.textContent = p && p.share !== undefined ? `${t('Packing', 'Preparo')} ${Math.round(p.share * 100)}%` : p && p.error ? p.error : t('Save all in one ZIP', 'Salva tutto in uno ZIP');
-  if (packing && p && p.ready) { packing = false; location.assign(`${HOME}/all.zip`); }
+  if (packing && p && (p.ready || p.error)) { packing = false; if (p.ready) location.assign(`${HOME}/all.zip`); }
 }
 $('all').onclick = async () => { packing = true; try { await fetch(`${HOME}/pack`, { method: 'POST' }); } catch { packing = false; } void ask(); };
 $('copy').onclick = async () => {

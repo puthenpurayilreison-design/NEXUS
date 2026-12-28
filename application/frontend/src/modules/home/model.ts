@@ -169,15 +169,6 @@ export function greeting(d = new Date()): string {
   return 'Good evening.';
 }
 
-export function uptime(seconds: number): string {
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (d > 0) return `${d} d ${h} h`;
-  if (h > 0) return `${h} h ${m} min`;
-  return `${Math.max(1, m)} min`;
-}
-
 export function ago(iso: string): string {
   const t = new Date(iso).getTime();
   if (!Number.isFinite(t)) return '';

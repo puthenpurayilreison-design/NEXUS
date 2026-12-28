@@ -4,7 +4,7 @@
  * (lazy) and disposed with its scene; never downloaded, never shared between
  * scenes without explicit disposal.
  */
-import { TAU, makeCanvas, mulberry32, rgba, hexToRgb, type Rgb } from '../laUtils';
+import { TAU, makeCanvas, mulberry32, rgba, type Rgb } from '../laUtils';
 
 /** Periodic value noise in [-1,1] — seamless horizontal wrap on the x axis. */
 function pnoise(x: number, y: number, period: number, seed = 0): number {
@@ -223,8 +223,6 @@ export function makePlasmaTexture(size: number, seed: number, cool: Rgb, hot: Rg
   ctx.putImageData(img, 0, 0);
   return { canvas, w: size, h: size };
 }
-
-export const tintFromHex = (hex: string): Rgb => hexToRgb(hex);
 
 /* ======================= r40 hyperdetail additions ======================= */
 

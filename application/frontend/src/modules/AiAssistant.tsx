@@ -22,7 +22,7 @@ import {
   OmniToolOutput,
   OmniToolTrace,
 } from '../types/nexus';
-import { formatBytes, nexusRpc, openExternalUrl, revealOutputFile } from '../api/client';
+import { copyTextToClipboard, formatBytes, nexusRpc, openExternalUrl, revealOutputFile } from '../api/client';
 import {
   isDeterministicLocalQuery,
   LiveOmniExecution,
@@ -37,6 +37,7 @@ import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 import { NexusSlider } from '../components/NexusSlider';
 import { AiMarkdown } from '../components/AiMarkdown';
 import { LANG } from '../utils/lang';
+import { PICTURES } from '../utils/upright';
 import '../styles/study.css';
 import { hush, speak, useSpeaking } from '../utils/speak';
 import { ChatHits } from './study/ChatHits';
@@ -45,6 +46,8 @@ import type { Start } from './study/NewSet';
 const Study = React.lazy(() => import('./study/Study').then((m) => ({ default: m.Study })));
 /** Chat or Study, the one that was open last. */
 let lastPart: 'chat' | 'study' = 'chat';
+/** One empty list, always the same: a new one at every drawing sent the welcome page back to its top each time. */
+const NONE: AiChatMessage[] = [];
 
 interface Props {
   settings: AppSettings;
@@ -363,7 +366,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     );
   }, [ai.conversations, convSearch]);
 
-  const messages = ai.activeConversation?.messages || [];
+  const messages = ai.activeConversation?.messages ?? NONE;
 
   // Auto-scroll smoothly when near bottom during active conversation / streaming
   useEffect(() => {
@@ -493,7 +496,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const set = (patch: Parameters<typeof nexusAiStore.updateConfig>[0]) => { nexusAiStore.updateConfig(patch).catch(fail); };
   const conv = ai.activeConversation;
   const noModel = (!ai.status || ai.status.models.length === 0) && apiModels.length === 0;
-  const copyMsg = (m: AiChatMessage) => { navigator.clipboard.writeText(m.content).then(() => flashCopiedMsg(m.id)).catch(() => notify('The text was not copied.', 'error')); };
+  const copyMsg = (m: AiChatMessage) => void copyTextToClipboard(m.content).then((ok) => (ok ? flashCopiedMsg(m.id) : notify('The text was not copied.', 'error')));
   const time = (iso: string) => new Date(iso).toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' });
   const tool = (label: string, icon: React.ReactNode, run: () => void, testId?: string) => <button type="button" className="nx-icon-btn" aria-label={label} title={label} data-testid={testId} onClick={run}>{icon}</button>;
   const pull = ai.pullState;
@@ -690,7 +693,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       {busy && !m.content && !m.thinking && <span role="status" aria-label="Working on the answer"><AiOrb busy size={34} /></span>}
                       {m.content && (
                         <div data-testid="ai-msg-content">
-                          <AiMarkdown content={m.content} verified={(m.metadata?.tools ?? []).filter((t) => t.verified).map((t) => t.summary)} onNotify={notify} onSaveSnippet={async (code, l) => { await nexusAiStore.saveCodeBlockToFile(code, l); }} />
+                          <AiMarkdown content={m.content} corrected={m.metadata?.verification?.status === 'self_corrected'} verified={(m.metadata?.tools ?? []).filter((t) => t.verified).map((t) => t.summary)} onNotify={notify} onSaveSnippet={async (code, l) => { await nexusAiStore.saveCodeBlockToFile(code, l); }} />
                         </div>
                       )}
                       {m.error_msg && <p className="ai-bad"><CircleAlert size={16} /> {m.error_msg}</p>}
@@ -736,7 +739,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 </motion.ul>
               )}
             </AnimatePresence>
-            <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" multiple data-testid="ai-image-input" className="hidden" onChange={(e) => { if (e.target.files?.length) void handleAttachFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={imageInputRef} type="file" accept={PICTURES} multiple data-testid="ai-image-input" className="hidden" onChange={(e) => { if (e.target.files?.length) void handleAttachFiles(e.target.files); e.target.value = ''; }} />
             <input ref={fileInputRef} type="file" multiple data-testid="ai-file-input" className="hidden" onChange={(e) => { if (e.target.files?.length) void handleAttachFiles(e.target.files); e.target.value = ''; }} />
             <div>
               <ActionMenu

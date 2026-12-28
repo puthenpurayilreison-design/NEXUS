@@ -23,10 +23,6 @@ const FLAG_ASSETS: Record<string, string> = {
   si: siPng,
 };
 
-export function hasFlagAsset(code?: string | null): boolean {
-  return !!code && code.toLowerCase() in FLAG_ASSETS;
-}
-
 /** Emoji fallback for countries without a bundled asset (same box geometry). */
 function emojiFor(code: string): string {
   if (!/^[a-z]{2}$/i.test(code)) return '';

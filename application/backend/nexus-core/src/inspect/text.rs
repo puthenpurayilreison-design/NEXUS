@@ -22,10 +22,6 @@ pub fn unseen(c: char) -> Option<&'static str> {
         _ => return None,
     })
 }
-/// Spaces that are not the usual one, and look like it.
-pub fn odd_space(c: char) -> bool {
-    matches!(c, '\u{00A0}' | '\u{2000}'..='\u{200A}' | '\u{202F}' | '\u{205F}' | '\u{3000}')
-}
 /// Is this one needed where it is? Joiners between two that are not plain Latin letters are.
 pub fn needed(before: Option<char>, c: char, after: Option<char>) -> bool {
     let plain = |x: Option<char>| x.is_none_or(|x| (x as u32) < 0x250);

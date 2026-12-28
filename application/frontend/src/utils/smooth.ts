@@ -1,4 +1,6 @@
 /** Is NEXUS smooth on this computer? What is counted while it moves, and what the numbers mean (`components/SmoothTest.tsx`). */
+import { stamp } from './lang';
+
 export interface Part {
   id: 'scroll' | 'glass' | 'depth' | 'pages';
   /** Pictures a second that really came. */
@@ -91,4 +93,4 @@ export function keep(s: Smooth): void {
 export const WHAT: Record<Part['id'], string> = { scroll: 'A long list', glass: 'Windows and glass', depth: 'A picture in 3D', pages: 'From one tool to another' };
 /** All of it in a few lines, to send to somebody. */
 export const asText = (s: Smooth, version: string): string =>
-  [`NEXUS ${version}, ${new Date(s.at).toISOString().slice(0, 16).replace('T', ' ')}`, `Screen: ${s.hz} Hz, ${s.size}`, `Drawn by: ${s.card || 'unknown'}${s.byProcessor ? ' (the processor)' : ''}${s.battery ? ', on battery' : ''}`, `Theme: ${s.theme}`, ...s.parts.map((p) => `${WHAT[p.id]}: ${p.fps} a second, ${Math.round(p.kept * 100)}% in time, longest wait ${p.longest} ms`)].join('\n');
+  [`NEXUS ${version}, ${stamp(s.at)}`, `Screen: ${s.hz} Hz, ${s.size}`, `Drawn by: ${s.card || 'unknown'}${s.byProcessor ? ' (the processor)' : ''}${s.battery ? ', on battery' : ''}`, `Theme: ${s.theme}`, ...s.parts.map((p) => `${WHAT[p.id]}: ${p.fps} a second, ${Math.round(p.kept * 100)}% in time, longest wait ${p.longest} ms`)].join('\n');

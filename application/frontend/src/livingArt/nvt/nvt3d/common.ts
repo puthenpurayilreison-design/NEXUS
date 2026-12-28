@@ -156,29 +156,3 @@ export function disposeObjectTree(root: import('three').Object3D): void {
   });
 }
 
-/**
- * Camera rig — damped drift + pointer parallax, bounded. All subjects sit at
- * the origin with unit-ish radius; the rig keeps them centered at any aspect.
- */
-export class CameraRig {
-  private px = 0;
-  private py = 0;
-  private tpx = 0;
-  private tpy = 0;
-  baseZ = 3.4;
-
-  setPointer(nx: number, ny: number, inside: boolean): void {
-    this.tpx = inside ? nx * 0.22 : 0;
-    this.tpy = inside ? ny * 0.14 : 0;
-  }
-
-  update(camera: import('three').PerspectiveCamera, time: number, dt: number): void {
-    const k = 1 - Math.exp(-3.2 * Math.max(0.001, dt));
-    this.px += (this.tpx - this.px) * k;
-    this.py += (this.tpy - this.py) * k;
-    const dx = this.px + Math.sin(time * 0.11) * 0.1;
-    const dy = this.py + Math.cos(time * 0.083) * 0.06;
-    camera.position.set(dx, dy, this.baseZ + Math.sin(time * 0.05) * 0.08);
-    camera.lookAt(0, 0, 0);
-  }
-}

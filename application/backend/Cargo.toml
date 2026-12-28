@@ -3,15 +3,10 @@ resolver = "2"
 members = [
   "nexus-core",
   "nexus-host",
-  "nexus-desktop",
-]
-default-members = [
-  "nexus-core",
-  "nexus-host",
 ]
 
 [workspace.package]
-version = "1.0.80"
+version = "1.0.81"
 edition = "2024"
 authors = ["NEXUS Engineering Team"]
 license = "MIT"
@@ -143,11 +138,6 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.moxcms]
 opt-level = 3
-
-# Huge Win32/COM binding crates contain pure FFI/vtable wrappers; opt-level=0 avoids 1.2GB LLVM spikes on 2GB builders
-[profile.release.package.windows]
-opt-level = 0
-codegen-units = 1
 
 [profile.release.package.tiny-skia]
 opt-level = 1

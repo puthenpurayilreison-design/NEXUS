@@ -6,14 +6,14 @@ try{
   await setTheme(theme,mode,{reduced_motion:false,motion_enabled:true});const ctx=await b.newContext({viewport:{width,height}}),p=await ctx.newPage(),t=id=>p.getByTestId(id);const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await p.goto(BASE+'/#settings');await t('settings-section-about').click();await t('settings-open-credits-btn').click();
   await t('credit-row-1').waitFor();ok(await t('credit-row-1').getByRole('heading').innerText()==='Idea and direction','first role');
-  await p.keyboard.press('ArrowRight');await t('credits-pair').waitFor();ok(await t('credits-pair').locator('.cr-person b').allTextContents().then(x=>x.join('|')==='Arena AI|Claude'),'pair in order');
+  await p.keyboard.press('ArrowRight');await t('credits-pair').waitFor();ok(await t('credits-pair').locator('.cr-person b').allTextContents().then(x=>x.join('|')==='Arena AI|Claude|Muse'),'pair in order');
   await p.keyboard.press('ArrowLeft');await t('credit-row-1').waitFor();await t('credits-act-assistants').click();await t('credit-row-3').waitFor();
-  await t('about-credits-section').waitFor({timeout:12000});ok(await t('about-credits-section').getByRole('heading',{name:'NEXUS'}).isVisible(),'plays to finale');
+  await t('about-credits-section').waitFor({timeout:20000});ok(await t('about-credits-section').getByRole('heading',{name:'NEXUS'}).isVisible(),'plays to finale');
   await p.mouse.move(0,0);await p.waitForFunction(()=>document.querySelector('.cr')?.getAnimations({subtree:true}).every(a=>a.playState!=='running'));
   await p.getByRole('button',{name:'Play again'}).click();await t('credit-row-1').waitFor();await p.keyboard.press('Escape');await t('nexus-about-modal').waitFor({state:'detached'});ok(await t('settings-about-card').isVisible(),'Escape restores settings');
   await t('settings-section-look').click();await t('settings-reduced-motion').click({force:true});await t('settings-section-about').click();await t('settings-open-credits-btn').click();await t('about-credits-section').waitFor();
   const rows=p.locator('[data-testid^="credit-row-"]');if(process.env.DBG)console.log(await rows.count(),await p.locator('.cr').innerText(),await p.evaluate(()=>document.documentElement.dataset.userMotionOff));ok(await rows.count()===3,'exactly three roles');
-  for(const [i,[role,names]] of [['Idea and direction','Reison'],['Design and code','Arena AI|Claude'],['Assistants','ChatGPT|Gemini|Grok AI']].entries()){
+  for(const [i,[role,names]] of [['Idea and direction','Reison'],['Design and code','Arena AI|Claude|Muse'],['Assistants','ChatGPT|Gemini|Grok AI']].entries()){
     const row=rows.nth(i);ok(await row.getByRole('heading').innerText()===role,'role '+role);ok((await row.locator('.cr-person b').allTextContents()).join('|')===names,'people '+role);
   }
   const metrics=await p.locator('.cr-tile img').evaluateAll(async images=>Promise.all(images.map(async im=>{

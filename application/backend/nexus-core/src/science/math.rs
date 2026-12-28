@@ -642,18 +642,13 @@ fn var_of(expr: &str) -> char {
     }
 }
 
-/// Takes the maths part of a question: after "risolvi", "solve", ":" and so on.
+/// Takes the maths part of a question: after "risolvi", "solve", ":" and so on, and before "e spiegami i passaggi".
 fn body<'a>(ask: &'a Ask, keys: &[&str]) -> Option<&'a str> {
-    let low = &ask.low;
-    let mut at = None;
-    for k in keys {
-        if let Some(i) = low.find(k) {
-            at = Some(i + k.len());
-            break;
-        }
-    }
-    let rest = &ask.raw[at?..];
-    let rest = rest.trim_start_matches(|c: char| c == ':' || c.is_whitespace());
+    let at = keys.iter().find_map(|k| ask.low.find(k).map(|i| i + k.len()))?;
+    let end = re!(r"[,;.]?\s+(?:(?:e|and|then|poi)\s+)?(?:spieg|mostr|scriv|dimmi|verific|disegn|explain|show|draw|tell|check|con i passagg|passo (?:per|a|dopo) passo|passaggio per|step by step|grazie|per favore|please|usando|using|con la formula|con il metodo)")
+        .find_at(&ask.low, at)
+        .map_or(ask.low.len(), |m| m.start());
+    let rest = ask.plain[at..end].trim_start_matches(|c: char| c == ':' || c.is_whitespace());
     let rest = rest
         .trim_start_matches("di ")
         .trim_start_matches("of ")
@@ -661,8 +656,102 @@ fn body<'a>(ask: &'a Ask, keys: &[&str]) -> Option<&'a str> {
         .trim_start_matches("f(x)=")
         .trim_start_matches("y =")
         .trim_start_matches("y=");
-    let rest = rest.trim_end_matches(|c: char| c == '?' || c == '.' || c.is_whitespace());
+    let rest = rest.trim_end_matches(|c: char| c == '?' || c == '.' || c == ',' || c.is_whitespace());
     (!rest.is_empty()).then_some(rest)
+}
+
+/// The same equation with whole coefficients that have nothing in common, the first of them above zero. None when they are not few decimals.
+fn whole(p: &[f64]) -> Option<Vec<i128>> {
+    let ints = (0..=6).find_map(|k| {
+        let scale = 10f64.powi(k);
+        p.iter().map(|c| c * scale).map(|x| ((x - x.round()).abs() < 1e-9 && x.abs() < 1e12).then_some(x.round() as i128)).collect::<Option<Vec<i128>>>()
+    })?;
+    let g = ints.iter().fold(0, |g, c| gcd(g, *c)).max(1);
+    let sign = if *ints.last()? < 0 { -1 } else { 1 };
+    Some(ints.iter().map(|c| c / g * sign).collect())
+}
+
+/// The polynomial with each of its solutions only once: two that coincide are far harder to find with numbers. From p / gcd(p, p').
+fn once_each(p: &[i128]) -> Option<Vec<f64>> {
+    use num_bigint::BigInt;
+    use num_rational::BigRational;
+    use num_traits::{ToPrimitive, Zero};
+    type Poly = Vec<BigRational>;
+    let tidy = |mut p: Poly| {
+        while p.last().is_some_and(Zero::is_zero) {
+            p.pop();
+        }
+        p
+    };
+    // Quotient and remainder, from the highest power down.
+    let divide = |a: &Poly, d: &Poly| -> Option<(Poly, Poly)> {
+        let (mut rest, lead) = (a.clone(), d.last()?.clone());
+        let mut q = vec![BigRational::zero(); (a.len() + 1).saturating_sub(d.len())];
+        while rest.len() >= d.len() {
+            let (at, k) = (rest.len() - d.len(), rest.last()?.clone() / lead.clone());
+            for (i, c) in d.iter().enumerate() {
+                rest[at + i] = rest[at + i].clone() - k.clone() * c.clone();
+            }
+            q[at] = k;
+            rest.pop();
+            rest = tidy(rest);
+        }
+        Some((q, rest))
+    };
+    let of = |n: i128| BigRational::from_integer(BigInt::from(n));
+    let f: Poly = p.iter().map(|c| of(*c)).collect();
+    let slope: Poly = p.iter().enumerate().skip(1).map(|(i, c)| of(*c * i as i128)).collect();
+    let (mut a, mut b) = (f.clone(), tidy(slope));
+    while !b.is_empty() {
+        let rest = divide(&a, &b)?.1;
+        a = b;
+        b = rest;
+    }
+    let (q, _) = divide(&f, &a)?;
+    q.iter().map(ToPrimitive::to_f64).collect()
+}
+
+/// A solution found with numbers, as the fraction it is: n/d with d a divisor of the first coefficient, tried in the equation without rounding.
+fn as_fraction(p: &[i128], s: f64) -> Option<(i128, i128)> {
+    let lead = p.last()?.unsigned_abs();
+    (1..=lead.min(10_000)).filter(|d| lead % d == 0).find_map(|d| {
+        let (d, n) = (d as i128, (s * d as f64).round());
+        if (s * d as f64 - n).abs() > 1e-6 || n.abs() > 1e12 {
+            return None;
+        }
+        let (n, mut sum, mut power) = (n as i128, 0i128, 1i128);
+        // p(n/d)·d^k = Σ cᵢ·nⁱ·d^(k−i), by Horner's rule
+        for c in p.iter().rev() {
+            sum = sum.checked_mul(n)?.checked_add(c.checked_mul(power)?)?;
+            power = power.checked_mul(d)?;
+        }
+        (sum == 0).then_some((n, d))
+    })
+}
+
+/// A number inside a sum: (−5)², because −5² is −25.
+fn in_brackets(v: f64) -> String {
+    if v < 0.0 { format!("(−{})", fmt(-v, 10)) } else { fmt(v, 10) }
+}
+
+/// "(−b ± √Δ)/(2a)", with everything taken out that can be.
+fn exact_pair(a: i128, b: i128, disc: i128) -> Option<Vec<String>> {
+    let root = (disc as f64).sqrt().round() as i128;
+    if let Some(r) = (root - 1..=root + 1).find(|r| r * r == disc) {
+        let mut two = vec![frac(-b - r, 2 * a), frac(-b + r, 2 * a)];
+        two.dedup();
+        return Some(two);
+    }
+    let (k, m) = surd(i64::try_from(disc).ok().filter(|d| *d <= 1_000_000_000_000)?);
+    let g = gcd(gcd(b, k.into()), 2 * a).max(1);
+    let (head, times, under) = (-b / g, i128::from(k) / g, 2 * a / g);
+    let times = if times == 1 { String::new() } else { times.to_string() };
+    Some(vec![match (head, under) {
+        (0, 1) => format!("±{times}√{m}"),
+        (0, d) => format!("±{times}√{m}/{d}"),
+        (h, 1) => format!("{h} ± {times}√{m}"),
+        (h, d) => format!("({h} ± {times}√{m})/{d}"),
+    }])
 }
 
 // ───────────────────────────── tools ─────────────────────────────
@@ -731,37 +820,21 @@ pub(crate) fn equation(ask: &Ask) -> Option<Work> {
             "Degree above 4: needs a numeric method",
         )));
     }
-    let ints = p.iter().all(|c| c.fract() == 0.0 && c.abs() < 1e12);
+    let ints = whole(&p);
     let real: Vec<f64>;
     let mut exact = Vec::new();
     if deg == 1 {
-        let s = -p[0] / p[1];
-        real = vec![s];
-        if ints {
-            exact.push(frac(-p[0] as i128, p[1] as i128));
+        real = vec![-p[0] / p[1]];
+        if let Some(q) = &ints {
+            exact.push(frac(-q[0], q[1]));
         }
-        w = w.step(
-            ask.t("Formula", "Formula"),
-            format!("{x} = −b/a = {}/{}", fmt(-p[0], 10), fmt(p[1], 10)),
-        );
+        w = w.step(ask.t("Formula", "Formula"), format!("{x} = −b/a = {}/{}", fmt(-p[0], 10), in_brackets(p[1])));
     } else if deg == 2 {
         let (a, bb, c) = (p[2], p[1], p[0]);
         let disc = bb * bb - 4.0 * a * c;
         w = w
-            .step(
-                ask.t("Formula", "Formula"),
-                format!("{x} = (−b ± √Δ)/(2a), Δ = b² − 4ac"),
-            )
-            .step(
-                "Δ",
-                format!(
-                    "{}² − 4·{}·{} = {}",
-                    fmt(bb, 10),
-                    fmt(a, 10),
-                    fmt(c, 10),
-                    fmt(disc, 10)
-                ),
-            );
+            .step(ask.t("Formula", "Formula"), format!("{x} = (−b ± √Δ)/(2a), Δ = b² − 4ac"))
+            .step("Δ", format!("{}² − 4·{}·{} = {}", in_brackets(bb), in_brackets(a), in_brackets(c), fmt(disc, 10)));
         if disc < -1e-12 {
             let re = -bb / (2.0 * a);
             let im = (-disc).sqrt() / (2.0 * a).abs();
@@ -773,48 +846,26 @@ pub(crate) fn equation(ask: &Ask) -> Option<Work> {
         }
         let sq = disc.max(0.0).sqrt();
         let mut r = vec![(-bb - sq) / (2.0 * a), (-bb + sq) / (2.0 * a)];
-        r.sort_by(|p, q| p.partial_cmp(q).unwrap_or(std::cmp::Ordering::Equal));
         if disc.abs() < 1e-12 {
             r.truncate(1);
         }
         real = r;
-        if ints {
-            let d = disc as i64;
-            let (k, m) = surd(d);
-            let den = 2 * a as i128;
-            if m == 1 {
-                for s in &real {
-                    let num = (s * den as f64).round() as i128;
-                    exact.push(frac(num, den));
-                }
-            } else {
-                let g = gcd(gcd(bb as i128, k as i128), den);
-                exact.push(format!(
-                    "({} ± {}√{})/{}",
-                    frac(-(bb as i128), g),
-                    if k as i128 / g == 1 {
-                        String::new()
-                    } else {
-                        (k as i128 / g).to_string()
-                    },
-                    m,
-                    den / g
-                ));
-            }
+        if let Some(q) = &ints {
+            exact = exact_pair(q[2], q[1], q[1] * q[1] - 4 * q[2] * q[0]).unwrap_or_default();
         }
     } else {
-        real = roots(&p)
-            .into_iter()
-            .filter(|(_, im)| im.abs() < 1e-7)
-            .map(|(re, _)| re)
-            .collect();
-        w = w.step(
-            ask.t("Metodo", "Method"),
-            ask.t(
-                "radici numeriche (Durand–Kerner), poi verifica",
-                "numeric roots (Durand–Kerner), then checked",
-            ),
-        );
+        // Solutions that coincide (as in (x−1)³ = 0) are taken once first.
+        let simple = ints.as_ref().and_then(|q| once_each(q)).unwrap_or_else(|| p.clone());
+        let found: Vec<f64> = if simple.len() == 2 { vec![-simple[0] / simple[1]] } else { roots(&simple).into_iter().filter(|(_, im)| im.abs() < 1e-7).map(|(re, _)| re).collect() };
+        let fractions: Vec<Option<(i128, i128)>> = found.iter().map(|s| ints.as_ref().and_then(|q| as_fraction(q, *s))).collect();
+        real = found.iter().zip(&fractions).map(|(s, f)| f.map_or(*s, |(n, d)| n as f64 / d as f64)).collect();
+        if fractions.iter().all(Option::is_some) {
+            let mut in_order: Vec<(i128, i128)> = fractions.into_iter().flatten().collect();
+            in_order.sort_by(|a, b| (a.0 * b.1).cmp(&(b.0 * a.1)));
+            exact = in_order.into_iter().map(|(n, d)| frac(n, d)).collect();
+            exact.dedup();
+        }
+        w = w.step(ask.t("Metodo", "Method"), ask.t("radici numeriche (Durand–Kerner), poi verifica", "numeric roots (Durand–Kerner), then checked"));
     }
     let mut real = real;
     real.sort_by(|p, q| p.partial_cmp(q).unwrap_or(std::cmp::Ordering::Equal));
@@ -837,7 +888,7 @@ pub(crate) fn equation(ask: &Ask) -> Option<Work> {
     let summary = if real.is_empty() {
         ask.t("Nessuna soluzione reale", "No real solution")
             .to_string()
-    } else if exact.is_empty() {
+    } else if exact.is_empty() || exact == shown {
         format!("{x} = {}", shown.join(", "))
     } else {
         format!("{x} = {}  (≈ {})", exact.join(", "), shown.join(", "))
@@ -1036,19 +1087,21 @@ pub(crate) fn derivative(ask: &Ask) -> Option<Work> {
             "d/dx",
         ],
     )?;
-    let text = text.split(" in ").next().unwrap_or(text);
-    let text = text.split(" at ").next().unwrap_or(text);
+    let text = re!(r"(?i)\s+(?:in|at|per|for|con|when|quando|nel punto)\s").split(text).next().unwrap_or(text);
     let x = var_of(text);
     let e = parse(text, &x.to_string())?;
     let d = simplify(simplify(derive(&e, x)));
-    // Check against a central difference at a few points.
-    let pts = [0.7, 1.3, 2.1];
-    let ok = pts.iter().all(|&p| {
-        let h = 1e-5;
-        let num = (eval(&e, &[(x, p + h)]) - eval(&e, &[(x, p - h)])) / (2.0 * h);
-        let sym = eval(&d, &[(x, p)]);
-        !num.is_finite() || (num - sym).abs() < 1e-4 * (1.0 + num.abs())
-    });
+    // Check against a central difference at three points where the function is there: ln(x − 5) has none near 1.
+    let pts: Vec<(f64, f64)> = [0.7, 1.3, 2.1, -0.6, -1.4, 3.7, 6.3, 11.9, -5.5, 40.3, 0.21, -23.0]
+        .iter()
+        .map(|&p| {
+            let h = 1e-5 * (1.0 + f64::abs(p));
+            (p, (eval(&e, &[(x, p + h)]) - eval(&e, &[(x, p - h)])) / (2.0 * h))
+        })
+        .filter(|(_, slope)| slope.is_finite() && slope.abs() < 1e7)
+        .take(3)
+        .collect();
+    let ok = pts.len() == 3 && pts.iter().all(|&(p, slope)| (slope - eval(&d, &[(x, p)])).abs() < 1e-4 * (1.0 + slope.abs()));
     let mut w = Work::new(
         "derivative",
         ask.t("Derivata simbolica", "Symbolic derivative"),
@@ -1075,7 +1128,10 @@ pub(crate) fn derivative(ask: &Ask) -> Option<Work> {
             )
         },
     );
-    let at = re!(r"(?:in|at|per)\s+x\s*=\s*(-?\d+(?:[.,]\d+)?)")
+    if re!(r"(?:^|\W)log\W").is_match(&ask.low) {
+        w = w.step(ask.t("Nota", "Note"), ask.t("log letto come logaritmo naturale (ln)", "log read as the natural logarithm (ln)"));
+    }
+    let at = re!(r"(?:in|at|per|for|con|when|quando|nel punto)\s+[a-z]\s*=\s*(-?\d+(?:\.\d+)?)(?:$|[^\w./^*])")
         .captures(&ask.low)
         .and_then(|c| super::num(c.get(1)?.as_str()));
     let mut data = json!({"derivative": show(&d)});
@@ -1162,7 +1218,7 @@ pub(crate) fn integral(ask: &Ask) -> Option<Work> {
         ],
     )?;
     let bounds =
-        re!(r"(?:da|from|tra|between)\s+(-?[\d.,]+|pi|π)\s+(?:a|to|e|and)\s+(-?[\d.,]+|pi|π)");
+        re!(r"(?:da|from|tra|fra|between)\s+(-?\d+(?:\.\d+)?|pi|π)\s+(?:a|to|e|and)\s+(-?\d+(?:\.\d+)?|pi|π)(?:$|[^\w./^*])");
     let lim = bounds.captures(&ask.low).and_then(|c| {
         let v = |s: &str| {
             if s == "pi" || s == "π" {
@@ -1174,15 +1230,21 @@ pub(crate) fn integral(ask: &Ask) -> Option<Work> {
         Some((v(c.get(1)?.as_str())?, v(c.get(2)?.as_str())?))
     });
     let mut text = text.to_string();
-    for cut in [" da ", " from ", " tra ", " between ", " dx", " d x"] {
-        if let Some(i) = text.to_lowercase().find(cut) {
+    for cut in [" da ", " from ", " tra ", " fra ", " between ", " dx", " d x"] {
+        if let Some(i) = super::lower_same_length(&text).find(cut) {
             text.truncate(i);
         }
+    }
+    // Ends that are not plain numbers (3π, 1/2, +∞): the primitive alone would not be the answer.
+    if lim.is_none() && ask.word(&["da", "from", "tra", "fra", "between"]) {
+        return None;
     }
     let text = text.trim().trim_end_matches("dx").trim();
     let x = var_of(text);
     let e = parse(text, &x.to_string())?;
     let anti = antiderivative(&e, x).map(|a| simplify(simplify(a)));
+    // ∫ 1/x is ln|x|: `antiderivative` never meets another ln(x).
+    let say = |a: &E| show(a).replace(&format!("ln({x})"), &format!("ln|{x}|"));
     let mut w = Work::new("integral", ask.t("Integrale", "Integral")).step("f", show(&e));
     if let Some(a) = &anti {
         // F' must give back f.
@@ -1194,7 +1256,7 @@ pub(crate) fn integral(ask: &Ask) -> Option<Work> {
         w = w
             .step(
                 ask.t("Primitiva", "Antiderivative"),
-                format!("F({x}) = {} + C", show(a)),
+                format!("F({x}) = {} + C", say(a)),
             )
             .step(
                 ask.t("Verifica", "Check"),
@@ -1218,7 +1280,7 @@ pub(crate) fn integral(ask: &Ask) -> Option<Work> {
             w.ok = agree && value.is_finite();
             Some(w)
         }
-        (None, Some(a)) => Some(w.result(format!("∫ f d{x} = {} + C", show(a)), json!({"antiderivative": show(a)}))),
+        (None, Some(a)) => Some(w.result(format!("∫ f d{x} = {} + C", say(a)), json!({"antiderivative": say(a)}))),
         (None, None) => Some(w.fail(ask.t(
             "Integrale non risolvibile con le regole di base: indica gli estremi per il valore numerico",
             "Not solvable with the basic rules: give bounds for a numeric value",
@@ -1300,14 +1362,8 @@ fn qeval(e: &E) -> Option<Q> {
 }
 
 pub(crate) fn fraction(ask: &Ask) -> Option<Work> {
-    if !ask.has(&[
-        "frazion",
-        "fraction",
-        "semplifica",
-        "simplify",
-        "esatt",
-        "exact",
-    ]) {
+    let about = ask.has(&["frazion", "fraction", "semplifica", "simplify"]);
+    if !about && !(ask.has(&["esatt", "exact"]) && ask.has(&["calcola", "calculate", "quanto fa", "valore", "risultato", "value", "result", "how much is"])) {
         return None;
     }
     let text = body(
@@ -1325,7 +1381,9 @@ pub(crate) fn fraction(ask: &Ask) -> Option<Work> {
         ],
     )?;
     let text = &text[text.find(|c: char| c.is_ascii_digit() || c == '(' || c == '-')?..];
-    if text.chars().any(|c| c.is_ascii_alphabetic()) {
+    // A sum with a fraction in it, or a decimal to turn into one. Not a date, nor "24/7".
+    let a_sum = text.contains(['/', '÷']) || about && text.contains('.');
+    if !a_sum || text.chars().any(|c| c.is_ascii_alphabetic()) || re!(r"\d{1,2}/\d{1,2}/\d{2,4}").is_match(text) {
         return None;
     }
     let e = parse(text, "")?;

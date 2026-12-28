@@ -310,6 +310,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           className="md-read"
           style={read || (!hasLink && reading === null) ? undefined : look}
           data-quiet={read}
+          data-empty={(!read && !hasLink && reading === null) || undefined}
         >
           {reading !== null ? <Busy size={16} /> : !read && <CornerDownLeft className="w-4 h-4" />}
           <span>{reading !== null ? 'Reading' : read ? 'Read again' : 'Show options'}</span>

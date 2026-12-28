@@ -46,8 +46,10 @@
 .pc-drives > span { position: relative; flex: 1 1 0; min-width: 0; height: 34px; border-radius: var(--r-sm); background: var(--nx-track); overflow: hidden; }
 .pc-drives em { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 11px; font-style: normal; font-size: var(--t-3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary); }
 /* The letter twice: light on the filled part, dark on the rest. */
-.pc-drives em[data-full] { color: #fff; background: color-mix(in srgb, var(--c) 74%, #000); transition: clip-path 900ms var(--e-out); }
-.pc-drives em[data-full='true'] { background: color-mix(in srgb, var(--tone-rose) 78%, #000); }
+.pc-drives em[data-full] { color: #fff; background: color-mix(in srgb, var(--c) 64%, #000); transition: clip-path 900ms var(--e-out); }
+.pc-drives em[data-full='true'] { background: color-mix(in srgb, var(--tone-rose) 70%, #000); }
+[data-theme='dark'] .pc-drives em[data-full] { background: color-mix(in srgb, var(--c) 50%, #000); }
+[data-theme='dark'] .pc-drives em[data-full='true'] { background: color-mix(in srgb, var(--tone-rose) 56%, #000); }
 
 /* ---- the part you picked ---- */
 .pc-detail { padding: 24px 26px 20px; min-height: 520px; overflow: hidden; }
@@ -63,10 +65,9 @@
 .pc-programs li > button:hover > span { text-decoration: underline; text-underline-offset: 3px; }
 .pc-programs li > button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 .pc-programs small { flex-shrink: 0; font-size: var(--t-3); font-weight: 400; color: var(--text-muted); }
-.pc-programs li > i, .pc-volumes i, .pc-meter { display: block; height: 7px; border-radius: 4px; background: var(--nx-track); overflow: hidden; }
-.pc-programs li b, .pc-volumes b, .pc-meter b { display: block; height: 100%; border-radius: 4px; background: var(--c); transform-origin: left; transition: transform 700ms var(--e-out); }
+.pc-programs li > i, .pc-volumes i { display: block; height: 7px; border-radius: 4px; background: var(--nx-track); overflow: hidden; }
+.pc-programs li b, .pc-volumes b { display: block; height: 100%; border-radius: 4px; background: var(--c); transform-origin: left; transition: transform 700ms var(--e-out); }
 .pc-programs em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
-.pc-meter { height: 12px; border-radius: var(--r-xs); margin-top: -4px; }
 .pc-volumes { display: grid; gap: 22px; margin-top: 4px; }
 .pc-volumes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; }
 .pc-volumes i { grid-column: 1 / -1; height: 14px; border-radius: var(--r-xs); order: 1; }
@@ -199,6 +200,7 @@ html[data-user-motion-off='true'] .pc-stages li[data-state='now'] span::after { 
 .pc-runs :is(strong, small) { display: block; font-variant-numeric: tabular-nums; }
 .pc-runs strong { font-size: var(--t-4); font-weight: 600; }
 .pc-runs small { font-size: var(--t-3); color: var(--text-muted); }
+.pc-runs button[aria-pressed='true'] small { color: var(--text-secondary); }
 
 /* ---- health ---- */
 .pc-verdict { display: flex; align-items: center; gap: 20px; padding: 24px 26px; }

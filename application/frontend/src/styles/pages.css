@@ -256,12 +256,11 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-filters button:hover { color: var(--text-primary); }
 .tm-filters button[aria-checked='true'] { color: var(--text-primary); background: var(--mat-active-pill-bg); }
 .tm-filters em { font-style: normal; font-weight: 500; color: var(--text-muted); }
-.tm-work .vt-list li { position: relative; }
-.tm-work .vt-list li button:not(.tm-code) { align-items: flex-start; padding: 10px 9px; content-visibility: visible; }
-.tm-work .vt-list li { border-radius: var(--r-md); transition: background-color var(--d-1); }
-.tm-work .vt-list li:has(> [aria-pressed='true']) { background: var(--mat-active-pill-bg); }
-.tm-work .vt-list li button:not(.tm-code) { background: none; }
-.tm-work .vt-list li:not(:has(> [aria-pressed='true'])):hover { background: var(--mat-interactive-hover-bg); }
+/* A mail and the code found in it are one pane: the row is as tall as both, and the code lies on it. */
+.tm-work .vt-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); border-radius: var(--r-md); }
+.tm-work .vt-list li > button { grid-area: 1 / 1; }
+.tm-work .vt-list li button:not(.tm-code) { align-items: flex-start; padding: 10px 9px; background: none; content-visibility: visible; }
+.tm-work .vt-list li:has(> .tm-code) button:not(.tm-code) { padding-bottom: 50px; }
 .tm-work .vt-list li:has(> [aria-pressed='true']) .tm-code { background: var(--solid-card-bg); }
 .tm-work .vt-list strong { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
 .tm-work .vt-list strong > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -275,7 +274,7 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-work .vt-list [data-unread]::before { content: ''; position: absolute; left: -3px; top: 26px; width: 8px; height: 8px; border-radius: 50%; background: #2f84ff; }
 [data-nexus-theme='gold'] .tm-work .vt-list [data-unread]::before { background: var(--nexus-accent); }
 .tm-work .vt-list > ul { padding-left: 14px; }
-.tm-work .vt-list .tm-code { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0 0 8px 59px; padding: 5px 12px; border-radius: var(--r-sm); font-size: var(--t-5); font-weight: 600; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
+.tm-work .vt-list .tm-code { place-self: end start; display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0 0 8px 59px; padding: 5px 12px; border-radius: var(--r-sm); font-size: var(--t-5); font-weight: 600; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
 .tm-wait { display: grid; justify-items: center; gap: 6px; margin: auto; padding: 30px 26px; text-align: center; }
 .tm-wait i { position: relative; display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 12px; border-radius: 50%; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
 .tm-wait i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--nexus-accent); animation: tm-ring 2.6s ease-out infinite; }
@@ -371,6 +370,7 @@ html[data-user-motion-off='true'] .tm-wait i::after { display: none; }
 .tn-why { padding: 12px 22px 0; font-size: var(--t-3); color: var(--text-muted); }
 .vt-none[data-tone='bad'] { color: var(--status-danger-text); }
 .tn-star[aria-pressed='true'] { color: var(--tone-amber); }
+[data-theme='light'] .tn-star[aria-pressed='true'] { color: color-mix(in srgb, var(--tone-amber) 72%, #3a1c00); }
 .tn-star svg { transition: transform var(--d-2) var(--e-spring); }
 .tn-star[aria-pressed='true'] svg { transform: scale(1.12); }
 .tn-bubbles { display: grid; justify-items: start; gap: 18px; padding: 20px 22px 26px; }
@@ -470,16 +470,20 @@ html[data-user-motion-off='true'] :is(.lv-rec i, .lv-dot) { animation: none; }
   .lv-films [data-testid='live-film-open'] { display: none; }
 }
 .lv-lists { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
-.lv-lists > *, .lv-lists > span { flex-shrink: 0; display: inline-flex; align-items: center; border-radius: var(--r-md); }
-.lv-lists > span { background: var(--mat-interactive-hover-bg); }
+/* One pane for the name and its small button, like the one beside it. */
+.lv-lists > span { flex-shrink: 0; display: inline-flex; align-items: center; border-radius: var(--r-md); background: color-mix(in srgb, var(--text-secondary) 11%, color-mix(in srgb, var(--solid-card-bg) 58%, transparent)); box-shadow: var(--g-thin); transition: background-color var(--d-2); }
+.lv-lists > span:hover { background: color-mix(in srgb, var(--text-secondary) 18%, color-mix(in srgb, var(--solid-card-bg) 58%, transparent)); }
+.lv-lists > span:has(:focus-visible) { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
+.lv-lists > span > button:focus-visible { outline: none; }
 .lv-lists > span[data-off='true'] { opacity: 0.5; }
-.lv-lists button[role='radio'] { display: inline-flex; align-items: center; max-width: 280px; min-height: 40px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); transition: background-color var(--d-2), color var(--d-2); }
-.lv-lists > span > button[role='radio'] { padding-right: 8px; background: none; }
-.lv-lists > button[aria-checked='true'], .lv-lists > span:has([aria-checked='true']) { background: var(--mat-active-pill-bg); }
+.lv-lists button[role='radio'] { display: inline-flex; align-items: center; max-width: 280px; min-height: 40px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: none; transition: color var(--d-2); }
+.lv-lists button[role='radio']:not(:last-child) { padding-right: 8px; }
+.lv-lists > span:has([aria-checked='true']) { background: var(--mat-active-pill-bg); box-shadow: var(--g-rim); }
 .lv-lists button[aria-checked='true'] { color: var(--text-primary); }
 .lv-lists button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-lists em { margin-left: 9px; font-style: normal; font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.lv-lists .nx-icon-btn { margin-right: 4px; }
+.lv-lists .nx-icon-btn { margin-right: 4px; border-radius: 50%; }
+.lv-lists .nx-icon-btn:hover { background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
 .lv-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .lv-tools .nx-field { flex: 1 1 200px; height: 40px; border-radius: var(--r-md); }
 .lv-tools .rw-pick { max-width: 190px; }
@@ -515,6 +519,7 @@ html[data-user-motion-off='true'] .lv-eq i { animation: none; }
 .lv-grid small { min-height: 18px; margin-top: 1px; font-size: var(--t-3); color: var(--text-muted); }
 .lv-heart { position: absolute; right: -2px; bottom: 6px; }
 .lv-heart[aria-pressed='true'] { color: var(--tone-rose); }
+[data-theme='light'] .lv-heart[aria-pressed='true'] { color: color-mix(in srgb, var(--tone-rose) 82%, #3a0010); }
 .lv-heart svg { transition: transform var(--d-2) var(--e-spring); }
 .lv-heart[aria-pressed='true'] svg { transform: scale(1.15); }
 .lv-beside { position: absolute; right: 44px; top: 6px; opacity: 0; background: var(--solid-card-bg); transition: opacity var(--d-1); }
@@ -564,7 +569,7 @@ html[data-user-motion-off='true'] .lv-eq i { animation: none; }
 .nx-stopped { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 100dvh; padding: 32px 24px; text-align: center; color: var(--text-primary); background: var(--bg-base); }
 .nx-stopped h1 { margin-top: 6px; font-size: var(--t-7); font-weight: 650; letter-spacing: -0.025em; }
 .nx-stopped p { font-size: var(--t-5); color: var(--text-secondary); }
-.nx-stopped .rw-btn { min-height: 42px; margin: 10px 0 6px; padding: 0 24px; font-size: var(--t-4); color: var(--accent-pill-text, #fff); background: var(--nexus-accent-solid, #0b63ce); }
+.nx-stopped .rw-btn { min-height: 42px; margin: 10px 0 6px; padding: 0 24px; font-size: var(--t-4); color: var(--accent-pill-text, #fff); background: var(--accent-pill-bg, #0b63ce); }
 .nx-stopped details { max-width: 60ch; font-size: var(--t-3); color: var(--text-muted); overflow-wrap: anywhere; }
 
 /* ---- Settings › Background ---- */

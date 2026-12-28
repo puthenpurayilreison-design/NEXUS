@@ -58,7 +58,6 @@ const PROGRAMS: Record<string, string> = {
   telegram: 'Telegram',
   nexus: 'NEXUS',
   'nexus-host': 'NEXUS',
-  'nexus-desktop': 'NEXUS',
   yourphone: 'Phone Link',
   phoneexperiencehost: 'Phone Link',
   onedrive: 'OneDrive',

@@ -2,7 +2,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { Boxes, LayoutGrid, Layers3, Plus, Redo2, Settings2, Shrink, Sparkles, TrendingUp, Undo2 } from 'lucide-react';
+import { Boxes, Layers3, Plus, Redo2, Settings2, Shrink, Sparkles, TrendingUp, Undo2 } from 'lucide-react';
 import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { isMotionDisabled } from '../../utils/motion';
 import { redo, undo, useHomeStore } from './store';
@@ -50,4 +50,3 @@ export const Bar: React.FC<{ editing: boolean; ordering: boolean; way: Way; onWa
     document.body
   );
 };
-export { LayoutGrid };

@@ -1,5 +1,5 @@
 /** PDF Studio, Password: a copy that opens only with a password, or with limits; and one without, for who knows it. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 import { nexusRpc, NexusRpcError, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
@@ -18,9 +18,11 @@ export const LockTab: React.FC<TabProps> = ({ active, incoming, over, look, onMa
   const [file, setFile] = useState<{ name: string; path: string; locked: boolean; pages: number } | null>(null), [reading, setReading] = useState('');
   const [open, setOpen] = useState(''), [again, setAgain] = useState(''), [owner, setOwner] = useState(''), [may, setMay] = useState({ print: true, copy: true, change: true });
   const [wrong, setWrong] = useState(false), [busy, setBusy] = useState(false), [made, setMade] = useState<Made | null>(null);
+  const turn = useRef(0);
   const take = useCallback((files: File[]) => {
     const f = files.find(isPdf);
     if (!f) { if (files.length) notify('Only a PDF file fits here.', 'error'); return; }
+    const mine = (turn.current += 1);
     setReading(f.name);
     void (async () => {
       try {
@@ -28,10 +30,11 @@ export const LockTab: React.FC<TabProps> = ({ active, incoming, over, look, onMa
         let locked = false, pages = 0;
         try { pages = (await nexusRpc<{ page_count: number }>('pdf_inspect', { staged_path: up.staged_path, display_name: f.name })).page_count; }
         catch (e) { if (e instanceof NexusRpcError && e.code === 'AUTH_ERROR') locked = true; else throw e; }
+        if (mine !== turn.current) return; // another PDF was given meanwhile
         setFile({ name: f.name, path: up.staged_path, locked, pages });
         setOpen(''); setAgain(''); setOwner(''); setMay({ print: true, copy: true, change: true }); setWrong(false); setMade(null);
-      } catch (e) { notify(said(e, 'This PDF could not be read.'), 'error'); }
-      setReading('');
+      } catch (e) { if (mine === turn.current) notify(said(e, 'This PDF could not be read.'), 'error'); }
+      if (mine === turn.current) setReading('');
     })();
   }, [notify]);
   useEffect(() => { if (incoming) take(incoming.files); }, [incoming, take]);

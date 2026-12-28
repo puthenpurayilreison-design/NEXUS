@@ -35,7 +35,7 @@ export const around = {
   power_state: () => ({ can: ['sleep', 'hibernate', 'off'], power: power(), working: true }), power_after: (a) => { then = a.then; return power(); }, power_now: () => { then = 'nothing'; return power(); },
   screens: () => ({ screens: [{ name: 'Screen of the laptop', main: true, here: true, width: 1920, height: 1200, hz: 165, best: 165 }, { name: 'DELL S2721', main: false, here: false, width: 2560, height: 1440, hz: 60, best: 144 }] }),
   window_info: () => ({ native: false, zoom: null, can_pick_folder: false, around: true }),
-  given_take: () => ({ things: [] }), given_inside: () => ({ files: [], more: false }), clipboard_look: () => null, clipboard_files: () => ({ things: [] }), play_now: () => ({ full: null }), page_memory: () => ({}), page_memory_back: () => ({ memory: null }),
+  given_take: () => ({ things: [] }), given_inside: () => ({ files: [], more: false }), clipboard_look: () => null, clipboard_files: () => ({ things: [] }), page_memory: () => ({}), page_memory_back: () => ({ memory: null }),
   phone_status: () => ({ on: false, address: null, problem: null, pair: null, phones: [{ id: 'p1', name: 'iPhone di Anna', seen: Math.round(Date.now() / 1000) - 7200, added: Math.round(Date.now() / 1000) - 2592000 }] }),
   myai_chosen: () => [], myai_list: () => [],
   clip_still: (a) => ({ picture: `data:image/svg+xml;utf8,${encodeURIComponent(still(String(a.path).length % 3))}` }),

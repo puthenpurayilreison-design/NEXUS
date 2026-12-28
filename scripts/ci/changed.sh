@@ -16,7 +16,7 @@ while read -r f; do
     *SponsorOptions.tsx|qa/media_extras.mjs) add "settings media" media_extras;;
     */ocr_layer.rs) RUST=yes; add images-pdf ocr;;
     *SearchTab.tsx|*/utils/ocr.ts|qa/ocr.mjs|qa/fixtures/ocr-*|application/frontend/public/ocr/*) add images-pdf ocr;;
-    */science/*) RUST=yes; add ai pages;;
+    */science/*|*/calc.rs|*/units.rs|*/quantities.rs|*/code_audit.rs|*/omnibrain_*.rs) RUST=yes; add ai "pages ai_widgets";;
     *AiWidgets.tsx|*/widgets.css|qa/ai_widgets.mjs) add ai ai_widgets;;
     qa/mock_services.mjs) add "transfers ai" "transfers send_more humanizer myai";;
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
@@ -48,7 +48,7 @@ while read -r f; do
     application/frontend/src/*) case "${f,,}" in
       *media*) add media "media_real hand";; *downloadmanager*|*modules/downloads/*|*dl*) add downloads "dl_real dl_more";; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
       *pdf*) add images-pdf "pdf_real pdf_write";; *qr*) add qr "qr_real qr_more";; *vault*) add vault "vault_real vault_codes documents";; *cleaner*|*order.css) add cleaner "clean_real order";; *analyzer*|*graphics*) add analyzer "analyzer computer";; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
-      *settings*) add settings pages;; *tempmail*) add tempmail "pages codes";; *tempnumber*) add tempnumber "pages codes";; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai study";;
+      *settings*) add settings pages;; *tempmail*) add tempmail "pages codes";; *tempnumber*) add tempnumber "pages codes";; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*|*utils/markdown*|*utils/latex*|*styles/answer*) add ai "pages myai study";;
       *credits*|*aboutmodal*|*cosmos*|*tool3d*) add home "credits credits_life credits_film";; *) SHARED=yes;; esac;;
   esac
 done < "$1"

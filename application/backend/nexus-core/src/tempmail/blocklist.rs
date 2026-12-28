@@ -16,7 +16,7 @@
 //!   without shipping a new binary.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{OnceLock, RwLock};
 
 /// Embedded snapshot (162 KB, ~11.1k domains). Lines are `#`-commented or bare domains.
@@ -94,10 +94,6 @@ pub fn runtime_file_age_secs(data_dir: &Path) -> Option<u64> {
     Some(age)
 }
 
-pub fn runtime_file_path(data_dir: &Path) -> PathBuf {
-    data_dir.join(RUNTIME_FILENAME)
-}
-
 /// True when the given e-mail domain appears on the disposable-domain blocklist.
 /// Case-insensitive and parent-suffix aware (`a.b.listed.com` matches `listed.com`).
 pub fn is_disposable_domain(domain: &str) -> bool {
@@ -124,11 +120,6 @@ pub fn is_disposable_domain(domain: &str) -> bool {
         }
     }
     false
-}
-
-/// Truthful advisory label: `"clean"` | `"listed"`.
-pub fn radar_label_for(listed: bool) -> &'static str {
-    if listed { "listed" } else { "clean" }
 }
 
 /// Aggregate advisory status for a set of radar flags:
@@ -212,7 +203,5 @@ mod tests {
         assert_eq!(aggregate_radar_status(&[false, false]), "clean");
         assert_eq!(aggregate_radar_status(&[true, false]), "partial");
         assert_eq!(aggregate_radar_status(&[true, true]), "listed");
-        assert_eq!(radar_label_for(true), "listed");
-        assert_eq!(radar_label_for(false), "clean");
     }
 }

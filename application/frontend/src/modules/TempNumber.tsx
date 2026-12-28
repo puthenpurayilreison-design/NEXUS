@@ -21,7 +21,7 @@ import {
   TempNumberStateSnapshot,
 } from '../types/nexus';
 import { CountryFlag } from '../components/CountryFlag';
-import { nexusRpc, openExternalUrl } from '../api/client';
+import { copyTextToClipboard, nexusRpc, openExternalUrl } from '../api/client';
 import { GlassButton, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
 import { AsCode } from '../components/AsCode';
@@ -153,8 +153,12 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
     void loadState(true);
   }, [loadState]);
 
+  // These answers come from the sites, some at once and some after many seconds: only the last one asked for is shown.
+  const countriesSeqRef = useRef(0);
+  const numbersSeqRef = useRef(0);
   const loadCountries = useCallback(
     async (sourceId: string, refresh = false) => {
+      const seq = ++countriesSeqRef.current;
       setCountriesLoading(true);
       setCountriesError(null);
       try {
@@ -162,12 +166,13 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
           source_id: sourceId,
           refresh,
         });
-        setCountries(res || []);
+        if (countriesSeqRef.current === seq) setCountries(res || []);
       } catch (err) {
+        if (countriesSeqRef.current !== seq) return;
         setCountries([]);
         setCountriesError(err instanceof Error ? err.message : String(err));
       } finally {
-        setCountriesLoading(false);
+        if (countriesSeqRef.current === seq) setCountriesLoading(false);
       }
     },
     [],
@@ -176,7 +181,10 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
   useEffect(() => {
     setCountries([]);
     setSelectedCountry(null);
+    numbersSeqRef.current += 1;
     setNumbers(null);
+    setNumbersLoading(false);
+    setNumbersError(null);
     void loadCountries(explorerSource);
   }, [explorerSource, loadCountries]);
 
@@ -286,20 +294,21 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
     return () => window.clearInterval(id);
   }, [autoRefresh, activeInbox, loadInbox]);
 
+  const tick = useCallback((key: string) => {
+    setCopiedKey(key);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedKey(null);
+      copyTimerRef.current = null;
+    }, 1600);
+  }, []);
   const handleCopy = useCallback(
-    (text: string, label: string, key: string) => {
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(text).catch(() => {});
-        notify(`${label} copied.`, 'success');
-      }
-      setCopiedKey(key);
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopiedKey(null);
-        copyTimerRef.current = null;
-      }, 1600);
+    async (text: string, label: string, key: string) => {
+      if (!(await copyTextToClipboard(text))) return notify(`${label} not copied. Select it and copy it by hand.`, 'error');
+      tick(key);
+      notify(`${label} copied.`, 'success');
     },
-    [notify],
+    [notify, tick],
   );
 
   // Waiting goes on in the engine while another tool is open.
@@ -315,7 +324,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
     }
   };
   const stopWait = () => void nexusRpc<Wait>('tempnumber_wait_stop').then((w) => { setWait(w); setWord(''); }, () => undefined);
-  const copyCode = (code: string, key: string) => (onCopySensitive ? (onCopySensitive(code, 'Code'), setCopiedKey(key)) : handleCopy(code, 'Code', key));
+  const copyCode = (code: string, key: string) => (onCopySensitive ? (onCopySensitive(code, 'Code'), tick(key)) : void handleCopy(code, 'Code', key));
 
   const toggleFavorite = useCallback(
     async (e164: string, country: TempNumberCountry | null) => {
@@ -343,6 +352,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
 
   const probeOtherSourcesForCountry = useCallback(
     async (failedSourceId: string, country: TempNumberCountry, errText: string) => {
+      const seq = numbersSeqRef.current, late = () => numbersSeqRef.current !== seq;
       if (!errText.includes('account_gate') && !errText.includes('Account required')) {
         setGateSuggestion(null);
         return;
@@ -357,6 +367,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
             const res = await nexusRpc<TempNumberCountry[]>('tempnumber_countries', {
               source_id: other.source_id,
             });
+            if (late()) return; // another country was chosen meanwhile
             const hit = (res || []).find((c) => c.code === country.code && (c.numbers_count ?? 0) > 0);
             if (hit) {
               setGateSuggestion({ source_id: other.source_id, source_name: other.display_name });
@@ -366,9 +377,9 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
             // other source unreachable — keep probing honestly, no claims
           }
         }
-        setGateSuggestion(null);
+        if (!late()) setGateSuggestion(null);
       } catch {
-        setGateSuggestion(null);
+        if (!late()) setGateSuggestion(null);
       }
     },
     [],
@@ -376,6 +387,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
 
   const browseNumbers = useCallback(
     async (sourceId: string, country: TempNumberCountry, page = 1) => {
+      const seq = ++numbersSeqRef.current;
       setNumbersLoading(true);
       setNumbersError(null);
       setNumbers(null);
@@ -385,18 +397,22 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
           country_code: country.code,
           page,
         });
+        if (numbersSeqRef.current !== seq) return;
         setNumbers(res || []);
         setGateSuggestion(null);
       } catch (err) {
+        if (numbersSeqRef.current !== seq) return;
         const text = err instanceof Error ? err.message : String(err);
         setNumbersError(text);
         void probeOtherSourcesForCountry(sourceId, country, text);
       } finally {
-        setNumbersLoading(false);
+        if (numbersSeqRef.current === seq) setNumbersLoading(false);
       }
     },
     [probeOtherSourcesForCountry],
   );
+  const sourceRef = useRef(explorerSource);
+  sourceRef.current = explorerSource;
   const switchExplorerSource = useCallback(
     async (sourceId: string) => {
       setExplorerSource(sourceId);
@@ -404,6 +420,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
       if (selectedCountry) {
         try {
           const res = await nexusRpc<TempNumberCountry[]>('tempnumber_countries', { source_id: sourceId });
+          if (sourceRef.current !== sourceId) return; // yet another source was chosen
           const hit = (res || []).find((c) => c.code === selectedCountry.code);
           if (hit) {
             setSelectedCountry(hit);
@@ -563,7 +580,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
     </button>
   );
   const copyNumber = (e164: string) => (
-    <button type="button" className="nx-icon-btn tn-copy" title="Copy the number" aria-label={`Copy ${e164}`} data-testid={`tempnumber-copy-${e164}`} onClick={() => handleCopy(e164, 'Number', `n-${e164}`)}>{copyIcon(`n-${e164}`, 16)}</button>
+    <button type="button" className="nx-icon-btn tn-copy" title="Copy the number" aria-label={`Copy ${e164}`} data-testid={`tempnumber-copy-${e164}`} onClick={() => void handleCopy(e164, 'Number', `n-${e164}`)}>{copyIcon(`n-${e164}`, 16)}</button>
   );
   const entry = (e164: string, code: string, name: string, note: string, testId?: string) => (
     <li key={e164}>
@@ -633,10 +650,10 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
                   <button type="button" className="nx-icon-btn vt-back" aria-label="Back to the list" onClick={() => { setActiveInbox(null); setInbox(null); setInboxError(null); }}><ChevronLeft size={20} /></button>
                   {open.country && <CountryFlag code={open.country.code} name={open.country.name} size="lg" />}
                   <div>
-                    <h3><button type="button" className="tn-number" title="Copy the number" onClick={() => handleCopy(open.e164, 'Number', 'number')}><span data-testid="tempnumber-inbox-e164">{open.e164}</span></button></h3>
+                    <h3><button type="button" className="tn-number" title="Copy the number" onClick={() => void handleCopy(open.e164, 'Number', 'number')}><span data-testid="tempnumber-inbox-e164">{open.e164}</span></button></h3>
                     <p>{inbox ? `From ${names.get(inbox.source_used) ?? inbox.source_used}` : inboxLoading ? 'Reading the messages' : 'Public number'}</p>
                   </div>
-                  <button type="button" className="rw-btn" data-testid="tempnumber-copy-number" onClick={() => handleCopy(open.e164, 'Number', 'number')}>{copyIcon('number')} {copiedKey === 'number' ? 'Copied' : 'Copy number'}</button>
+                  <button type="button" className="rw-btn" data-testid="tempnumber-copy-number" onClick={() => void handleCopy(open.e164, 'Number', 'number')}>{copyIcon('number')} {copiedKey === 'number' ? 'Copied' : 'Copy number'}</button>
                   {star(open.e164, open.country)}
                   <button type="button" className="nx-icon-btn tm-sync tn-sync" data-busy={inboxLoading || undefined} disabled={inboxLoading} aria-label="Check now" title="Check now" data-testid="tempnumber-inbox-refresh" onClick={() => void loadInbox(open.e164, undefined, true)}><RefreshCw size={17} /></button>
                   <ActionMenu
@@ -651,7 +668,7 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
                 </header>
                 {wait.e164 === open.e164 && wait.found ? (
                   <div className="tm-found tn-found" data-testid="tempnumber-found">
-                    <button type="button" className="tm-big" onClick={() => wait.found!.code ? copyCode(wait.found!.code, 'found') : handleCopy(wait.found!.body, 'Message', 'found')} data-testid="tempnumber-found-copy">
+                    <button type="button" className="tm-big" onClick={() => wait.found!.code ? copyCode(wait.found!.code, 'found') : void handleCopy(wait.found!.body, 'Message', 'found')} data-testid="tempnumber-found-copy">
                       <KeyRound size={20} />
                       <span><code>{wait.found.code ?? wait.word}</code><small>{wait.found.body}</small></span>
                       <b>{copyIcon('found')} {copiedKey === 'found' ? 'Copied' : 'Copy'}</b>
@@ -697,10 +714,10 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
                           {(m.otp_candidates.length > 0 || m.links.length > 0) && (
                             <div>
                               {m.otp_candidates.map((o, n) => (
-                                <button key={n} type="button" data-testid={`tempnumber-otp-${i}`} title="Copy the code" onClick={() => handleCopy(o.code, 'Code', `otp-${m.id}-${n}`)}><b>{o.code}</b> {copyIcon(`otp-${m.id}-${n}`, 14)}</button>
+                                <button key={n} type="button" data-testid={`tempnumber-otp-${i}`} title="Copy the code" onClick={() => void handleCopy(o.code, 'Code', `otp-${m.id}-${n}`)}><b>{o.code}</b> {copyIcon(`otp-${m.id}-${n}`, 14)}</button>
                               ))}
                               {m.links.map((l, n) => (
-                                <button key={`l${n}`} type="button" title={l.warning ? `${l.warning}. Copy the link` : 'Copy the link'} data-tone={l.warning ? 'warn' : undefined} onClick={() => handleCopy(l.url, 'Link', `link-${m.id}-${n}`)}><Link2 size={14} /> {l.destination_domain} {copyIcon(`link-${m.id}-${n}`, 14)}</button>
+                                <button key={`l${n}`} type="button" title={l.warning ? `${l.warning}. Copy the link` : 'Copy the link'} data-tone={l.warning ? 'warn' : undefined} onClick={() => void handleCopy(l.url, 'Link', `link-${m.id}-${n}`)}><Link2 size={14} /> {l.destination_domain} {copyIcon(`link-${m.id}-${n}`, 14)}</button>
                               ))}
                             </div>
                           )}

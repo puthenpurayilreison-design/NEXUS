@@ -1,6 +1,6 @@
 /* The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front.
    What moves here moves by opacity and transform only. The film is paused with data-held on .cr. */
-.cr { position: fixed; inset: 0; z-index: 70; display: grid; grid-template: auto / minmax(0, 1fr); overflow: hidden auto; outline: none; user-select: none; background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.78); --text-muted: rgba(232, 238, 252, 0.62); --nexus-accent-ink: #9cc9ff; --glow: #6fb1ff; --e-land: cubic-bezier(0.22, 1, 0.36, 1); --e-go: cubic-bezier(0.5, 0, 0.75, 0.2); --dir: 1; --leave: 900ms; }
+.cr { position: fixed; inset: 0; z-index: 70; display: grid; grid-template: auto / minmax(0, 1fr); overflow: hidden auto; outline: none; user-select: none; background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.78); --text-muted: rgba(232, 238, 252, 0.62); --nexus-accent-ink: #9cc9ff; --glow: #6fb1ff; --e-land: cubic-bezier(0.22, 1, 0.36, 1); --e-go: cubic-bezier(0.5, 0, 0.75, 0.2); --dir: 1; --leave: 900ms; --side: clamp(56px, min(7vw, 11.4vh), 132px); --title: clamp(30px, min(5.2vw, 8.4vh), 96px); }
 .cr[data-gold] { --nexus-accent-ink: #f0cf8a; --glow: #ffcf7a; }
 .cr button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .cr[data-held] *, .cr[data-held] *::before, .cr[data-held] *::after { animation-play-state: paused !important; }
@@ -13,7 +13,7 @@
 /* Words stay readable whatever flies behind them. */
 .cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.88), rgba(3, 4, 12, 0.62) 30%, transparent 56%); }
 .cr-space::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 900ms ease; background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(560px 82% at 50% 46%, rgba(3, 4, 12, 0.76), rgba(3, 4, 12, 0.5) 55%, transparent); }
-.cr[data-act='cast'] .cr-space::before { opacity: 1; transition-delay: 700ms; }
+.cr[data-act='cast'] .cr-space::before { opacity: 1; transition-delay: 1700ms; }
 .cr-night { position: absolute; inset: 0; overflow: hidden; transform: scale(1); transition: transform 2600ms var(--e-land); background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
 .cr[data-gold] .cr-night { background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(150, 96, 30, 0.26), transparent 70%), #0b0804; }
 .cr-night img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -27,26 +27,48 @@
 @keyframes cr-out { to { transform: translateX(calc(var(--dir) * -3%)) scale(1.05); } }
 
 /* ---- the words ---- */
-.cr-sequence { grid-area: 1 / 1; position: relative; align-self: end; display: grid; justify-items: center; min-width: 0; padding: 64px 18px clamp(76px, 11vh, 128px); text-align: center; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); --wait: 0.35s; }
-.cr-sequence[data-part='name'] { --wait: 0.4s; }
-.cr-sequence[data-final] { align-self: center; padding-bottom: 86px; }
+/* Each part stands in the window, whatever else is there. The end is a long page: beside it the words of the part before fell to its very
+   bottom, and those of the part that came back waited down there until it had gone. */
+.cr-place { grid-area: 1 / 1; position: sticky; top: 0; align-self: start; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; min-height: 100vh; min-height: 100dvh; pointer-events: none; }
+.cr-place[data-final] { position: relative; align-self: stretch; align-items: center; }
+.cr-sequence { position: relative; pointer-events: auto; display: grid; justify-items: center; min-width: 0; padding: 64px 18px clamp(76px, 11vh, 128px); text-align: center; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); }
+.cr-sequence[data-final] { padding-bottom: 86px; }
 .cr-sequence[data-quiet] { gap: 18px; }
 .cr-role, .cr-finale { display: grid; justify-items: center; gap: 12px; }
-.cr-role h2 { font-size: clamp(30px, 5.2vw, 66px); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; }
+.cr-role h2 { font-size: var(--title); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; }
 .cr-word { display: inline-block; white-space: nowrap; }
-.cr-letter { display: inline-block; }
+/* A letter comes in unlit; when the light of the passage stands over it (--lit), it flares up and stays lit. */
+.cr-letter { position: relative; display: inline-block; }
+[data-part] .cr-letter { color: rgba(214, 224, 248, 0.42); }
+[data-part] .cr-letter::before, [data-part] .cr-letter::after { content: attr(data-ch) / ''; position: absolute; inset: 0; text-shadow: none; }
+[data-part] .cr-letter::before { color: #fff; text-shadow: 0 0 0.12em #fff, 0 0 0.42em var(--ray), 0 0 0.9em var(--ray); animation: cr-flash 1500ms ease-out var(--lit) both; }
+[data-part] .cr-letter::after { color: #f4f6fc; animation: cr-on 380ms ease-out var(--lit) both; }
+@keyframes cr-flash { 0% { opacity: 0; } 14% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cr-on { from { opacity: 0; } to { opacity: 1; } }
+.cr-sequence { --ray: #ffb36a; }
+.cr-sequence[data-part='assistants'] { --ray: #ffe2b0; }
+.cr-sequence[data-part='cast'] { --ray: #8fa4ff; }
+.cr[data-gold] .cr-sequence[data-part='cast'] { --ray: #ffcf7a; }
 .cr-people { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: clamp(14px, 4vw, 58px); margin-top: 12px; }
+/* The names of those who worked together stand at even distances, each under its own world: --apart is namesApart() in creditsShape.ts. */
+.cr-people[data-together] { --apart: clamp(min(118px, (100vw - 36px) / 3), min(24.6vw, 40vh), 600px); display: grid; grid-template-columns: repeat(var(--many), var(--apart)); gap: 0; }
+.cr-people[data-together] > .cr-person { grid-row: 1; grid-column: calc(var(--k) + 1); min-width: 0; }
+.cr-people[data-together] > .cr-join { grid-row: 1; grid-column: var(--k) / span 2; justify-self: center; width: min(var(--apart) * 0.37, var(--apart) - var(--side) * 1.34 - 8px); }
 .cr-person { display: grid; justify-items: center; gap: 12px; min-width: 72px; }
-.cr-person b { font-size: clamp(15px, 2vw, 21px); font-weight: 600; }
-.cr-note { font-size: var(--t-4); font-weight: 500; color: rgba(238, 242, 253, 0.88); }
+.cr-person b { font-size: clamp(15px, min(2vw, 2.7vh), 30px); font-weight: 600; }
+.cr-note { font-size: clamp(var(--t-4), 2vh, 24px); font-weight: 500; color: rgba(238, 242, 253, 0.88); }
 .cr-join { position: relative; display: grid; place-items: center; width: clamp(40px, 9vw, 120px); margin-bottom: 27px; }
-.cr-join i { position: absolute; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, #7cc0ff 20%, #ffb27a 80%, transparent); }
+.cr-join i { position: absolute; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, var(--a) 20%, var(--b) 80%, transparent); }
 .cr-join em { position: relative; padding: 2px 9px; border-radius: 50%; font-style: normal; font-size: var(--t-6); color: #f4f6fc; background: rgba(8, 11, 24, 0.86); }
 
-.cr-face { --side: clamp(56px, 7vw, 92px); position: relative; display: inline-block; width: var(--side); height: var(--side); flex-shrink: 0; cursor: pointer; touch-action: manipulation; }
+.cr-face { position: relative; display: inline-block; width: var(--side); height: var(--side); flex-shrink: 0; cursor: pointer; touch-action: manipulation; }
 .cr-tile { position: absolute; inset: 0; display: block; border-radius: 27%; background: rgba(34, 42, 66, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 14px 40px -10px rgba(0, 0, 0, 0.8); }
 .cr[data-gold] .cr-tile { background: #373126; box-shadow: inset 0 0 0 1px rgba(233, 200, 119, 0.3); }
 .cr-tile > span { position: absolute; inset: 0; display: grid; place-items: center; }
+/* The same light runs over the icons. */
+[data-part] .cr-tile { overflow: clip; }
+[data-part] .cr-tile::after { content: ''; position: absolute; inset: -10% -60%; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%); animation: cr-sheen 900ms ease-out calc(var(--lit) - 160ms) both; }
+@keyframes cr-sheen { from { opacity: 1; transform: translateX(-70%); } 80% { opacity: 1; } to { opacity: 0; transform: translateX(70%); } }
 .cr-tile img { object-fit: contain; }
 .cr-orbit { position: relative; display: grid; place-items: center; }
 .cr-orbit > svg { position: absolute; inset: -17%; width: 134%; height: 134%; overflow: visible; pointer-events: none; }
@@ -57,7 +79,7 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 /* With motion off all three roles stand above the end, smaller. */
 .cr-sequence[data-quiet] .cr-role { gap: 5px; }
 .cr-sequence[data-quiet] .cr-role h2 { font-size: var(--t-5); font-weight: 600; letter-spacing: -0.01em; color: var(--text-secondary); }
-.cr-sequence[data-quiet] .cr-face { --side: clamp(48px, 6.5vh, 64px); }
+.cr-sequence[data-quiet] { --side: clamp(48px, 6.5vh, 64px); }
 .cr-sequence[data-quiet] .cr-person { gap: 6px; }
 .cr-sequence[data-quiet] .cr-person b { font-size: var(--t-4); }
 .cr-sequence[data-quiet] .cr-join { margin-bottom: 20px; }
@@ -88,7 +110,7 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 /* 1. The star lights the letters, from the middle outwards. */
 [data-part='name'] .cr-letter { animation: cr-lit 900ms var(--e-land) calc(var(--wait) + max(var(--c), -1 * var(--c)) * 420ms) both; }
 @keyframes cr-lit { from { opacity: 0; transform: translateY(0.32em) scale(0.92); } }
-/* 2. Two halves come from the two worlds and meet. */
+/* 2. The halves come from the outer worlds and meet. */
 [data-part='pair'] .cr-letter { animation: cr-meet 1000ms var(--e-land) var(--wait) both; }
 @keyframes cr-meet { from { opacity: 0; transform: translateX(calc(var(--c) * var(--dir) * 1.6em)); } }
 /* 3. The letters rise one after the other, like the moons. */
@@ -123,15 +145,16 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 @keyframes cr-lift2 { from { opacity: 0; transform: translateY(30px); } }
 
 /* ---- and how it leaves: it follows the camera while the next one is already arriving ---- */
+/* Its words are gone before its way is over: the next title comes up in the same place, and two at once cannot be read. */
 .cr-sequence[data-leaving] { pointer-events: none; }
 [data-part='name']:is([data-leaving], [data-returning]) { transform-origin: 50% 20%; animation: cr-past var(--leave) var(--e-go) both; }
-@keyframes cr-past { to { opacity: 0; transform: translate(calc(var(--out) * -60px), 46px) scale(1.16); } }
+@keyframes cr-past { 88% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * -60px), 46px) scale(1.16); } }
 [data-part='pair']:is([data-leaving], [data-returning]) { animation: cr-aside var(--leave) var(--e-go) both; }
-@keyframes cr-aside { to { opacity: 0; transform: translateX(calc(var(--out) * 110px)) scale(1.04); } }
+@keyframes cr-aside { 88% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * 110px)) scale(1.04); } }
 [data-part='assistants']:is([data-leaving], [data-returning]) { transform-origin: 50% 0; animation: cr-below var(--leave) var(--e-go) both; }
-@keyframes cr-below { to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
+@keyframes cr-below { 88% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
 [data-part='cast']:is([data-leaving], [data-returning]) { animation: cr-back var(--leave) var(--e-go) both; }
-@keyframes cr-back { to { opacity: 0; transform: translateX(calc(var(--out) * -50px)) scale(0.86); } }
+@keyframes cr-back { 88% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * -50px)) scale(0.86); } }
 /* A leaving that begins part-way out, and a returning that retraces its fade from where it had got to. */
 .cr-sequence[data-leaving] { animation-delay: calc(-1 * var(--skip, 0ms)); }
 .cr-sequence[data-returning] { animation-direction: reverse; animation-delay: calc(var(--back, 0ms) - var(--leave)); }
@@ -158,4 +181,4 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
   .cr-list > div { grid-template-columns: 1fr; gap: 2px; text-align: center; }
   .cr-list dt { text-align: center; }
 }
-@media (max-height: 520px) { .cr-sequence:not([data-final]) { padding-bottom: 64px; } .cr-sequence:not([data-final]) .cr-role { gap: 6px; } .cr-face { --side: 48px; } }
+@media (max-height: 520px) { .cr-sequence:not([data-final]) { padding-bottom: 64px; } .cr-sequence:not([data-final]) .cr-role { gap: 6px; } .cr-sequence { --side: 48px; } }

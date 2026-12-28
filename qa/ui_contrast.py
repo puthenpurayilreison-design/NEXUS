@@ -1,4 +1,4 @@
-# Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text).
+# Text and signs of buttons that are hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text and for signs).
 import json, collections
 import numpy as np
 from PIL import Image
@@ -18,8 +18,9 @@ for s in json.load(open('ui/texts.json')):
         mid = np.median(L)
         lo, hi = np.percentile(L, 1), np.percentile(L, 99)
         r = max((hi + .05) / (mid + .05), (mid + .05) / (lo + .05))
+        if t['el'].endswith(' svg'): r = (hi + .05) / (lo + .05)  # a full sign, like a square to stop, is most of its own box
         need = 3 if t['px'] >= 24 or (t['bold'] and t['px'] >= 18.6) else 4.5
         if r < need * .93: bad[(s['g'], t['s'], t['el'])].append((round(r, 2), f"{s['w']}/{s['tm']}"))
 for k, v in sorted(bad.items(), key=lambda q: (q[0][0], min(q[1])[0])):
     v.sort(); print(f"{k[0]:11} {v[0][0]:5} x{len(v):<3} \"{k[1]}\" {k[2]}  {v[0][1]}")
-print(len(bad), 'texts hard to read')
+print(len(bad), 'texts and signs hard to read')

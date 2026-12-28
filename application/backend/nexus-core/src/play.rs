@@ -61,9 +61,6 @@ impl Play {
     pub fn window(&self) -> isize {
         self.window.load(Ordering::Relaxed)
     }
-    pub fn now(&self) -> Option<Full> {
-        self.lock().clone()
-    }
     /// The game that is being played.
     pub fn game(&self) -> Option<String> {
         self.lock().as_ref().filter(|f| f.game).map(|f| f.name.clone())

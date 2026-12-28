@@ -101,9 +101,12 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
     };
   }, [request, ready]);
 
+  const listed = useRef(0), looked = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = (listed.current += 1);
     try {
-      setList(await nexusRpc<QrHistoryItem[]>('qr_history', { favorites_only: only === 'favourites', search: find.trim() || undefined, qr_type: only && only !== 'favourites' ? only : undefined }));
+      const l = await nexusRpc<QrHistoryItem[]>('qr_history', { favorites_only: only === 'favourites', search: find.trim() || undefined, qr_type: only && only !== 'favourites' ? only : undefined });
+      if (mine === listed.current) setList(l);
     } catch {
       // The list stays as it was.
     }
@@ -158,16 +161,19 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
 
   const read = useCallback(async (file: Blob | undefined) => {
     if (!file) return;
+    // Two pictures pasted one after the other: the last one is the one that is shown.
+    const mine = (looked.current += 1);
     setTab('scan');
     setScan(null);
     setScanWrong(null);
     setBusy(true);
     try {
-      setScan(await nexusRpc<QrScanResult>('qr_scan_base64', { image_b64: await fileToDataUrl(file instanceof File ? await openable(file) : (file as File)) }));
+      const r = await nexusRpc<QrScanResult>('qr_scan_base64', { image_b64: await fileToDataUrl(file instanceof File ? await openable(file) : (file as File)) });
+      if (mine === looked.current) setScan(r);
     } catch (e: unknown) {
-      setScanWrong(said(e, 'This picture could not be read.'));
+      if (mine === looked.current) setScanWrong(said(e, 'This picture could not be read.'));
     } finally {
-      setBusy(false);
+      if (mine === looked.current) setBusy(false);
     }
   }, []);
   usePageDrop((dt) => {

@@ -8,11 +8,12 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 
 /// Text between quotes or backticks, in order.
-fn quoted(raw: &str) -> Vec<String> {
-    let re = re!(r#"`([^`]+)`|"([^"]+)"|“([^”]+)”|'([^']{1,200})'"#);
+pub(crate) fn quoted(raw: &str) -> Vec<String> {
+    // An apostrophe is no quotation mark: "l'MD5 dell'immagine" quotes nothing.
+    let re = re!(r#"`([^`]+)`|"([^"]+)"|“([^”]+)”|«\s*([^»]+?)\s*»|(?:^|[\s(:=,])['‘]([^'’]{1,200})['’](?:$|[\s).,;:?!])"#);
     re.captures_iter(raw)
         .filter_map(|c| {
-            (1..=4)
+            (1..=5)
                 .find_map(|i| c.get(i))
                 .map(|m| m.as_str().to_string())
         })
@@ -137,15 +138,18 @@ pub(crate) fn hash_text(ask: &Ask) -> Option<Work> {
         "sha-256", "sha256", "sha-512", "sha512", "sha-1", "sha1", "md5",
     ]
     .into_iter()
-    .find(|a| ask.low.contains(a))?;
-    if !ask.has(&["hash", "calcola", "calculate", "compute", "di ", "of "])
-        || ask.has(&["che hash", "what hash", "tipo di hash"])
-    {
+    .find(|a| ask.word(&[a]))?;
+    if ask.has(&["che hash", "what hash", "tipo di hash", "perché", "perche", "why", "sicur", "secure"]) {
         return None;
     }
-    let text = quoted(ask.raw).into_iter().next().or_else(|| {
-        after(ask.raw, &[" di ", " of ", " for "]).map(|s| s.trim_matches(['"', '\'']).to_string())
-    })?;
+    // The text in quotes, or the one word after "sha256 di": anything longer may be a sentence about it, or a file.
+    let asks = ask.has(&["hash", "calcol", "calculate", "compute", "impronta", "digest"]) || re!(r"^\W*(?:sha-?\d+|md5)\s+(?:di|of|for)\s").is_match(&ask.low);
+    let one_word = |s: String| (!s.contains(char::is_whitespace) && !s.contains(['/', '\\'])).then_some(s);
+    let text = quoted(ask.raw)
+        .into_iter()
+        .next()
+        .or_else(|| after(ask.raw, &[&format!("{algo} di "), &format!("{algo} of "), &format!("{algo} for ")]).and_then(one_word))
+        .filter(|_| asks)?;
     use sha2::Digest;
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let (name, digest) = match algo {
@@ -405,15 +409,18 @@ pub(crate) fn password(ask: &Ask) -> Option<Work> {
 }
 
 pub(crate) fn port(ask: &Ask) -> Option<Work> {
-    if !ask.has(&["porta", " port"]) {
+    // "Il camion trasporta 25 tonnellate", "una porta da 80 cm": a port of a network has its number right after its name, and nothing after that.
+    if !ask.word(&["porta", "porte", "port", "ports"]) {
         return None;
     }
     let ports = computing()["ports"].as_array()?;
-    let by_num = ask
-        .numbers()
-        .into_iter()
-        .find(|n| n.fract() == 0.0 && (1.0..=65535.0).contains(n))
-        .map(|n| n as u64);
+    let by_num = re!(r"(?:^|\W)(?:porta|port)\s+(?:di rete\s+|tcp\s+|udp\s+|numero\s+|number\s+|n[.°]\s*)?(\d{1,5})(?:/(?:tcp|udp))?(?:\s*[?.!,;:)]|\s*$|\s+(?:tcp|udp|è|e'|is|serve|usa|used|for|di rete|aperta|open|chiusa|closed|sul|su|on|del router|del firewall)(?:\W|$))")
+        .captures(&ask.low)
+        .and_then(|c| c[1].parse::<u64>().ok())
+        .filter(|n| (1..=65535).contains(n));
+    if by_num.is_none() && !re!(r"(?:quale|che|qual è la|what|which)\s+(?:porta|port)\s+(?:di rete\s+)?(?:usa|utilizza|ha|è|does|is|do)?|(?:^|\W)(?:porta|port)\s+(?:di default\s+|predefinita\s+|standard\s+|default\s+)?(?:di|del|dell['’]|per|of|for)\W").is_match(&ask.low) {
+        return None;
+    }
     let hit = if let Some(n) = by_num {
         ports.iter().find(|p| p[0].as_u64() == Some(n))
     } else {
@@ -445,7 +452,7 @@ pub(crate) fn port(ask: &Ask) -> Option<Work> {
     };
     Some(w.step(ask.t("Fonte", "Source"), "IANA").result(
         format!(
-            "{} {} → {} ({})",
+            "{} {} → {} · {}",
             ask.t("Porta", "Port"),
             p[0],
             p[1].as_str()?,
@@ -467,10 +474,11 @@ pub(crate) fn http(ask: &Ask) -> Option<Work> {
     ]) {
         return None;
     }
-    let code = ask
-        .numbers()
-        .into_iter()
-        .find(|n| n.fract() == 0.0 && (100.0..=599.0).contains(n))? as u64;
+    // The number next to the word that makes it a code: a price beside an address of a page is not one.
+    let code: u64 = re!(r"(?:http|codice(?:\s+di\s+stato)?|status(?:\s+code)?|errore|error|risposta|response)(?:\s+(?:http|code|codice))*\s*[:=]?\s*([1-5]\d\d)(?:\W|$)|(?:^|\W)([1-5]\d\d)\s+(?:http|not found|forbidden|unauthorized|bad request|bad gateway)")
+        .captures(&ask.low)
+        .and_then(|c| c.get(1).or_else(|| c.get(2)))
+        .and_then(|m| m.as_str().parse().ok())?;
     let list = computing()["http"].as_array()?;
     let name = list
         .iter()
@@ -623,10 +631,11 @@ pub(crate) fn regex_test(ask: &Ask) -> Option<Work> {
     let re = match regex::RegexBuilder::new(pat).size_limit(1 << 20).build() {
         Ok(r) => r,
         Err(e) => {
-            return Some(w.fail(format!(
-                "{}: {e}",
-                ask.t("Pattern non valido", "Invalid pattern")
-            )));
+            let e = e.to_string();
+            // Right in other languages, only not something this engine can try.
+            let other = e.contains("look-around") || e.contains("backreferences");
+            let why = if other { ask.t("Qui non si può provare", "Cannot be tried here") } else { ask.t("Pattern non valido", "Invalid pattern") };
+            return Some(w.fail(format!("{why}: {}", e.lines().last().unwrap_or(&e).trim_start_matches("error: "))));
         }
     };
     let found: Vec<&str> = re.find_iter(text).map(|m| m.as_str()).take(20).collect();

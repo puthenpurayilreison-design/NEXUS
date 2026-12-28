@@ -118,12 +118,6 @@ export interface PdfCompressDirectResult {
   created_at: string;
 }
 
-export interface PdfPagePlacement {
-  source_path: string;
-  page_number: number;
-  extra_rotation_deg?: number;
-}
-
 export interface PdfOutputPart {
   label: string;
   filename: string;
@@ -760,11 +754,6 @@ export interface QrValidationReport {
   notes: string[];
 }
 
-export interface QrExportVerification {
-  status: 'verified' | 'warning' | 'failed' | 'not_raster_tested';
-  notes: string[];
-}
-
 export interface QrGenerateRequest {
   qr_type: 'url' | 'text' | 'wifi' | 'email' | 'contact' | 'phone' | 'geo' | 'event' | 'sms' | 'whatsapp' | 'pay' | 'barcode';
   label?: string;
@@ -797,14 +786,6 @@ export interface QrGenerateRequest {
   size_px?: number;
   logo_data_url?: string | null;
   save_to_history: boolean;
-}
-
-export interface QrGenerateRequestAdvanced {
-  fg_gradient_to?: string | null;
-  quiet_zone?: number | null;
-  logo_scale_pct?: number | null;
-  logo_padding_units?: number | null;
-  transparent_bg?: boolean | null;
 }
 
 export interface QrGenerateResponse {
@@ -996,16 +977,6 @@ export interface OmniToolOutput {
   structured: Record<string, unknown>;
 }
 
-export interface OmniToolDefinition {
-  name: string;
-  title: string;
-  category: string;
-  description: string;
-  deterministic: boolean;
-  timeout_ms: number;
-  permission_scope: string;
-}
-
 export interface OmniVerificationReport {
   status: 'verified' | 'self_corrected' | 'advisory' | 'model_only' | string;
   checks_run: number;
@@ -1013,7 +984,6 @@ export interface OmniVerificationReport {
   confirmed_errors: string[];
   suggestions: string[];
   evidence: string[];
-  dual_method_verified?: boolean;
   execution_honesty_verified?: boolean;
   epistemic_mode?: string;
 }
@@ -1117,6 +1087,8 @@ export interface AiAttachment {
   extracted_text?: string;
   truncated?: boolean;
   char_count?: number;
+  /** MD5, SHA-1 and SHA-256 of the file as it was given. */
+  prints?: [string, string][];
 }
 
 export interface AiGenerationStats {
@@ -1380,17 +1352,6 @@ export interface CleanerExecuteResult {
   open_programs?: string[];
 }
 
-export interface CleanerSelectionCalcResult {
-  selected_count: number;
-  effective_deduplicated_count: number;
-  logical_reclaimable_bytes: number;
-  allocated_reclaimable_bytes: number;
-  green_count: number;
-  yellow_count: number;
-  blocked_red_count: number;
-  pruned_nested_paths: string[];
-}
-
 // ============================================================================
 // TEMP MAIL (Multi-Provider Disposable Inboxes + Private Catch-All IMAP)
 // ============================================================================
@@ -1548,8 +1509,6 @@ export interface TempMailStateSnapshot {
   domains: TempMailDomainOption[];
   secret_storage_backend: string;
 }
-
-
 
 // ── TEMP NUMBER (free public-SMS aggregator) ────────────────────────────────
 // All inboxes are PUBLIC and SHARED. No rentals, no purchases, no API keys.

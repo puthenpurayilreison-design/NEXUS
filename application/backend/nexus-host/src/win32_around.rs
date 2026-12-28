@@ -40,6 +40,22 @@ unsafe extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
     fn WaitForSingleObject(handle: *mut c_void, ms: u32) -> u32;
     fn CloseHandle(handle: *mut c_void) -> i32;
+    fn CreateMutexW(security: *const c_void, owned: i32, name: *const u16) -> *mut c_void;
+}
+
+/// Whether this is the only NEXUS of this person. It keeps the place until its program ends, also when that ends badly.
+pub fn only_one() -> bool {
+    const TAKEN: i32 = 183;
+    let name = wide(r"Local\com.nexus.toolbox".as_ref());
+    // SAFETY: the name ends with a zero. The handle that keeps the place is left open on purpose: Windows closes it with the program.
+    unsafe {
+        let place = CreateMutexW(null(), 0, name.as_ptr());
+        let taken = std::io::Error::last_os_error().raw_os_error() == Some(TAKEN);
+        if !place.is_null() && taken {
+            CloseHandle(place);
+        }
+        !place.is_null() && !taken
+    }
 }
 
 /// Asks the thread of the window and waits for its answer; `None` when it does not come.
@@ -189,9 +205,6 @@ fn link(to: &Path, file: &Path, says: &str) -> Result<(), String> {
     }
 }
 
-#[allow(dead_code)]
-const _: *const c_void = null();
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,6 +235,12 @@ mod tests {
             assert!(received(0).is_none());
         }
         assert!(!hand_over(null_mut(), &paths), "nobody is there");
+    }
+
+    #[test]
+    fn one_nexus_at_a_time() {
+        assert!(only_one(), "nobody is here");
+        assert!(!only_one(), "and now somebody is");
     }
 
     #[test]

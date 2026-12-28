@@ -205,14 +205,6 @@ export function relativeLuminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-export function contrastRatioHex(hexA: string, hexB: string): number {
-  const l1 = relativeLuminance(parseHexRgb(hexA));
-  const l2 = relativeLuminance(parseHexRgb(hexB));
-  const hi = Math.max(l1, l2);
-  const lo = Math.min(l1, l2);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 /**
  * Computes a WCAG-legible foreground accent hex against the active surface background
  * (>= 4.5:1 contrast) so custom user swatches remain readable in both Dark and Light modes.
@@ -1387,6 +1379,15 @@ export function resolveThemeVariables(
     appearance
   );
 
+  // On a pane of glass (styles/buttons.css) the ground is not that of the card: a wash of its colour, and light over it. Coloured words there are
+  // worked out against that ground, or gold on gold and blue on blue are hard to read. How much of each was read off the pictures of every page.
+  const [wash, light] = appearance === 'light' ? [0.3, 0.05] : themeId === 'gold' ? [0.42, 0.06] : themeId === 'classic' ? [0.26, 0.06] : [0.3, 0.09];
+  const onPane = (hex: string): string => {
+    const card = parseHexRgb(m.solidFallback.bg), tint = parseHexRgb(hex), over = appearance === 'dark' ? 255 : 0;
+    const ground = card.map((c, i) => { const v = c + (tint[i] - c) * wash; return Math.round(v + (over - v) * light).toString(16).padStart(2, '0'); }).join('');
+    return deriveAccessibleAccentInk(hex, `#${ground}`, appearance);
+  };
+
   // Compute checked-control fill that guarantees >= 3.2:1 against BOTH inputBg and its checkmark
   const checkedBg =
     appearance === 'dark'
@@ -1405,6 +1406,8 @@ export function resolveThemeVariables(
     '--nexus-accent': activeAccentHex,
     '--nexus-accent-rgb': activeAccentRgb,
     '--nexus-accent-ink': accessibleAccentInk,
+    '--pane-ink': onPane(activeAccentHex),
+    '--pane-danger': onPane(s.statusDanger.hex),
     '--brand-mark-shadow': s.brandMarkShadow,
 
     // Role 1: Ambient Canvas
@@ -1500,6 +1503,8 @@ export function resolveThemeVariables(
     '--focus-ring-glow': `rgba(${rgbTupleToCss(parseHexRgb(accessibleAccentInk))}, 0.24)`,
     '--control-checked-bg': checkedBg,
     '--control-checked-fg': checkedFg,
+    // Under the glass of a chosen button: light where its words are dark.
+    '--control-checked-floor': checkedFg === '#FFFFFF' ? '#020617' : '#FFFFFF',
     '--control-checked-mark': checkedMarkSvg,
     '--tinted-cta-bg': s.tintedCtaBg,
     '--tinted-cta-text': hasCustomNonDefaultAccent

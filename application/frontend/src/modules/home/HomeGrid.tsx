@@ -14,7 +14,7 @@ import { isMotionDisabled, NX_SPRING } from '../../utils/motion';
 import { count, item, known, learn, lookOf, MOST_ITEMS, usedOf, type HomePage, type Item, type Options } from './board';
 import type { FaceProps } from './faces/parts';
 import { COLS, FINE, flow, freePlace, level, move, settle, snap } from './grid';
-import { kindOf, widthsOf, type Kind } from './kinds';
+import { kindOf, widthsOf } from './kinds';
 import { changePage, setItems, setOptions } from './store';
 import { tidy, type Piece, type Way } from './tidy';
 
@@ -677,4 +677,3 @@ export const HomeGrid: React.FC<{
     </section>
   );
 };
-export type { Kind };

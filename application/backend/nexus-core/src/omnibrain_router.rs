@@ -2,7 +2,6 @@
 //! and checks how much memory the computer has free.
 
 use std::collections::{HashMap, HashSet};
-use std::time::Duration;
 
 use chrono::Utc;
 use rusqlite::params;
@@ -98,7 +97,6 @@ pub struct OmniRouteDecision {
 pub struct ModelPerfStat {
     pub calls: u64,
     pub failures: u64,
-    pub avg_latency_ms: f64,
 }
 
 /// Inspects live host RAM headroom in <0.5ms so we avoid swapping huge models on low-memory systems.
@@ -197,7 +195,7 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
             can_execute_deterministically: false,
             recommended_thinking: true,
             target_num_ctx: 16384,
-            reason: "Image attachment detected — routing to multimodal Vision model + native optical/pixel inspector.".into(),
+            reason: "There is a picture: a model that can see answers, and NEXUS measures it.".into(),
         };
     }
 
@@ -218,19 +216,21 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
         || has_documents
         || has_url;
 
-    let is_pure_binary = (low.contains("decode") || low.contains("encode"))
-        && (low.contains("binary") || low.contains("ascii"));
-    let is_pure_hex = (low.contains("decode hex") || low.contains("hex ") || low.contains("0x"))
-        && (low.contains("decode") || low.contains("convert"));
-    let is_pure_b64 = low.contains("base64") && (low.contains("decode") || low.contains("encode"));
-    let is_pure_json_val = low.contains("validate") && low.contains("json");
-    let is_pure_unit = low.starts_with("convert ") && !low.contains("translate") && !has_code_fence;
-    let is_pure_date =
-        (low.contains("days are between") || low.contains("days between")) && trimmed.len() < 180;
-    let is_pure_calc = (low.starts_with("calculate ")
-        || low.starts_with("compute ")
-        || low.starts_with("evaluate "))
-        && trimmed.len() < 160;
+    // The words of a conversion are not enough ("Convert this sentence to passive voice"): the tool has to have an answer, or a model is asked.
+    use crate::omnibrain_tools as tools;
+    let short = trimmed.len() < 400 && !has_code_fence;
+    let asks = |words: &[&str]| words.iter().any(|w| low.contains(w));
+    let recodes = asks(&["decod", "encod", "codific", "convert", "quanto vale"]);
+    let is_pure_binary = short && recodes && asks(&["binar", "ascii"]) && tools::run_binary_ascii_tool(trimmed).is_some();
+    let is_pure_hex = short && recodes && asks(&["hex", "esadecim", "0x"]) && tools::run_hex_converter_tool(trimmed).is_some();
+    let is_pure_b64 = short && recodes && low.contains("base64") && tools::run_base64_tool(trimmed).is_some();
+    let is_pure_json_val = low.contains("validate") && low.contains("json") && tools::run_json_validator_tool(trimmed).is_some();
+    let is_pure_unit = short && (trimmed.len() < 160 && crate::units::run(trimmed).len() == 1 || low.starts_with("convert ") && !low.contains("translate") && (!crate::units::run(trimmed).is_empty() || tools::run_bytes_tool(trimmed).is_some()));
+    let is_pure_date = trimmed.len() < 180
+        && asks(&["days are between", "days between", "quanti giorni", "how many days"])
+        && !asks(&["perché", "spieg", "consigli", "explain", "why"])
+        && tools::run_datetime_tool(trimmed).is_some();
+    let is_pure_calc = crate::calc::is_only_a_calculation(trimmed);
 
     if !asks_open_ended_reasoning
         && ((low.contains("molar") && crate::omnibrain_chemistry::formula(trimmed).is_some())
@@ -311,7 +311,7 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
             can_execute_deterministically: false,
             recommended_thinking: true,
             target_num_ctx: 24576,
-            reason: "Multi-constraint engineering & dimensional analysis — routing to DEEP tier with dual-method unit verification, static code audit, and 7-tier epistemic discipline.".into(),
+            reason: "Multi-constraint engineering & dimensional analysis — routing to DEEP tier, with exact tools for what has a formula and a reader for the code.".into(),
         };
     }
 
@@ -542,7 +542,7 @@ pub fn select_optimal_route(
                 escalation_model: None,
                 use_thinking: false,
                 effective_num_ctx: 4096,
-                reason: "No vision-capable LLM installed — running deterministic Rust optical/QR/pixel inspector honestly.".into(),
+                reason: "No model that can see is installed: NEXUS measures the picture by itself.".into(),
                 available_ram_gb: avail_ram_gb,
             };
         }
@@ -941,7 +941,7 @@ pub fn record_routing_telemetry(
 pub fn load_recent_model_perf(db: &Database) -> HashMap<String, ModelPerfStat> {
     db.with_conn(|conn| {
         let mut stmt = conn.prepare(
-            "SELECT model_name, COUNT(*), SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), AVG(latency_ms)
+            "SELECT model_name, COUNT(*), SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END)
              FROM (SELECT * FROM ai_routing_telemetry ORDER BY id DESC LIMIT 100)
              GROUP BY model_name",
         )?;
@@ -951,7 +951,6 @@ pub fn load_recent_model_perf(db: &Database) -> HashMap<String, ModelPerfStat> {
                 ModelPerfStat {
                     calls: r.get::<_, i64>(1)?.max(0) as u64,
                     failures: r.get::<_, i64>(2)?.max(0) as u64,
-                    avg_latency_ms: r.get::<_, f64>(3).unwrap_or(0.0),
                 },
             ))
         })?;
@@ -1005,99 +1004,3 @@ pub fn get_telemetry_summary(db: &Database) -> NexusResult<Value> {
     })
 }
 
-// ============================================================================
-// SECONDARY OPENAI-COMPATIBLE PROVIDER CLIENT (WITH BOUNDED RETRY + JITTER)
-// ============================================================================
-
-pub async fn call_openai_compatible_provider(
-    provider: &OmniSecondaryProvider,
-    messages: &[Value],
-    temperature: f32,
-    max_tokens: Option<i32>,
-) -> Result<(String, u64, u64), String> {
-    let base = provider.base_url.trim().trim_end_matches('/');
-    let url = if base.ends_with("/chat/completions") {
-        base.to_string()
-    } else {
-        format!("{}/chat/completions", base)
-    };
-
-    let client = crate::http()
-        .no_proxy()
-        .connect_timeout(Duration::from_secs(4))
-        .timeout(Duration::from_secs(35))
-        .build()
-        .map_err(|e| format!("HTTP client error: {}", e))?;
-
-    let mut payload = json!({
-        "model": provider.default_model,
-        "messages": messages,
-        "temperature": temperature,
-        "stream": false
-    });
-    // r26 (PRIORITY 1): hard output cap mirrors the NEXUS policy budget
-    // (OpenAI-compatible equivalent of Ollama's num_predict) when the dynamic
-    // policy is enabled; legacy A/B baseline passes None (no cap).
-    if let Some(mt) = max_tokens {
-        payload["max_tokens"] = json!(mt);
-    }
-
-    for attempt in 0..2u32 {
-        let mut req = client.post(&url).json(&payload);
-        if !provider.api_key.trim().is_empty() && provider.api_key != REDACTED_SECRET_MASK {
-            req = req.bearer_auth(provider.api_key.trim());
-        }
-
-        match req.send().await {
-            Ok(resp) => {
-                let status = resp.status();
-                if status.is_success() {
-                    let body: Value = resp
-                        .json()
-                        .await
-                        .map_err(|e| format!("Invalid JSON from {}: {}", provider.name, e))?;
-                    let content = body["choices"][0]["message"]["content"]
-                        .as_str()
-                        .unwrap_or("")
-                        .to_string();
-                    let p_tok = body["usage"]["prompt_tokens"].as_u64().unwrap_or(0);
-                    let c_tok = body["usage"]["completion_tokens"].as_u64().unwrap_or(0);
-                    if content.trim().is_empty() {
-                        return Err(format!(
-                            "Provider {} returned empty completion.",
-                            provider.name
-                        ));
-                    }
-                    return Ok((content, p_tok, c_tok));
-                }
-                if matches!(status.as_u16(), 429 | 502 | 503 | 504) && attempt == 0 {
-                    let backoff_ms = 140 + (provider.id.len() as u64 % 75);
-                    tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
-                    continue;
-                }
-                let err_txt = resp.text().await.unwrap_or_default();
-                return Err(format!(
-                    "Secondary provider '{}' HTTP {}: {}",
-                    provider.name,
-                    status.as_u16(),
-                    err_txt.chars().take(240).collect::<String>()
-                ));
-            }
-            Err(e) => {
-                if attempt == 0 {
-                    tokio::time::sleep(Duration::from_millis(140)).await;
-                    continue;
-                }
-                return Err(format!(
-                    "Secondary provider '{}' unreachable: {}",
-                    provider.name, e
-                ));
-            }
-        }
-    }
-
-    Err(format!(
-        "Secondary provider '{}' exhausted retries.",
-        provider.name
-    ))
-}

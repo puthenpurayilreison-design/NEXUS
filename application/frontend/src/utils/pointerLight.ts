@@ -31,12 +31,15 @@ export function lastPress(): { x: number; y: number } | null {
  *  A plain link in a sentence is not a button and stays a link. */
 const BUTTONS = 'button, [role="button"], a.nx-btn, a.rw-btn, a.dl-bookmark, summary';
 /** These have a glass of their own. The sidebar first: its look, drop and
- *  movement are exactly as they were, and no lens ever bends its rows. */
-const OWN = '.nx-side, .nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
+ *  movement are exactly as they were, and no lens ever bends its rows.
+ *  And where what stands around a button is the pane already (a conversation,
+ *  a list of channels, each with its small button beside the name): a pane in
+ *  a pane is two edges where one should be. */
+const OWN = '.ai-list li > button:first-child, .lv-lists > span > button, .nx-side, .nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
 /** A drawing: a swatch, a photo, a card, a switch. Its picture stays; only the bevel is added. */
 const DRAWING = '.nx-card, .home-tile, .home-app, .st-theme, .pc-part, .sc-tile, .lv-tile, .md-art, .nx-switch, [role="switch"], .hs-tints button, .hs-backs button, .iw-swatches button, .iw-backdrops button, .nc-looks > button, .pw-inks button, .qr-looks button, .st-scenes button, .dc-strip > button:not(.nx-icon-btn), .dc-new > button:not(.nx-icon-btn), .cl-map > button, .pc-map li > button, .hx-todo li > button:first-child, .st-dots button, .md-tile-art, .md-job-art';
 /** A word or a row of a list: no body at rest, glass under the hand. */
-const ROW = '.nx-menu-row, .nx-spot-row, .nx-act-open, .md-choice, .md-item, .rw-row, .vt-link, .md-link, .md-have, .home-more, .cl-link, .cl-names button, .ai-list li > button';
+const ROW = '.nx-menu-row, .nx-spot-row, .nx-act-open, .md-choice, .md-item, .rw-row, .vt-link, .md-link, .md-have, .home-more, .cl-link, .cl-names button, .ai-list li > button, .tm-work nav > button';
 /** Families that are a pane even when they happen to be transparent just now
  *  (a disabled Read, a quiet Read again). Their colour is in buttons.css. */
 const PANE = '.nx-btn:not([data-variant="ghost"]), .md-get-main, .md-read, .md-engine-pill, .md-field-btn:not(.md-field-clear), .md-open, .rw-btn, .dl-bookmark, .hx-pill, .hx-round';
@@ -91,11 +94,30 @@ const coloursOf = (image: string): Rgb[] =>
   [...image.matchAll(/(?:rgba?|color|oklch|oklab)\([^)]+\)/g)].map((m) => parse(m[0])).filter((c): c is Rgb => !!c && c[3] > 0.05);
 const chroma = ([r, g, b]: Rgb): number => Math.max(r, g, b) - Math.min(r, g, b);
 const lightOf = ([r, g, b]: Rgb): number => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-const css = ([r, g, b]: Rgb): string => `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
+const css = (c: Rgb): string => `rgb(${c.slice(0, 3).map((v) => Math.round(Math.min(255, Math.max(0, v)))).join(' ')})`;
+
+/** The look of a button at rest. A colour that is changing just now shows, for a moment, something in between, and that must never become its glass:
+ *  a row that was no longer chosen kept, as its own, the blue it was losing. So what counts is where each change will end. */
+interface Worn { color: string; backgroundColor: string; backgroundImage: string; boxShadow: string; radius: string; named: string; fill: string }
+const LANDS: Record<string, 'backgroundColor' | 'color' | 'boxShadow'> = { 'background-color': 'backgroundColor', color: 'color', 'box-shadow': 'boxShadow' };
+function wornBy(el: HTMLElement): Worn {
+  const s = getComputedStyle(el);
+  const worn: Worn = { color: s.color, backgroundColor: s.backgroundColor, backgroundImage: s.backgroundImage, boxShadow: s.boxShadow, radius: s.borderTopLeftRadius, named: s.getPropertyValue('--g-tint').trim(), fill: s.getPropertyValue('--g-fill').trim() };
+  // Asked of the button and not of the page, and after reading it: the rows the browser has put to sleep answer only like this.
+  for (const a of typeof CSSTransition === 'undefined' ? [] : el.getAnimations()) {
+    const name = a instanceof CSSTransition && LANDS[a.transitionProperty], end = name && a.effect instanceof KeyframeEffect && a.effect.getKeyframes().at(-1)?.[name];
+    if (name && typeof end === 'string') worn[name] = end;
+  }
+  return worn;
+}
+/** Whether it wears a solid colour: a blue pill is a blue pill also when its family says "icon". */
+const solidColour = (s: Worn): boolean =>
+  [parse(s.backgroundColor), ...coloursOf(s.backgroundImage)].some((c) => !!c && c[3] >= 0.5 && chroma(c) > 28);
 
 const AUTO_VARS = ['--g-tint-auto', '--g-tint-2-auto', '--g-fill-auto', '--g-floor-auto', '--g-floor-p-auto'];
 function clearAuto(el: HTMLElement): void {
   for (const v of AUTO_VARS) el.style.removeProperty(v);
+  if (el.getAttribute('style') === '') el.removeAttribute('style');
   el.removeAttribute('data-g-auto');
 }
 
@@ -104,8 +126,8 @@ function clearAuto(el: HTMLElement): void {
  *  neutral button keeps no colour here, so a theme change cannot strand it
  *  with yesterday's grey. Only a near-black or near-white body is its own.
  *  Returns the variables to write; nothing is written while reading. */
-function tintVars(s: CSSStyleDeclaration): [string, string][] {
-  if (s.getPropertyValue('--g-tint').trim()) return [];
+function tintVars(s: Worn): [string, string][] {
+  if (s.named) return [];
   const ink = parse(s.color);
   const darkInk = ink ? lightOf(ink) < 0.45 : false;
   const set = (fill: number, colour?: Rgb, second?: Rgb, floor?: string, floorP?: number): [string, string][] => {
@@ -118,11 +140,12 @@ function tintVars(s: CSSStyleDeclaration): [string, string][] {
   };
   const gradient = coloursOf(s.backgroundImage);
   const solid = gradient.find((c) => chroma(c) > 28 && c[3] >= 0.5) ?? gradient[0];
+  /** A wash of colour (danger, a tint, a chosen row) stays a wash, a little fuller so the bevel reads. */
+  const wash = (c: Rgb, second?: Rgb) => set(Math.min(44, Math.max(22, Math.round(c[3] * 100) + 16)), c, second, undefined, 88);
   if (solid && s.backgroundImage !== 'none') {
-    if (chroma(solid) > 28) {
-      const second = gradient.find((c) => c !== solid && chroma(c) > 28);
-      return set(84, solid, second, darkInk ? '#ffffff' : '#020617');
-    }
+    const second = gradient.find((c) => c !== solid && chroma(c) > 28);
+    if (solid[3] < 0.5) return chroma(solid) > 28 ? wash(solid, second) : set(42, undefined, undefined, undefined, 72);
+    if (chroma(solid) > 28) return set(84, solid, second, darkInk ? '#ffffff' : '#020617');
     if (Math.max(...solid.slice(0, 3)) < 32 || Math.min(...solid.slice(0, 3)) > 235) return set(84, solid, undefined, darkInk ? '#ffffff' : '#020617');
     return set(72);
   }
@@ -130,9 +153,8 @@ function tintVars(s: CSSStyleDeclaration): [string, string][] {
   if (!bg || bg[3] <= 0.03) return [];
   const extreme = Math.max(bg[0], bg[1], bg[2]) < 32 || Math.min(bg[0], bg[1], bg[2]) > 235;
   if (chroma(bg) > 28) {
-    // A wash of colour (danger, a tint) stays a wash, a little fuller so the
-    // bevel reads; a solid colour stays solid enough for its words.
-    if (bg[3] < 0.5) return set(Math.min(44, Math.max(22, Math.round(bg[3] * 100) + 16)), bg, undefined, undefined, 88);
+    // A solid colour stays solid enough for its words.
+    if (bg[3] < 0.5) return wash(bg);
     if (bg[3] < 0.85) return set(72, bg, undefined, darkInk ? '#ffffff' : '#020617');
     return set(84, bg, undefined, darkInk ? '#ffffff' : '#020617');
   }
@@ -141,19 +163,30 @@ function tintVars(s: CSSStyleDeclaration): [string, string][] {
   return set(72);
 }
 
-interface Decision { el: HTMLElement; kind: Kind | null; vars: [string, string][]; drop: boolean; hero: number }
+/** A button with no size yet (a tab that is still folded away) is read again as soon as it has one. */
+let sizes: ResizeObserver | null = null;
+function whenSized(el: HTMLElement): void {
+  sizes ??= typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((all) => {
+    const now = all.map((e) => e.target as HTMLElement).filter((x) => x.clientWidth > 0 || !x.isConnected);
+    for (const x of now) sizes?.unobserve(x);
+    if (now.some((x) => x.isConnected)) retagAll(now.filter((x) => x.isConnected));
+  });
+  sizes?.observe(el);
+}
+
+interface Decision { el: HTMLElement; kind: Kind | null; vars: [string, string][]; drop: boolean; /** white words on a colour of its own: less light from above, or they are not read */ bright: boolean; hero: number }
 /** What kind of glass this button is, read with the recipe off it. Reading
  *  only: the caller writes every decision after measuring them all. */
 function decide(el: HTMLElement): Decision {
-  if (el.matches(OWN)) return { el, kind: null, vars: [], drop: false, hero: 0 };
-  let s: CSSStyleDeclaration | null = null;
-  const style = () => (s ??= getComputedStyle(el));
+  if (el.matches(OWN)) return { el, kind: null, vars: [], drop: false, bright: false, hero: 0 };
+  let s: Worn | null = null;
+  const style = () => (s ??= wornBy(el));
   const inlinePicture = /url\(/.test(el.style.backgroundImage) || (/url\(/.test(style().backgroundImage) && !el.matches(PANE));
   const inlineColour = !!el.style.backgroundColor || !!el.style.background;
   let kind: Kind;
   if (el.matches(DRAWING) || inlinePicture || (inlineColour && el.getAttribute('role') === 'radio')) kind = 'rim';
   else if (el.matches(ROW)) kind = 'none';
-  else if (el.matches(THIN) && !(el.classList.contains('nx-icon-btn') && el.closest('li, [role="listitem"]'))) kind = 'thin';
+  else if (el.matches(THIN) && !(el.classList.contains('nx-icon-btn') && el.closest('li, [role="listitem"]')) && !solidColour(style())) kind = 'thin';
   else {
     const body = (parse(style().backgroundColor)?.[3] ?? 0) > 0.03 || style().backgroundImage !== 'none';
     if (body || el.matches(PANE)) {
@@ -165,7 +198,8 @@ function decide(el: HTMLElement): Decision {
       // named by its family above is thin the same way, and the thin recipe
       // has a floor under it, so it is never fully clear.
       const w = el.clientWidth, h = el.clientHeight;
-      const radius = parseFloat(style().borderTopLeftRadius) || 0;
+      if (!w && !h) whenSized(el);
+      const radius = parseFloat(style().radius) || 0;
       kind = h >= 28 && h <= 64 && w > 0 && w <= 360 && radius >= 8 && !el.closest('li, [role="listitem"]') ? 'thin' : 'none';
     }
   }
@@ -173,7 +207,9 @@ function decide(el: HTMLElement): Decision {
   // or it wears a ring of its own that says "this one".
   const drop = (kind === 'none' || kind === 'rim') && el.matches(CHOSEN) && !el.matches('.nx-nav-row, [role="switch"], .st-theme')
     && !/inset|0px 0px 0px [1-9]/.test(style().boxShadow);
-  return { el, kind, vars: kind === 'full' ? tintVars(style()) : [], drop, hero: heroTier(el, kind) };
+  const ink = kind === 'full' ? parse(style().color) : null;
+  const bright = !!ink && lightOf(ink) > 0.85 && (style().named ? parseFloat(style().fill) >= 70 : solidColour(style()));
+  return { el, kind, vars: kind === 'full' ? tintVars(style()) : [], drop, bright, hero: heroTier(el, kind) };
 }
 
 /** Everything about a button the glass cares about, in one string. A mutation
@@ -185,7 +221,7 @@ const signature = (el: HTMLElement): string => [
   el.getAttribute('aria-checked') ?? '', el.getAttribute('aria-selected') ?? '',
   el.getAttribute('aria-pressed') ?? '', el.getAttribute('aria-current') ?? '',
   el.getAttribute('aria-disabled') ?? '', el.hasAttribute('disabled') ? 'd' : '',
-  el.hasAttribute('data-main') ? 'm' : '', el.style.background, el.style.backgroundColor, el.style.backgroundImage,
+  el.hasAttribute('data-main') ? 'm' : '', el.hasAttribute('data-quiet') ? 'q' : '', el.style.background, el.style.backgroundColor, el.style.backgroundImage,
 ].join('|');
 
 /** Measure a set of buttons together, then write them together. */
@@ -194,7 +230,8 @@ function applyAll(els: HTMLElement[]): void {
   if (!fresh.length) return;
   const decisions = fresh.map(decide);
   let heroesChanged = false;
-  for (const { el, kind, vars, drop, hero } of decisions) {
+  for (const { el, kind, vars, drop, bright, hero } of decisions) {
+    el.toggleAttribute('data-g-bright', bright);
     if (!kind) {
       // In case it was tagged before it moved into the sidebar.
       el.removeAttribute('data-g');
@@ -398,7 +435,10 @@ export function startPointerLight(): () => void {
           if (el.dataset.g) queue(el);
           continue;
         }
-        if (signatures.get(el) !== signature(el)) queue(el);
+        if (signatures.get(el) === signature(el)) continue;
+        queue(el);
+        // A row that is chosen changes the ground under the buttons that stand in it.
+        if (m.attributeName?.startsWith('aria-')) el.closest('li, [role="listitem"]')?.querySelectorAll<HTMLElement>('[data-g]').forEach(queue);
         continue;
       }
       for (const n of m.addedNodes) {
@@ -426,15 +466,15 @@ export function startPointerLight(): () => void {
   });
   seen.observe(document.body, {
     childList: true, subtree: true, attributes: true,
-    attributeFilter: ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current', 'aria-disabled', 'class', 'data-variant', 'data-main', 'disabled', 'role'],
+    attributeFilter: ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current', 'aria-disabled', 'class', 'data-variant', 'data-main', 'data-quiet', 'disabled', 'role'],
   });
-  // A theme change can strand a captured colour; a film or Gold takes the
-  // hero lenses away and gives them back. A style variable changing on
+  // A theme change can strand a captured colour, and give a body to a button
+  // that had none; a film or Gold takes the hero lenses away and gives them back. A style variable changing on
   // <html> (the wallpaper veil, an accent) does neither, and must not make
   // every captured button be measured again on every tick of a slider.
   const theme = new MutationObserver((all) => {
     if (all.some((m) => m.attributeName !== 'data-film' && m.oldValue !== (m.target as Element).getAttribute(m.attributeName!))) {
-      document.querySelectorAll<HTMLElement>('[data-g-auto]').forEach(queue);
+      document.querySelectorAll<HTMLElement>('[data-g]').forEach(queue);
     }
     heroPump();
   });

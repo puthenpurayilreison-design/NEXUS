@@ -8,6 +8,7 @@ import { AnimatedNumber } from '../../components/motionKit';
 import { SwitchRow } from '../../components/Rows';
 import { LANG } from '../../utils/lang';
 import { said, type Notify } from '../files/JobList';
+import { poll } from '../../utils/poll';
 
 export interface NetRun { id: string; at: string; down: number; up: number; ping: number; jitter: number; busy: number | null; bytes: number; place: string; light: boolean; down_curve: number[]; up_curve: number[] }
 interface Now { running: boolean; phase: '' | 'answer' | 'down' | 'up'; down: number[]; up: number[]; ping: number | null; bytes: number; place: string; error: string | null; run: NetRun | null }
@@ -60,13 +61,14 @@ export const Internet: React.FC<{ notify: Notify; snap: FullSystemSnapshot | nul
   useEffect(() => { void load(); void nexusRpc<Now>('netspeed_now').then((n) => { if (n?.running) setNow(n); }, () => undefined); }, [load]);
   useEffect(() => {
     if (!live) return undefined;
-    const t = window.setInterval(() => void nexusRpc<Now>('netspeed_now').then((n) => {
+    const stop = poll(120, () => nexusRpc<Now>('netspeed_now'), (n) => {
       setNow(n);
       if (n.running) return;
+      stop();
       if (n.error) notify(n.error, 'error');
       if (n.run) { setRuns((l) => [n.run!, ...(l ?? []).filter((r) => r.id !== n.run!.id)]); setShown(n.run.id); }
-    }, () => undefined), 120);
-    return () => window.clearInterval(t);
+    });
+    return stop;
   }, [live, notify]);
   const start = async () => { try { setNow(await nexusRpc<Now>('netspeed_start', { light })); } catch (e) { notify(said(e, 'The test did not start.'), 'error'); } };
   const forget = async (id: string) => { try { await nexusRpc('netspeed_forget', { id }); setRuns((l) => (l ?? []).filter((r) => r.id !== id)); setShown((s) => (s === id ? null : s)); } catch (e) { notify(said(e, 'It could not be removed.'), 'error'); } };

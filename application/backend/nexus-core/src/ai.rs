@@ -13,12 +13,13 @@ use crate::omnibrain_router::{
     list_memories, load_recent_model_perf, record_routing_telemetry, select_optimal_route,
     select_pruned_message_indices,
 };
+use crate::code_audit::run_code_tools_on_prompt;
 use crate::omnibrain_tools::{
-    OmniToolOutput, run_base64_tool, run_binary_ascii_tool, run_calculators,
-    run_code_tools_on_prompt, run_datetime_tool, run_day_after_tool, run_dimensional_physics_tool,
+    OmniToolOutput, run_base64_tool, run_binary_ascii_tool,
+    run_datetime_tool, run_day_after_tool,
     run_document_and_file_tools, run_hardware_sensor_tool, run_hex_converter_tool,
     run_json_validator_tool, run_statistics_analyzer_tool, run_text_comparison_tool,
-    run_unit_converter_tool, run_vision_inspector_tool, run_web_research_tool, run_word_tool,
+    run_bytes_tool, run_web_research_tool, run_word_tool,
     run_workspace_search_tool,
 };
 use crate::omnibrain_verifier::{
@@ -29,14 +30,11 @@ use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use chrono::{Local, Utc};
 use futures_util::StreamExt;
 use image::ImageFormat;
-use quick_xml::Reader;
-use quick_xml::events::Event;
 use regex::Regex;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -244,7 +242,7 @@ pub struct OllamaConnectionStatus {
     pub hint: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AiAttachment {
     pub id: String,
     /// "image" | "file"
@@ -269,6 +267,9 @@ pub struct AiAttachment {
     pub truncated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub char_count: Option<usize>,
+    /// MD5, SHA-1 and SHA-256 of the file as it was given.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prints: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -718,8 +719,7 @@ fn friendly_ollama_error(raw: &str, endpoint_url: &str, model: &str) -> String {
     }
     if low.contains("timed out") || low.contains("timeout") {
         return format!(
-            "Request to Ollama ({}) timed out while loading or running '{}'. Try increasing system headroom or reducing Context Length (num_ctx).",
-            endpoint_url, model
+            "Ollama took too long to load or run '{model}'. Close other programs, or choose a smaller model."
         );
     }
     if low.contains("out of memory")
@@ -729,15 +729,14 @@ fn friendly_ollama_error(raw: &str, endpoint_url: &str, model: &str) -> String {
         || low.contains("vram")
     {
         return format!(
-            "Insufficient GPU VRAM or system RAM to load '{}' ({}). Lower Context Length (num_ctx), unload unused models, or switch to a smaller Qwen 3.5 quantization.",
+            "There is not enough memory to load '{}'. Close other programs, or choose a smaller model. (Ollama: {})",
             model,
             raw.chars().take(160).collect::<String>()
         );
     }
     if low.contains("model") && (low.contains("not found") || low.contains("no such")) {
         return format!(
-            "Model '{}' is not installed in Ollama. Select an installed Qwen 3.5 model or pull it explicitly.",
-            model
+            "'{model}' is not in Ollama any more. Choose another model."
         );
     }
     raw.to_string()
@@ -1240,12 +1239,11 @@ impl AiManager {
         if eligible.is_empty() {
             let other_note = if total_installed > 0 {
                 format!(
-                    "Ollama is online ({} non-Qwen 3.5 model{} present), but no local Qwen 3.5 model is installed.",
-                    total_installed,
+                    "Ollama is open and has {total_installed} model{}, but none of them is a Qwen 3.5.",
                     if total_installed == 1 { "" } else { "s" }
                 )
             } else {
-                "Ollama is online, but no local Qwen 3.5 models are installed yet.".to_string()
+                "Ollama is open, but it has no model yet.".to_string()
             };
             return Ok(OllamaConnectionStatus {
                 state: "no_qwen35_models".into(),
@@ -1257,7 +1255,7 @@ impl AiManager {
                 models: Vec::new(),
                 selected_model: String::new(),
                 message: other_note,
-                hint: "NEXUS exclusively exposes local Qwen 3.5 models and never downloads models automatically. Install a Qwen 3.5 model in Ollama or use the optional Pull Qwen 3.5 Model dialog.".into(),
+                hint: "NEXUS AI works with the Qwen 3.5 models, and downloads one only when you ask for it.".into(),
             });
         }
 
@@ -1381,7 +1379,7 @@ impl AiManager {
             .unwrap_or(cfg.selected_model.as_str());
         if model.is_empty() {
             return Err(NexusError::Validation(
-                "Select an installed Qwen 3.5 model first.".into(),
+                "Choose a model first.".into(),
             ));
         }
         let keep_alive = keep_alive_override
@@ -1898,220 +1896,109 @@ impl AiManager {
     // MULTIMODAL ATTACHMENTS & FILE EXTRACTION
     // =========================================================================
 
-    pub fn prepare_staged_attachment(
-        &self,
-        staged_path: &Path,
-        original_filename: &str,
-    ) -> NexusResult<AiAttachment> {
+    pub fn prepare_staged_attachment(&self, staged_path: &Path, original_filename: &str) -> NexusResult<AiAttachment> {
+        use sha2::Digest;
         if !staged_path.is_file() {
-            return Err(NexusError::NotFound(format!(
-                "Attachment file not found: {}",
-                original_filename
-            )));
+            return Err(NexusError::NotFound(format!("Attachment file not found: {original_filename}")));
         }
         let bytes = std::fs::read(staged_path)?;
-        let size_bytes = bytes.len() as u64;
-        let clean_display_name = original_filename.trim();
-        let display_name = if clean_display_name.is_empty() {
-            staged_path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("attachment")
-                .to_string()
-        } else {
-            clean_display_name.to_string()
+        let name = match original_filename.trim() {
+            "" => staged_path.file_name().and_then(|n| n.to_str()).unwrap_or("attachment").to_string(),
+            n => n.to_string(),
+        };
+        let ext = Path::new(&name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        let no = |m: String| NexusError::Validation(format!("'{name}': {m}"));
+        // The words of another part of NEXUS, with the name of the file before them.
+        let named = |e: NexusError| match e {
+            NexusError::Validation(m) | NexusError::Conversion(m) | NexusError::Auth(m) => no(m),
+            other => other,
+        };
+        let file = AiAttachment {
+            id: Uuid::new_v4().to_string(),
+            kind: "file".into(),
+            filename: name.clone(),
+            size_bytes: bytes.len() as u64,
+            prints: vec![("MD5".into(), hex::encode(md5::Md5::digest(&bytes))), ("SHA-1".into(), hex::encode(sha1::Sha1::digest(&bytes))), ("SHA-256".into(), hex::encode(sha2::Sha256::digest(&bytes)))],
+            ..Default::default()
+        };
+        let with_text = |text: &str, mime: &str, more: bool| {
+            let (clipped, cut, count) = clip_extracted_text(text);
+            Ok(AiAttachment { mime_type: mime.into(), extracted_text: Some(clipped), truncated: cut || more, char_count: Some(count), ..file.clone() })
         };
 
-        let ext = Path::new(&display_name)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-
-        // 1. Image Attachments (for Vision-capable Qwen 3.5 models)
-        if matches!(
-            ext.as_str(),
-            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif"
-        ) {
+        // 1. Pictures, for a model that can see
+        if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "jfif" | "webp" | "bmp" | "gif" | "tif" | "tiff" | "heic" | "heif" | "avif") {
             if bytes.len() > MAX_IMAGE_INPUT_BYTES {
-                return Err(NexusError::Validation(format!(
-                    "Image '{}' ({:.1} MB) exceeds the 20 MB vision attachment limit.",
-                    display_name,
-                    bytes.len() as f64 / (1024.0 * 1024.0)
-                )));
+                return Err(no(format!("this picture is {} large, and 20 MB is the most.", crate::downloader::human_bytes(file.size_bytes))));
             }
-            let decoded = image::load_from_memory(&bytes).map_err(|e| {
-                NexusError::Validation(format!("Could not decode image '{}': {}", display_name, e))
-            })?;
-            let orig_w = decoded.width();
-            let orig_h = decoded.height();
+            let picture = crate::pictures::taken(staged_path, 20_000).map_err(named)?;
+            // What is kept is what the model sees: the right way up, and with paper under what is transparent.
+            let flat = image::DynamicImage::ImageRgb8(crate::pictures::on_paper(&picture));
+            let most = MAX_IMAGE_DIMENSION_PX;
+            let kept = if picture.width().max(picture.height()) > most { flat.resize(most, most, image::imageops::FilterType::Triangle) } else { flat };
 
-            let normalized = if orig_w > MAX_IMAGE_DIMENSION_PX || orig_h > MAX_IMAGE_DIMENSION_PX {
-                decoded.resize(
-                    MAX_IMAGE_DIMENSION_PX,
-                    MAX_IMAGE_DIMENSION_PX,
-                    image::imageops::FilterType::Triangle,
-                )
-            } else {
-                decoded
+            let folder = self.data_dir.join("AI-Attachments");
+            std::fs::create_dir_all(&folder)?;
+            let bad = |e: image::ImageError| NexusError::Internal(e.to_string());
+            let jpeg = |img: &image::DynamicImage, quality: u8| -> NexusResult<Vec<u8>> {
+                let mut out = Vec::new();
+                img.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)).map_err(bad)?;
+                Ok(out)
             };
-
-            let id = Uuid::new_v4().to_string();
-            let att_dir = self.data_dir.join("AI-Attachments");
-            std::fs::create_dir_all(&att_dir)?;
-            let keep_lossless_png = ext == "png" && bytes.len() <= 4 * 1024 * 1024;
-            let (out_path, stored_mime) = if keep_lossless_png {
-                let p = att_dir.join(format!("{}.png", id));
-                normalized
-                    .save_with_format(&p, ImageFormat::Png)
-                    .map_err(|e| NexusError::Internal(format!("PNG encode error: {}", e)))?;
-                (p, "image/png")
+            let (path, mime) = if ext == "png" && bytes.len() <= 4 * 1024 * 1024 {
+                let path = folder.join(format!("{}.png", file.id));
+                kept.save_with_format(&path, ImageFormat::Png).map_err(bad)?;
+                (path, "image/png")
             } else {
-                let p = att_dir.join(format!("{}.jpg", id));
-                let rgb = normalized.to_rgb8();
-                let mut jpg_buf = Vec::new();
-                let mut encoder =
-                    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg_buf, 90);
-                encoder
-                    .encode(
-                        rgb.as_raw(),
-                        rgb.width(),
-                        rgb.height(),
-                        image::ExtendedColorType::Rgb8,
-                    )
-                    .map_err(|e| NexusError::Internal(format!("JPEG encode error: {}", e)))?;
-                std::fs::write(&p, &jpg_buf)?;
-                (p, "image/jpeg")
+                let path = folder.join(format!("{}.jpg", file.id));
+                std::fs::write(&path, jpeg(&kept, 90)?)?;
+                (path, "image/jpeg")
             };
-
-            // Small preview data URL (max 220px) for fast UI rendering
-            let thumb = normalized.thumbnail(220, 220);
-            let mut thumb_buf = Cursor::new(Vec::new());
-            thumb
-                .write_to(&mut thumb_buf, ImageFormat::Jpeg)
-                .map_err(|e| NexusError::Internal(format!("Thumbnail encode error: {}", e)))?;
-            let preview_data_url = format!(
-                "data:image/jpeg;base64,{}",
-                B64.encode(thumb_buf.into_inner())
-            );
-
             return Ok(AiAttachment {
-                id,
                 kind: "image".into(),
-                filename: display_name,
-                mime_type: stored_mime.into(),
-                size_bytes,
-                stored_path: Some(out_path.to_string_lossy().into_owned()),
-                preview_data_url: Some(preview_data_url),
-                width: Some(orig_w),
-                height: Some(orig_h),
-                extracted_text: None,
-                truncated: false,
-                char_count: None,
+                mime_type: mime.into(),
+                stored_path: Some(path.to_string_lossy().into_owned()),
+                preview_data_url: Some(format!("data:image/jpeg;base64,{}", B64.encode(jpeg(&kept.thumbnail(220, 220), 80)?))),
+                width: Some(picture.width()),
+                height: Some(picture.height()),
+                ..file
             });
         }
 
-        // 2. Local PDF Text Extraction (reusing NEXUS's lopdf engine)
+        // 2. PDF and Word
         if ext == "pdf" {
-            let extracted = extract_pdf_text(&bytes)?;
-            let trimmed = extracted.trim();
-            if trimmed.is_empty() {
-                return Err(NexusError::Validation(format!(
-                    "'{}' contains no extractable text layer (likely a scanned image PDF). Use PDF Studio → PDF to Images to export pages as PNG/JPG for a Vision-capable Qwen 3.5 model.",
-                    display_name
-                )));
+            let (text, more) = extract_pdf_text(staged_path).map_err(named)?;
+            if text.is_empty() {
+                return Err(no("this PDF has no text in it, only pictures of pages. Save its pages as pictures in PDF Studio, and give those to a model that can see.".into()));
             }
-            let (clipped, truncated, count) = clip_extracted_text(trimmed);
-            return Ok(AiAttachment {
-                id: Uuid::new_v4().to_string(),
-                kind: "file".into(),
-                filename: display_name,
-                mime_type: "application/pdf".into(),
-                size_bytes,
-                stored_path: None,
-                preview_data_url: None,
-                width: None,
-                height: None,
-                extracted_text: Some(clipped),
-                truncated,
-                char_count: Some(count),
-            });
+            return with_text(&text, "application/pdf", more);
         }
-
-        // 3. Local DOCX Text Extraction (reusing NEXUS's zip + quick-xml engine)
         if ext == "docx" {
-            let extracted = extract_docx_text(&bytes)?;
-            let trimmed = extracted.trim();
-            if trimmed.is_empty() {
-                return Err(NexusError::Validation(format!(
-                    "'{}' contains no readable document text.",
-                    display_name
-                )));
+            let text = crate::documents::read_docx(staged_path).map_err(named)?;
+            if text.trim().is_empty() {
+                return Err(no("this Word document has no text in it.".into()));
             }
-            let (clipped, truncated, count) = clip_extracted_text(trimmed);
-            return Ok(AiAttachment {
-                id: Uuid::new_v4().to_string(),
-                kind: "file".into(),
-                filename: display_name,
-                mime_type:
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document".into(),
-                size_bytes,
-                stored_path: None,
-                preview_data_url: None,
-                width: None,
-                height: None,
-                extracted_text: Some(clipped),
-                truncated,
-                char_count: Some(count),
-            });
+            return with_text(text.trim(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", false);
         }
 
-        // 4. Plain-Text, Structured Data & Source Code Files
-        let supported_text_exts = [
-            "txt", "md", "markdown", "rst", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml",
-            "toml", "ini", "cfg", "conf", "log", "srt", "vtt", "py", "rs", "ts", "tsx", "js",
-            "jsx", "mjs", "cjs", "html", "htm", "css", "scss", "sql", "sh", "bash", "zsh", "bat",
-            "cmd", "ps1", "c", "h", "cpp", "hpp", "cs", "java", "go", "rb", "php", "swift", "kt",
-            "lua", "r", "svg",
+        // 3. Plain text, data and code
+        const TEXTS: [&str; 45] = [
+            "txt", "md", "markdown", "rst", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml", "toml", "ini", "cfg", "conf", "log", "srt", "vtt", "py", "rs", "ts", "tsx", "js", "jsx", "mjs", "cjs", "html",
+            "htm", "css", "scss", "sql", "sh", "bash", "zsh", "bat", "cmd", "ps1", "c", "h", "cpp", "hpp", "cs", "java", "go", "rb",
         ];
-        if supported_text_exts.contains(&ext.as_str()) {
+        if TEXTS.contains(&ext.as_str()) || matches!(ext.as_str(), "php" | "swift" | "kt" | "lua" | "r" | "svg") {
             if bytes.len() > 8 * 1024 * 1024 {
-                return Err(NexusError::Validation(format!(
-                    "Text file '{}' exceeds the 8 MB attachment limit.",
-                    display_name
-                )));
+                return Err(no("this text is more than 8 MB long.".into()));
             }
-            // Reject disguised binary files containing NUL bytes
-            if bytes.iter().take(4096).any(|&b| b == 0) {
-                return Err(NexusError::Validation(format!(
-                    "'{}' appears to contain binary data rather than UTF-8 text.",
-                    display_name
-                )));
+            // A program or a picture with the name of a text. Text in UTF-16 has zeros too, and says what it is in its first two bytes.
+            let utf16 = bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]);
+            if !utf16 && bytes.iter().take(4096).any(|&b| b == 0) {
+                return Err(no("this is not text, whatever its name says.".into()));
             }
-            let raw_text = String::from_utf8(bytes)
-                .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
-            let (clipped, truncated, count) = clip_extracted_text(&raw_text);
-            return Ok(AiAttachment {
-                id: Uuid::new_v4().to_string(),
-                kind: "file".into(),
-                filename: display_name,
-                mime_type: "text/plain".into(),
-                size_bytes,
-                stored_path: None,
-                preview_data_url: None,
-                width: None,
-                height: None,
-                extracted_text: Some(clipped),
-                truncated,
-                char_count: Some(count),
-            });
+            // As old programs of Windows saved it too, where "perché" is no valid UTF-8.
+            return with_text(&crate::documents::decode(&bytes), "text/plain", false);
         }
-
-        Err(NexusError::Validation(format!(
-            "Unsupported file format '{}' (.{}). Supported attachments: Images (PNG, JPG, WebP, BMP, GIF for vision models), Documents (text PDF, DOCX), and Text/Code files (TXT, MD, JSON, CSV, PY, RS, TS, JS, HTML, SQL, LOG, etc.).",
-            display_name,
-            if ext.is_empty() { "bin" } else { &ext }
-        )))
+        Err(no("NEXUS AI cannot read this kind of file. It takes pictures, PDF and Word (.docx) files with text in them, and files of plain text or code.".into()))
     }
 
     pub fn save_code_snippet(
@@ -2189,10 +2076,6 @@ impl AiManager {
     // OMNIBRAIN UNIFIED TOOLS, MEMORY & TELEMETRY FACADE
     // =========================================================================
 
-    pub fn list_tools(&self) -> Value {
-        json!(crate::omnibrain_tools::tool_registry_definitions())
-    }
-
     pub async fn execute_tool_prompt(&self, prompt: &str, attachments: &[AiAttachment]) -> Value {
         let outputs = self.run_parallel_tools(prompt, attachments).await;
         json!({
@@ -2252,11 +2135,6 @@ impl AiManager {
         let prompt_owned = prompt.to_string();
         let atts_owned = attachments.to_vec();
         let db_clone = self.db.clone();
-        let allowed_roots = vec![
-            self.data_dir.clone(),
-            std::env::temp_dir(),
-            PathBuf::from("/var/tmp"),
-        ];
         let own_port = std::env::var("NEXUS_PORT")
             .ok()
             .and_then(|p| p.parse::<u16>().ok());
@@ -2288,21 +2166,20 @@ impl AiManager {
             if let Some(o) = run_datetime_tool(&prompt_owned) {
                 list.push(o);
             }
-            if let Some(o) = run_unit_converter_tool(&prompt_owned) {
-                list.push(o);
+            let conversions = crate::units::run(&prompt_owned);
+            if conversions.is_empty() {
+                list.extend(run_bytes_tool(&prompt_owned));
             }
+            list.extend(conversions);
             if let Some(o) = run_statistics_analyzer_tool(&prompt_owned) {
                 list.push(o);
             }
             if let Some(o) = run_hardware_sensor_tool(&prompt_owned) {
                 list.push(o);
             }
-            if let Some(o) = run_dimensional_physics_tool(&prompt_owned) {
-                list.push(o);
-            }
             // In a list of questions one tool must not stand in for the others.
             if list.is_empty() || numbered_tasks(&prompt_owned) > 0 {
-                list.extend(run_calculators(&prompt_owned));
+                list.extend(crate::calc::run(&prompt_owned));
             }
             list.extend(run_word_tool(&prompt_owned));
             list.extend(run_day_after_tool(&prompt_owned));
@@ -2316,14 +2193,8 @@ impl AiManager {
             if let Some(o) = run_workspace_search_tool(&db_clone, &prompt_owned) {
                 list.push(o);
             }
-            list.extend(run_document_and_file_tools(
-                &prompt_owned,
-                &atts_owned,
-                &allowed_roots,
-            ));
-            if let Some(o) = run_vision_inspector_tool(&atts_owned) {
-                list.push(o);
-            }
+            list.extend(run_document_and_file_tools(&prompt_owned, &atts_owned));
+            list.extend(crate::omnibrain_picture::run(&prompt_owned, &atts_owned));
             list
         });
 
@@ -2593,7 +2464,7 @@ impl AiManager {
             let manual_model = route.primary_model.trim().to_string();
             if manual_model.is_empty() {
                 return Err(NexusError::Validation(
-                    "No Qwen 3.5 model is selected. Ensure a Qwen 3.5 model is installed in Ollama and selected."
+                    "Choose a model first."
                         .into(),
                 ));
             }
@@ -2604,8 +2475,7 @@ impl AiManager {
                 || inspected.as_ref().map(|i| i.is_qwen35).unwrap_or(false);
             if !is_eligible {
                 return Err(NexusError::Validation(format!(
-                    "Model '{}' is not an eligible Qwen 3.5 model.",
-                    manual_model
+                    "'{manual_model}' is not a Qwen 3.5 model. NEXUS AI works with those."
                 )));
             }
             model_caps = inspected.map(|i| i.capabilities).unwrap_or_default();
@@ -2613,8 +2483,7 @@ impl AiManager {
                 && !model_caps.supports_vision
             {
                 return Err(NexusError::Validation(format!(
-                    "Selected model '{}' does not support image/vision inputs according to Ollama (/api/show). Switch to Auto (OmniBrain Router) or select a vision-capable Qwen 3.5 model.",
-                    manual_model
+                    "'{manual_model}' cannot see pictures. Choose “Best for each question”, or a model that can."
                 )));
             }
             if cfg_raw.selected_model != manual_model {
@@ -2624,7 +2493,7 @@ impl AiManager {
         } else {
             if route.primary_provider == "unavailable" {
                 return Err(NexusError::Validation(
-                    "No Qwen 3.5 model or fallback AI provider is currently available. Start Ollama with a Qwen 3.5 model or configure an endpoint in Runtime Config."
+                    "NEXUS AI needs a model: open Ollama and get a Qwen 3.5, or add one of your own AIs in My AIs."
                         .into(),
                 ));
             }
@@ -3030,7 +2899,7 @@ impl AiManager {
                     .await;
                 let total_ms = turn_started.elapsed().as_secs_f64() * 1000.0;
                 let (_reconciled, ver_report) =
-                    verify_and_reconcile_response(&det_text, &tool_outputs);
+                    verify_and_reconcile_response(&effective_prompt, &det_text, &tool_outputs);
                 let stats = AiGenerationStats {
                     tokens_per_sec: None,
                     eval_count: Some((det_text.len() / 4) as u64),
@@ -3118,13 +2987,17 @@ impl AiManager {
                 if !vis_text.is_empty() {
                     vis_text.push_str("\n\n");
                 }
-                vis_text.push_str("> **Model Capability Disclosure**: Local optical QR decoding, dimensions, WCAG contrast, and pixel-defect inspection completed deterministically. Open-ended semantic visual captioning requires a vision-capable Qwen 3.5 model (e.g., `qwen3.5-vl` or `huihui_ai/qwen3.5-abliterated:9b`) in Ollama.");
+                vis_text.push_str(if crate::calc::is_italian(&effective_prompt) {
+                    "> NEXUS ha misurato l'immagine da solo (dimensioni, codici QR, contrasto). Per descrivere cosa si vede serve un modello che guarda le immagini: scaricane uno in Ollama, per esempio `qwen3.5:9b`."
+                } else {
+                    "> NEXUS measured the picture by itself (size, QR codes, contrast). Saying what is in it takes a model that can see pictures: get one in Ollama, for example `qwen3.5:9b`."
+                });
                 let vis_ttft = turn_started.elapsed().as_secs_f64() * 1000.0;
                 let _ = tx
                     .send(json!({ "type": "token", "delta": vis_text }).to_string() + "\n")
                     .await;
                 let total_ms = turn_started.elapsed().as_secs_f64() * 1000.0;
-                let (_, ver_report) = verify_and_reconcile_response(&vis_text, &tool_outputs);
+                let (_, ver_report) = verify_and_reconcile_response(&effective_prompt, &vis_text, &tool_outputs);
                 let meta_obj = json!({
                     "execution_mode": "VISION",
                     "provider_used": "nexus_vision_inspector_only",
@@ -3138,7 +3011,7 @@ impl AiManager {
                     &assistant_msg_id,
                     &conv_id,
                     &vis_text,
-                    "Executed native Rust optical/pixel inspector (no VLM installed).",
+                    "",
                     "completed",
                     None,
                     None,
@@ -3187,13 +3060,17 @@ impl AiManager {
                     .map(|t| t.markdown_block.clone())
                     .collect::<Vec<_>>()
                     .join("\n\n");
-                fallback_text.push_str("\n\n> **Provider Disclosure**: Local Ollama LLM is offline; displaying 100% deterministic OMNIBRAIN verified analysis without generative extrapolation.");
+                fallback_text.push_str(if crate::calc::is_italian(&effective_prompt) {
+                    "\n\n> Ollama non risponde: questo è solo quello che NEXUS ha calcolato da solo, senza un modello che lo spieghi."
+                } else {
+                    "\n\n> Ollama is not answering: this is only what NEXUS worked out by itself, without a model to explain it."
+                });
                 let fb_ttft = turn_started.elapsed().as_secs_f64() * 1000.0;
                 let _ = tx
                     .send(json!({ "type": "token", "delta": fallback_text }).to_string() + "\n")
                     .await;
                 let total_ms = turn_started.elapsed().as_secs_f64() * 1000.0;
-                let (_, ver_report) = verify_and_reconcile_response(&fallback_text, &tool_outputs);
+                let (_, ver_report) = verify_and_reconcile_response(&effective_prompt, &fallback_text, &tool_outputs);
                 let meta_obj = json!({
                     "execution_mode": "TOOL",
                     "provider_used": "nexus_deterministic_fallback",
@@ -3207,7 +3084,7 @@ impl AiManager {
                     &assistant_msg_id,
                     &conv_id,
                     &fallback_text,
-                    "Executed deterministic OMNIBRAIN tools (LLM offline).",
+                    "NEXUS tools only: no model was reachable.",
                     "completed",
                     None,
                     None,
@@ -3938,7 +3815,7 @@ impl AiManager {
                 }
             }
             let (verified_content, ver_report) = if cfg_raw.verification_enabled {
-                verify_and_reconcile_response(&full_content, &tool_outputs)
+                verify_and_reconcile_response(&effective_prompt, &full_content, &tool_outputs)
             } else {
                 (full_content.clone(), Default::default())
             };
@@ -4096,7 +3973,7 @@ impl AiManager {
         }
         if !is_qwen_3_5_identifier(&clean_model) {
             return Err(NexusError::Validation(format!(
-                "NEXUS AI is configured exclusively for Qwen 3.5 models. '{}' is not a Qwen 3.5 identifier.",
+                "NEXUS AI works with the Qwen 3.5 models, and '{}' is not one of them.",
                 clean_model
             )));
         }
@@ -4533,66 +4410,17 @@ fn clip_extracted_text(text: &str) -> (String, bool, usize) {
     (clipped, true, total_chars)
 }
 
-fn extract_pdf_text(bytes: &[u8]) -> NexusResult<String> {
-    let doc = lopdf::Document::load_mem(bytes)
-        .map_err(|e| NexusError::Validation(format!("Unable to parse PDF document: {}", e)))?;
+/// The text of a PDF, page by page, and whether pages were left out.
+fn extract_pdf_text(path: &Path) -> NexusResult<(String, bool)> {
+    const MOST: usize = 120;
+    let doc = crate::pdf_studio::open_pdf(path)?;
     let pages = doc.get_pages();
-    if pages.is_empty() {
-        return Ok(String::new());
+    let mut text = pages.keys().take(MOST).filter_map(|n| Some((n, doc.extract_text(&[*n]).ok()?))).filter(|(_, t)| !t.trim().is_empty()).map(|(n, t)| format!("[Page {n}]\n{}", t.trim())).collect::<Vec<_>>().join("\n\n");
+    // Printers draw "ffi" as one sign: "aﬃtto" is not found by who looks for "affitto".
+    for (sign, letters) in [("ﬀ", "ff"), ("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬃ", "ffi"), ("ﬄ", "ffl")] {
+        text = text.replace(sign, letters);
     }
-    let page_nums: Vec<u32> = pages.keys().copied().take(120).collect();
-    let mut combined = String::new();
-    for pno in page_nums {
-        if let Ok(page_txt) = doc.extract_text(&[pno]) {
-            let t = page_txt.trim();
-            if !t.is_empty() {
-                if !combined.is_empty() {
-                    combined.push_str("\n\n");
-                }
-                combined.push_str(&format!("[Page {}]\n{}", pno, t));
-            }
-        }
-    }
-    Ok(combined)
-}
-
-fn extract_docx_text(bytes: &[u8]) -> NexusResult<String> {
-    let cursor = Cursor::new(bytes);
-    let mut archive = zip::ZipArchive::new(cursor)
-        .map_err(|e| NexusError::Validation(format!("Invalid DOCX archive structure: {}", e)))?;
-    let mut xml_str = String::new();
-    {
-        let mut doc_xml = archive.by_name("word/document.xml").map_err(|_| {
-            NexusError::Validation("DOCX file does not contain word/document.xml.".into())
-        })?;
-        doc_xml.read_to_string(&mut xml_str)?;
-    }
-
-    let mut reader = Reader::from_str(&xml_str);
-    let mut out = String::new();
-    loop {
-        match reader.read_event() {
-            Ok(Event::Text(e)) => out.push_str(&e.xml10_content()),
-            Ok(Event::GeneralRef(r)) => out.push_str(&crate::documents::xml_entity(&r)),
-            Ok(Event::Empty(e)) => {
-                let name = e.name();
-                if name.as_ref().ends_with("tab") {
-                    out.push('\t');
-                } else if name.as_ref().ends_with("br") || name.as_ref().ends_with("cr") {
-                    out.push('\n');
-                }
-            }
-            Ok(Event::End(e)) => {
-                if e.name().as_ref().ends_with("p") {
-                    out.push('\n');
-                }
-            }
-            Ok(Event::Eof) => break,
-            Err(_) => break,
-            _ => {}
-        }
-    }
-    Ok(out)
+    Ok((text, pages.len() > MOST))
 }
 
 const STREAM_CANCELLED: &str = "__nexus_stream_cancelled__";
@@ -4978,6 +4806,63 @@ mod tests {
 
         assert_eq!(think, "Step 1: analyze carefully.");
         assert_eq!(answer, "Here is the **final** answer.");
+    }
+
+    /// What a person gives to the AI is what the AI gets: photos the right way up, drawings on paper, old texts with their letters.
+    #[test]
+    fn a_file_given_to_the_ai_is_read_as_it_is_seen() {
+        let dir = tempdir().unwrap();
+        let db = Database::open(&dir.path().join("test.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let ai = AiManager::new(db, settings, StructuredLogger::new(), dir.path().to_path_buf());
+        let give = |name: &str, bytes: &[u8]| {
+            let staged = dir.path().join("staged");
+            std::fs::write(&staged, bytes).unwrap();
+            ai.prepare_staged_attachment(&staged, name)
+        };
+        let seen = |a: &AiAttachment| image::open(a.stored_path.as_ref().unwrap()).unwrap().to_rgb8();
+
+        // A phone held upright: the pixels lie on their side and the file says so. The red half is on top.
+        let lying = image::RgbImage::from_fn(300, 200, |x, _| if x < 150 { image::Rgb([200, 20, 20]) } else { image::Rgb([20, 20, 200]) });
+        let exif = b"MM\0\x2A\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let photo = crate::pictures::jpeg_with_exif(crate::pictures::encode_jpeg(&lying, 92).unwrap(), exif);
+        let a = give("foto.jpg", &photo).unwrap();
+        assert_eq!((a.kind.as_str(), a.width, a.height), ("image", Some(200), Some(300)));
+        let up = seen(&a);
+        assert!(up.dimensions() == (200, 300) && up.get_pixel(100, 20).0[0] > 150 && up.get_pixel(100, 280).0[2] > 150);
+        assert_eq!(a.prints[2], ("SHA-256".to_string(), hex::encode(<sha2::Sha256 as sha2::Digest>::digest(&photo))), "of the file that was given");
+
+        // A drawing without a background: black lines stay black on white, and a white one gets something dark behind it.
+        for (ink, paper) in [(0u8, 255u8), (255, 56)] {
+            let logo = image::RgbaImage::from_fn(60, 60, |x, y| image::Rgba([ink, ink, ink, if (20..40).contains(&x) && (20..40).contains(&y) { 255 } else { 0 }]));
+            let mut png = std::io::Cursor::new(Vec::new());
+            logo.write_to(&mut png, ImageFormat::Png).unwrap();
+            let page = seen(&give("logo.png", png.get_ref()).unwrap());
+            assert_eq!((page.get_pixel(30, 30).0, page.get_pixel(2, 2).0), ([ink; 3], [paper; 3]));
+        }
+
+        let text = |name: &str, bytes: &[u8]| give(name, bytes).unwrap().extracted_text.unwrap();
+        assert_eq!(text("a.txt", b"Citt\xe0: 10 \x80"), "Città: 10 €");
+        assert_eq!(text("b.txt", &[&[0xFF, 0xFE][..], &"perché".encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>()].concat()), "perché");
+        assert!(give("c.txt", b"MZ\0\0").unwrap_err().to_string().contains("'c.txt': this is not text"));
+        assert!(give("d.xyz", b"?").unwrap_err().to_string().contains("cannot read this kind"));
+        assert!(give("e.png", b"not a picture").unwrap_err().to_string().contains("'e.png': "));
+
+        // Word: without what was deleted with "track changes" and without the codes of the fields.
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zip.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut zip, "<w:document xmlns:w=\"x\"><w:body><w:p><w:r><w:t>Pagare 650 €</w:t></w:r><w:del><w:r><w:delText>900 €</w:delText></w:r></w:del><w:r><w:instrText> PAGE </w:instrText></w:r></w:p></w:body></w:document>".as_bytes()).unwrap();
+        assert_eq!(text("contratto.docx", zip.finish().unwrap().get_ref()), "Pagare 650 €");
+
+        // The fingerprint and the right lines of a document, for a question about them.
+        let mut doc = give("affitto.txt", "Contratto della casa\nIl canone della casa è di 650 €\nLa caparra della casa è di 1300 €\nLa luce della casa la paga chi abita\nFirma della parte".as_bytes()).unwrap();
+        let tools = crate::omnibrain_tools::run_document_and_file_tools("Quant'è la caparra della casa?", std::slice::from_ref(&doc));
+        assert_eq!(tools[0].structured["citations"][0]["excerpt"], "La caparra della casa è di 1300 €");
+        doc.extracted_text = None;
+        let sum = crate::omnibrain_tools::run_document_and_file_tools("Qual è l'MD5 di questo file?", std::slice::from_ref(&doc));
+        assert_eq!(sum[0].structured["asked"], doc.prints[0].1);
+        let answered = crate::omnibrain_verifier::verify_and_reconcile_response("", "L'MD5 è d41d8cd98f00b204e9800998ecf8427e.", &sum);
+        assert!(answered.0.contains(&doc.prints[0].1) && answered.1.status == "self_corrected", "an invented one is put right");
     }
 
     #[tokio::test]

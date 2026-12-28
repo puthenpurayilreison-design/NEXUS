@@ -15,20 +15,8 @@ pub(crate) fn codon(c: &[u8]) -> Option<char> {
 }
 
 pub(crate) fn dna(ask: &Ask) -> Option<Work> {
-    if !ask.has(&[
-        "dna",
-        "rna",
-        "sequenz",
-        "sequence",
-        "codon",
-        "traduci",
-        "translate",
-        "trascri",
-        "transcri",
-        "complementar",
-        "complement",
-        "gc",
-    ]) {
+    // "Traduci: il cane attacca" has a word made of a, c and t too.
+    if !ask.word(&["dna", "rna", "mrna", "gc"]) && !ask.has(&["sequenz", "sequence", "codon", "codoni", "nucleotid", "filament", "strand"]) {
         return None;
     }
     let re = re!(r"\b([ACGTUacgtu]{6,})\b");

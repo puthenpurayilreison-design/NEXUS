@@ -10,6 +10,7 @@ import { LANG } from '../../utils/lang';
 import { SegmentedGlassBar } from '../../components/GlassUI';
 import type { FullSystemSnapshot } from '../../types/nexus';
 import { Internet } from './Internet';
+import { poll } from '../../utils/poll';
 
 type Stage = 'cpu' | 'memory' | 'storage' | 'gpu';
 const STAGES: { id: Stage; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -102,23 +103,21 @@ const Computer: React.FC<{ notify: Notify }> = ({ notify }) => {
 
   const start = async () => {
     let gpu: GpuBenchmarkResult | null = null;
-    let asking = 0;
+    let stop = () => undefined as void;
     try {
       // Graphics first: a busy processor would slow the drawing down.
       setStage('gpu');
       await new Promise((r) => window.setTimeout(r, 60));
       gpu = await measureGpu();
       setStage('cpu');
-      asking = window.setInterval(() => {
-        void nexusRpc<{ phase: Stage | '' }>('analyzer_benchmark_phase').then((p) => p.phase && setStage((s) => (s ? (p.phase as Stage) : s)), () => undefined);
-      }, 250);
+      stop = poll(250, () => nexusRpc<{ phase: Stage | '' }>('analyzer_benchmark_phase'), (p) => p.phase && setStage(p.phase));
       const run = await nexusRpc<BenchmarkRunRecord>('analyzer_run_benchmark', { suite_mode: 'full', gpu_result: gpu });
       setRuns((r) => [run, ...(r ?? [])]);
       setShown(run.id);
     } catch (e: unknown) {
       notify(said(e, 'The test stopped.'), 'error');
     } finally {
-      window.clearInterval(asking);
+      stop();
       setStage(null);
     }
   };

@@ -43,7 +43,23 @@ jobs:
       - name: the window talks to Windows
         env:
           NEXUS_NEEDS_WEBVIEW: "1"
-        run: bash "$RUNNER_TEMP/say.sh" window cargo test -p nexus-host the_window_talks -- --nocapture
+        run: bash "$RUNNER_TEMP/say.sh" window cargo test -p nexus-host -- --nocapture --test-threads 1
+      # With one click too many two of them worked on the same files.
+      - name: opened three times, NEXUS is one
+        if: success() || failure()
+        run: |
+          cat > "$RUNNER_TEMP/once.sh" <<'S'
+          cargo build --profile test -p nexus-host || exit 1
+          exe=target/debug/nexus-host.exe
+          many() { tasklist //NH //FI "IMAGENAME eq nexus-host.exe" | grep -c nexus-host.exe; }
+          "$exe" & "$exe" & sleep 1; "$exe" &
+          for i in $(seq 60); do sleep 1; [ "$(many)" = 1 ] && [ "$i" -gt 5 ] && break; done
+          "$exe"; echo "a fourth one, later: it ended with $?"
+          left=$(many); echo "NEXUS that work: $left"; curl -s http://127.0.0.1:4173/api/health; echo
+          taskkill //F //IM nexus-host.exe
+          [ "$left" = 1 ] || { echo "panicked at: $left of them are open"; exit 1; }
+          S
+          bash "$RUNNER_TEMP/say.sh" once bash "$RUNNER_TEMP/once.sh"
       - name: the engine on Windows
         if: success() || failure()
         run: bash "$RUNNER_TEMP/say.sh" engine cargo test -p nexus-core --lib

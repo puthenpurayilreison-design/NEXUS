@@ -11,8 +11,6 @@ use std::sync::LazyLock;
 
 /// How many numbers describe the way a text is written.
 pub const SHAPE: usize = 44;
-/// Places in the table of words.
-pub const PLACES: u32 = 1 << 18;
 
 fn hash(parts: &[&str]) -> u32 {
     let mut h = 0x811C_9DC5u32;

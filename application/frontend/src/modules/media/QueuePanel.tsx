@@ -15,7 +15,7 @@ import { detectMediaPlatform } from '../../utils/platformDetect';
 import { again, entryActions, type Notify } from './actions';
 import { Cover } from './Cover';
 import { amount, entryKind, explain, isActive, measured, siteOf, type Fix } from './model';
-import { removeMedia, stopAllMedia, stopMedia, type MediaSnapshot } from './mediaStore';
+import { stopAllMedia, stopMedia, type MediaSnapshot } from './mediaStore';
 
 /** The ring of a download in the colour of where it comes from. */
 const RING: Record<string, string> = { youtube: '#ff3b3b', tiktok: '#fe2c55', instagram: '#d62976', facebook: '#1877f2', x: 'var(--text-primary)' };
@@ -207,4 +207,3 @@ export const StateMark: React.FC<{ e: MediaHistoryEntry }> = ({ e }) => {
   return <span className="md-mark" data-tone="bad"><CircleAlert className="w-4 h-4" /></span>;
 };
 
-export const forget = (id: string) => void removeMedia(id, false).catch(() => undefined);

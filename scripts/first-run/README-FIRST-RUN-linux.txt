@@ -2,23 +2,24 @@
  NEXUS @VERSION@ for Linux (x64)
 ================================================================================
 
-Eighteen pages in one app. Free, no account, and your files stay on your PC.
+Nineteen pages in one app. Free, no account, and your files stay on your PC.
 
 PAGES
-  HOME                Overview, Living Art scenes, clock, what is running
-  NEXUS AI            Local chat with Ollama, or your own AI services (API key)
+  HOME                Widgets where you want them, clock, weather, what is running
+  AI                  Local chat with Ollama, or your own AI services (API key)
   PC ANALYZER         Hardware, performance, startup apps
+  NX COUNT            Countdowns: birthdays, films, trips, any date of yours
   MEDIA DOWNLOADER    Video, playlists and audio from public pages
-  NEXUS TRANSFERS     Send a file with a link that expires, with a QR code
-  NEXUS IMGWORKSHOP   Remove backgrounds on this computer, design posters
+  TRANSFERS           Files by a link that expires, or to a phone nearby
+  IMAGE EDITOR        Better photos, cutouts made on this computer, posters
   FILE CONVERTER      Video, audio, pictures, documents and archives
-  COMPRESSOR          Lighter pictures, videos and PDFs, folders into a ZIP
-  PDF STUDIO          Merge, split, watermark, searchable scans (offline OCR)
-  NEXUS SECURITY      Hide private details in pictures and PDFs; lock files (.nxsafe)
-  PRIVATE VAULT       Passwords and notes, encrypted with your password
-  SYSTEM CLEANER      Find wasted space and move it to the Recycle Bin
+  COMPRESSOR          Lighter pictures, videos and PDFs; ZIPs made and opened
+  PDF STUDIO          Merge, split, sign, watermark, searchable scans (offline OCR)
+  SECURITY            What a file says about you, copies without it, locked files
+  PRIVATE VAULT       Passwords, notes and documents, encrypted with your password
+  SYSTEM CLEANER      Wasted space: caches go at once, your files to the trash
   SETTINGS            4 themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark
-  NEXUS LIVE          Your TV playlists
+  IPTV                Your TV playlists
   TEMP MAIL           Throwaway email addresses
   TEMP NUMBER         Public numbers that receive SMS
   QR STUDIO           Create, check and read QR codes

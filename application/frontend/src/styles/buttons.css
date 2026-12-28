@@ -31,6 +31,12 @@
 [data-theme='light'] { --g-rim: inset 0 0 0 0.75px rgba(24, 48, 96, 0.13), inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92), inset 0 -8px 10px -9px rgba(24, 56, 120, 0.24), inset 0 9px 10px -9px rgba(255, 255, 255, 0.85), 0 4px 9px -5px rgba(20, 40, 84, 0.34);
   --g-thin: inset 0 0 0 0.75px rgba(24, 48, 96, 0.12), inset 0 1px 0.5px rgba(255, 255, 255, 0.9);
   --g-edge-mix: rgba(255, 255, 255, 0.72); --g-top: 42%; --g-bot: 8%; }
+/* A room that is dark in every theme (the credits, a countdown on the whole
+   screen) has white signs: its glass is the dark one in a light theme too. */
+[data-theme='light'] .nx-night { --solid-card-bg: #0b1326; --solid-card-elevated: #131c33; --g-neutral: #242c42; --g-edge-mix: rgba(255, 255, 255, 0.34); --g-top: 30%; --g-bot: 12%;
+  --g-rim: inset 0 0 0 0.75px rgba(255, 255, 255, 0.13), inset 0 1px 0.5px rgba(255, 255, 255, 0.46), inset 0 -1px 0.5px rgba(255, 255, 255, 0.17), inset 0 10px 12px -10px rgba(255, 255, 255, 0.34), inset 0 -9px 12px -10px rgba(0, 4, 20, 0.36), 0 5px 12px -7px rgba(0, 4, 20, 0.7);
+  --g-thin: inset 0 0 0 0.75px rgba(255, 255, 255, 0.1), inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08); }
+[data-nexus-theme='gold'][data-theme='light'] .nx-night { --solid-card-bg: #1b1710; --solid-card-elevated: #262016; --g-neutral: #3a3222; --g-edge-mix: rgba(236, 204, 130, 0.55); --g-top: 20%; }
 /* Gold is polished metal: a gilded edge, and no glass. The button keeps its
    colour, matte, with the gold rim doing the work of the bevel. */
 [data-nexus-theme='gold'][data-theme='dark'] { --g-rim: inset 0 0 0 0.75px rgba(236, 204, 130, 0.24), inset 0 1px 0.5px rgba(255, 234, 182, 0.42), inset 0 -8px 12px -10px rgba(0, 0, 0, 0.4), 0 4px 10px -7px rgba(0, 0, 0, 0.7); --g-thin: inset 0 0 0 0.75px rgba(236, 204, 130, 0.18); --g-edge-mix: rgba(236, 204, 130, 0.55); --g-top: 20%; }
@@ -48,11 +54,10 @@
 :is(.nx-btn[data-variant='danger'], .tone-danger-badge) { --g-tint: var(--tone-rose); --g-fill: 26%; --g-floor-p: 88%; --g-edge-f: 0.746; }
 .tone-success-badge { --g-tint: var(--tone-emerald); --g-fill: 24%; --g-floor-p: 88%; --g-edge-f: 0.746; }
 .tone-warning-badge { --g-tint: var(--tone-amber); --g-fill: 24%; --g-floor-p: 88%; --g-edge-f: 0.746; }
-.tone-info-badge { --g-tint: var(--tone-indigo); --g-fill: 24%; --g-floor-p: 88%; --g-edge-f: 0.746; }
 .rw-btn { --g-tint: var(--nexus-accent); --g-tint-2: var(--nexus-royal); --g-fill: 30%; --g-floor-p: 88%; --g-edge-f: 0.746; }
 .rw-btn.tm-red { --g-tint: var(--tone-rose); --g-fill: 26%; --g-floor-p: 88%; }
 :is(.md-langs button[aria-pressed='true'], .reel .rw-btn[aria-pressed='true'], .nc-chips button[aria-pressed='true'], .fw-format-grid button[aria-checked='true'], .fw-fit button[aria-checked='true']) {
-  --g-tint: var(--control-checked-bg); --g-fill: 84%; --g-floor: #020617; --g-edge-f: 0.746; }
+  --g-tint: var(--control-checked-bg); --g-fill: 84%; --g-floor: var(--control-checked-floor, #020617); --g-edge-f: 0.746; }
 /* Chosen in a wash of the accent, or in white on a film. */
 :is(.cl-places > button[aria-pressed='true'], .pc-runs li > button[aria-pressed='true'], .nc-kinds button[aria-checked='true'], .ai-prefs-nav button[aria-current='page']) {
   --g-tint: var(--nexus-accent); --g-fill: 30%; --g-floor-p: 88%; --g-edge-f: 0.746; }
@@ -61,7 +66,7 @@
 /* The drag-to-bookmarks pill is an anchor wearing the checked colour with
    dark words: the same pane, over a white floor so the sky stays bright
    enough for those words (a dark floor would grey it under them). */
-.dl-bookmark { --g-tint: var(--control-checked-bg); --g-fill: 84%; --g-floor: #ffffff; --g-edge-f: 0.746; }
+.dl-bookmark { --g-tint: var(--control-checked-bg); --g-fill: 84%; --g-floor: var(--control-checked-floor, #ffffff); --g-edge-f: 0.746; }
 /* Media Downloader, the quiet pieces around the coloured one. */
 :is(.md-engine-pill, .md-field-btn, .md-more, .md-open, .md-langs button:not([aria-pressed='true'])) {
   --g-tint: var(--g-neutral); --g-fill: 58%; }
@@ -78,8 +83,10 @@
 html [data-g='full'][data-g][data-g]:not(.nx-side *) {
   /* The tint, with its chroma raised: what shows through the edge is
      saturated too (hero backdrop below), so red stays YouTube red over a
-     blue or purple ground instead of going bordeaux. Opacity unchanged. */
-  --g-tint-s: oklch(from var(--g-tint, var(--g-tint-auto, var(--g-neutral))) l calc(c * 1.22) h);
+     blue or purple ground instead of going bordeaux. Opacity unchanged.
+     Kept inside what a screen can show: a red of 102 per cent, mixed and
+     drawn by the processor, goes round to nought and the button turns teal. */
+  --g-tint-s: rgb(from oklch(from var(--g-tint, var(--g-tint-auto, var(--g-neutral))) l calc(c * 1.22) h) clamp(0, r, 255) clamp(0, g, 255) clamp(0, b, 255));
   background-color: color-mix(in srgb,
     var(--g-tint-s) calc((var(--g-fill, var(--g-fill-auto, 76%)) + var(--g-boost, 0%)) * var(--g-edge-f, 0.746)),
     color-mix(in srgb, var(--g-floor, var(--g-floor-auto, var(--solid-card-bg))) calc(var(--g-floor-p, var(--g-floor-p-auto, 55%)) * var(--g-edge-f, 0.746)), transparent)) !important;
@@ -121,7 +128,7 @@ html [data-g='full'][data-g][data-g]:not(.nx-side *) {
     inset -16px 0 20px -16px color-mix(in srgb, var(--g-split-b, transparent) 80%, transparent),
     0 7px 16px -9px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 52%, rgba(0, 4, 20, 0.72)) !important;
 }
-[data-theme='light'] [data-g='full'][data-g][data-g]:not(.nx-side *) {
+[data-theme='light'] [data-g='full'][data-g][data-g]:not(.nx-side *, .nx-night *) {
   box-shadow:
     inset 0 1.5px 0.5px color-mix(in srgb, #fff 78%, var(--g-tint, var(--g-tint-auto, var(--g-neutral)))),
     inset 0 -1px 0.5px rgba(255, 255, 255, 0.55),
@@ -134,6 +141,13 @@ html [data-g='full'][data-g][data-g]:not(.nx-side *) {
     inset -16px 0 20px -16px color-mix(in srgb, var(--g-split-b, transparent) 80%, transparent),
     0 6px 14px -8px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 40%, rgba(20, 40, 84, 0.5)) !important;
 }
+/* On a pane, and in a row that is chosen, the ground is lighter or darker than the card: the small print and the coloured words of what
+   stands there move away from it (themeRegistry works out how far). */
+html [data-g]:is([data-g='full'], [data-drop]):not(.nx-side *) { --text-muted: var(--text-secondary); --nexus-accent-ink: var(--pane-ink); --tinted-cta-text: var(--pane-ink); --accent-pill-text: var(--pane-ink); --status-danger-text: var(--pane-danger); }
+/* Gold and the blue of Apple are lighter than a dark card by more than the small print can bear. */
+html[data-nexus-theme='classic'][data-theme='dark'] [data-g]:is([data-g='full'], [data-drop]):not(.nx-side *) { --text-secondary: color-mix(in srgb, var(--text-primary) 86%, transparent); }
+html[data-nexus-theme='gold'][data-theme='dark'] [data-g]:is([data-g='full'], [data-drop]):not(.nx-side *) { --text-secondary: var(--text-primary); }
+html [data-g='thin']:not(.nx-side *) { --nexus-accent-ink: var(--pane-ink); }
 /* Gold: no bend, no blur, no see-through edge; the rim is the polished edge. */
 [data-nexus-theme='gold'] [data-g='full'][data-g][data-g]:not(.nx-side *) {
   --g-edge-f: 1 !important;
@@ -152,7 +166,12 @@ html [data-g='full'][data-g][data-g]:not(.nx-side *) {
 /* Under the hand the pane fills a little and catches more light; pressed, the
    light goes down into it. Transform and opacity stay with each button. */
 html [data-g='full']:hover:not(:disabled, [aria-disabled='true'], .nx-side *) { --g-boost: 4%; --g-top: 38%; }
-[data-theme='light'] [data-g='full']:hover:not(:disabled, [aria-disabled='true']) { --g-top: 52%; }
+[data-theme='light'] [data-g='full']:hover:not(:disabled, [aria-disabled='true'], .nx-night *) { --g-top: 52%; }
+/* White words on a colour, in a light theme: with all that light from above they would sink into it. */
+[data-theme='light'] [data-g='full'][data-g-bright]:not(.nx-night *) { --g-top: 20%; }
+[data-nexus-theme='classic'][data-theme='light'] [data-g='full'][data-g-bright]:not(.nx-night *) { --g-top: 10%; }
+[data-theme='light'] [data-g='full'][data-g-bright]:hover:not(:disabled, [aria-disabled='true'], .nx-night *) { --g-top: 27%; }
+[data-nexus-theme='classic'][data-theme='light'] [data-g='full'][data-g-bright]:hover:not(:disabled, [aria-disabled='true'], .nx-night *) { --g-top: 15%; }
 html [data-g='full']:active:not(:disabled, [aria-disabled='true'], .nx-side *) { --g-boost: 7%; --g-top: 16%; --g-bot: 18%; }
 html[data-nexus-theme='gold'] [data-g='full']:hover:not(:disabled) { --g-top: 26%; }
 html[data-nexus-theme='classic'] [data-g='full']:hover:not(:disabled) { --g-top: 30%; }

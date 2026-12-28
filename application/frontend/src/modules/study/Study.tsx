@@ -1,5 +1,5 @@
 /** NEXUS AI › Study: your sets of questions, what waits today, and the days before a test. */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, ChevronDown, ChevronLeft, FileDown, Flame, Layers, ListChecks, Pencil, Play, Plus, RotateCcw, Shuffle, Square, Table, Trash2, TriangleAlert } from 'lucide-react';
 import { nexusRpc, revealOutputFile } from '../../api/client';
@@ -16,6 +16,7 @@ import { Flip } from './Flip';
 import { Gauge } from './Gauge';
 import { NewSet, type Start } from './NewSet';
 import { Session } from './Session';
+import { poll } from '../../utils/poll';
 
 type At = { at: 'shelf' } | { at: 'set'; id: string } | { at: 'ask' | 'flip'; id: string | null; title: string; lang: string; cards: StudyCard[] };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -31,15 +32,17 @@ export const Study: React.FC<{ head: (title: React.ReactNode, right?: React.Reac
   const id = where.at === 'set' ? where.id : null;
 
   const load = useCallback(async () => { const r = await listSets(); setSets(r.sets); setToday(r.today); }, []);
-  const loadSet = useCallback(async (which: string) => setOpen(await openSet(which)), []);
+  /** The one that is open now: an answer about another one that comes late is not shown under its name. */
+  const wanted = useRef(id);
+  wanted.current = id;
+  const loadSet = useCallback(async (which: string) => { const s = await openSet(which); if (wanted.current === which) setOpen(s); }, []);
   useEffect(() => { void load().catch(fail); }, [load, fail, where.at]);
   useEffect(() => { if (id) void loadSet(id).catch((e) => { fail(e); setWhere({ at: 'shelf' }); }); else setOpen(null); }, [id, loadSet, fail]);
   // While questions are being made the page follows them.
   const making = sets?.some((s) => s.state === 'making') || open?.set.state === 'making';
   useEffect(() => {
     if (!making) return undefined;
-    const t = window.setInterval(() => { void load().catch(() => undefined); if (id) void loadSet(id).catch(() => undefined); }, 900);
-    return () => window.clearInterval(t);
+    return poll(900, () => Promise.all([load(), id ? loadSet(id) : undefined]), () => undefined);
   }, [making, load, loadSet, id]);
   useEffect(() => { if (start) { setFresh(start); onStarted(); } }, [start, onStarted]);
 

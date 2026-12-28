@@ -42,12 +42,6 @@ const kinds = new Map<string, Kind>([
 ]);
 const known = new Map<string, Kind>();
 
-/** Adds a kind, or changes one. */
-export function defineKind(name: string, look: Partial<Kind>): void {
-  kinds.set(name, { ...kindOf(name), ...look });
-  known.clear();
-}
-
 export function kindOf(name: string): Kind {
   const had = known.get(name);
   if (had) return had;

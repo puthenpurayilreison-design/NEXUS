@@ -8,7 +8,6 @@
 import type * as T from 'three';
 import type { Animal, CreateAnimalOptions, PlayOptions } from '../../vendor/procedural-animals';
 import type { LaTier } from '../laTypes';
-import { isCalm } from '../../utils/motion';
 import { mulberry32 } from '../laUtils';
 
 export type Three = typeof T;
@@ -656,5 +655,3 @@ export function makeResident(
   me.ready.catch(() => undefined);
   return me;
 }
-
-export { isCalm };

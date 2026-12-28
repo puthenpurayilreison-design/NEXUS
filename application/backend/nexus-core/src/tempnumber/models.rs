@@ -148,20 +148,3 @@ pub struct TempNumberStateSnapshot {
     pub restrictions: Vec<SourceRestrictionInfo>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct BrowseNumbersRequest {
-    pub source_id: String,
-    pub country_code: String,
-    #[serde(default)]
-    pub page: u32,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct FetchMessagesRequest {
-    pub e164: String,
-    #[serde(default)]
-    pub source_id: Option<String>,
-    /// true = bypass the cache (rate-limited honestly, never silently).
-    #[serde(default)]
-    pub refresh: bool,
-}

@@ -219,7 +219,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
         key={c.id}
         layout={still ? false : 'position'}
         transition={{ type: 'spring', stiffness: 420, damping: 38 }}
-        className="nc-card"
+        className="nc-card nx-night"
         data-cat={c.category}
         data-look={c.look || undefined}
         data-state={stateOf(c, now, prefs?.near_days ?? 7)}

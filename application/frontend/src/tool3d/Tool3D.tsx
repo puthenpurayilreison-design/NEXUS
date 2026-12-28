@@ -283,6 +283,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       world.update({ dt: 0, t: 0, px: 0, py: 0, inside: false, light: document.documentElement.dataset.theme === 'light' }, live.current);
       if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(world.scene, world.camera).catch(() => undefined);
       if (over) return;
+      world.rehearse?.(() => renderer.render(world.scene, world.camera));
       renderer.render(world.scene, world.camera);
       setOn(true);
       ready.current?.(true);

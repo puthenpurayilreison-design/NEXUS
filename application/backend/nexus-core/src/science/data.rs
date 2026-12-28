@@ -43,26 +43,35 @@ pub(crate) fn material(low: &str) -> Option<&'static Value> {
         .find(|m| names_match(m, low))
 }
 
-/// The planet or moon named in the question.
-pub(crate) fn body(low: &str) -> Option<&'static Value> {
-    planets()["bodies"]
-        .as_array()?
-        .iter()
-        .find(|m| names_match(m, low))
+/// The planets and moons named in the question.
+pub(crate) fn bodies_named(low: &str) -> impl Iterator<Item = &'static Value> {
+    let named: Vec<&'static Value> = planets()["bodies"].as_array().into_iter().flatten().filter(|m| names_match(m, low)).collect();
+    named.into_iter()
 }
 
-pub(crate) fn road_friction(low: &str) -> (f64, &'static str) {
+pub(crate) fn road_friction(ask: &Ask) -> (f64, &'static str) {
     let f = &materials()["road_friction"];
-    for (k, words) in [
-        ("ice", ["ghiaccio", "ice"]),
-        ("snow", ["neve", "snow"]),
-        ("wet", ["bagnat", "wet"]),
-    ] {
-        if words.iter().any(|w| low.contains(w)) {
-            return (f[k].as_f64().unwrap_or(0.4), k);
-        }
-    }
-    (f["dry"].as_f64().unwrap_or(0.7), "dry")
+    let road = if ask.has(&["ghiacc"]) || ask.word(&["ice", "icy"]) {
+        "ice"
+    } else if ask.has(&["neve", "nevos", "innevat"]) || ask.word(&["snow", "snowy"]) {
+        "snow"
+    } else if ask.has(&["bagnat", "pioggia", "umid"]) || ask.word(&["wet", "rain", "rainy"]) {
+        "wet"
+    } else {
+        "dry"
+    };
+    (f[road].as_f64().unwrap_or(0.4), road)
+}
+
+/// "gravità su Marte", "mass of the Moon", "Mars's diameter": the property and the planet next to each other, with only small words between them.
+/// "Quanto pesa una massa di 5 kg sulla Luna" asks nothing about the mass of the Moon, nor "una massa di terra" about that of the Earth.
+fn asked_of(low: &str, property: &str, name: &str) -> bool {
+    const SMALL: &str = r"(?:\s+|['’]|\b(?:di|del|dell|della|dello|de|il|la|lo|su|sul|sulla|sopra|in|superficie|superficiale|al|alla|suolo|medi[ao]|terrestre|orbitale|dal|sole|equatoriale|pianeta|è|of|on|the|surface|mean|average|from|sun|planet|is)\b)*";
+    let after = format!(r"(?:^|\W){}{SMALL}(?:^|\s|['’]){}(?:\W|$)", regex::escape(property), regex::escape(name));
+    let before = format!(r"(?:^|\W){}(?:['’]s?)?\s+(?:mean\s+|average\s+|surface\s+)?{}(?:\W|$)", regex::escape(name), regex::escape(property));
+    let says = |p: &str| regex::Regex::new(p).is_ok_and(|r| r.is_match(low));
+    let ground = name == "terra" && regex::Regex::new(r"(?:\W|^)(?:di|a|per|da) terra(?:\W|$)").is_ok_and(|r| r.is_match(low));
+    !ground && (says(&after) || says(&before))
 }
 
 pub(crate) fn lookup(ask: &Ask) -> Option<Work> {
@@ -160,7 +169,8 @@ pub(crate) fn lookup(ask: &Ask) -> Option<Work> {
     .into_iter()
     .find(|(_, words, _)| ask.has(words));
     if let Some((key, _, unit)) = prop {
-        if ask.has(&["calcola", "calculate"]) && !ask.has(&["qual", "what"]) {
+        // The sea is not the water of the table, and the density of a town is that of its people.
+        if ask.has(&["calcola", "calculate"]) && !ask.has(&["qual", "what"]) || ask.has(&["popolazione", "population", "salat", "sea water", "seawater", "di mare", "del mare"]) {
             return None;
         }
         let m = material(low)?;
@@ -209,8 +219,12 @@ pub(crate) fn lookup(ask: &Ask) -> Option<Work> {
         "velocità di fuga",
         "escape velocity",
     ];
+    let asked = |p: &Value| {
+        let names: Vec<&str> = p["names"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        planet_words.iter().filter(|w| low.contains(**w)).any(|w| names.iter().any(|n| asked_of(low, w.trim_end_matches(" di").trim_end_matches(" of").trim_end_matches(" on"), n)))
+    };
     if ask.has(&planet_words) {
-        if let Some(p) = body(low) {
+        if let Some(p) = bodies_named(low).find(|p| asked(p)) {
             let raw_name = p["names"][if ask.it { 0 } else { 1 }].as_str()?;
             let name = raw_name[..1].to_uppercase() + &raw_name[1..];
             let name = name.as_str();
@@ -318,7 +332,9 @@ pub(crate) fn lookup(ask: &Ask) -> Option<Work> {
         "depth of the",
         "spessore",
         "thickness",
-    ]) {
+    // The crust of a pizza and the coat of a horse are thick too.
+    ]) && (ask.has(&["terrestre", "geolog", "nucleo", "inner core", "outer core", "profondità", "oceanic", "continental"]) || ask.word(&["terra", "earth", "earth's", "pianeta", "planet"]))
+    {
         let e = earth();
         if let Some(l) = e["layers"].as_array()?.iter().find(|m| names_match(m, low)) {
             let name = l["names"][if ask.it { 0 } else { 1 }].as_str()?;

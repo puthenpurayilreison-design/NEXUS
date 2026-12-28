@@ -37,6 +37,7 @@ const COINIT_APARTMENTTHREADED: DWORD = 0x2;
 
 const WS_OVERLAPPEDWINDOW: DWORD = 0x00CF_0000;
 const WS_CLIPCHILDREN: DWORD = 0x0200_0000;
+const WS_MAXIMIZE: DWORD = 0x0100_0000;
 const CS_HREDRAW: UINT = 0x0002;
 const CS_VREDRAW: UINT = 0x0001;
 
@@ -81,6 +82,10 @@ const WM_APP_COVERED: UINT = 0x800A;
 /// One line of Windows from the icon beside the clock: a `Box<(String, String)>`.
 const WM_APP_TELL: UINT = 0x800B;
 const WM_APP_QUIT: UINT = 0x800C;
+/// The page shows something whole (a channel, a count), or stops.
+const WM_APP_FULL: UINT = 0x800D;
+/// Asked by a second start: the port of this one.
+const WM_APP_PORT: UINT = 0x800E;
 const WM_SETFOCUS: UINT = 0x0007;
 const TIMER_STILL_NEEDED: usize = 1;
 /// Out of sight for a while: the page gives its memory back.
@@ -89,26 +94,30 @@ const TIMER_REST: usize = 2;
 const TIMER_TOLD: usize = 3;
 
 const GWLP_USERDATA: i32 = -21;
+const GWL_STYLE: i32 = -16;
 const IMAGE_ICON: UINT = 1;
 const LR_DEFAULTSIZE: UINT = 0x0000_0040;
 const LR_SHARED: UINT = 0x0000_8000;
 const IDC_ARROW: LPCWSTR = 32512usize as LPCWSTR;
 
-const SM_CXSCREEN: i32 = 0;
-const SM_CYSCREEN: i32 = 1;
 const SM_CXICON: i32 = 11;
 const SM_CYICON: i32 = 12;
 const SM_CXSMICON: i32 = 49;
 const SM_CYSMICON: i32 = 50;
 
+const SWP_NOSIZE: UINT = 0x0001;
+const SWP_NOMOVE: UINT = 0x0002;
 const SWP_NOZORDER: UINT = 0x0004;
 const SWP_NOACTIVATE: UINT = 0x0010;
+const SWP_FRAMECHANGED: UINT = 0x0020;
+const SWP_NOOWNERZORDER: UINT = 0x0200;
 
 const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 const DWMWA_USE_IMMERSIVE_DARK_MODE: DWORD = 20;
 const DWMWA_WINDOW_CORNER_PREFERENCE: DWORD = 33;
 const DWMWA_CAPTION_COLOR: DWORD = 35;
 const DWMWA_TEXT_COLOR: DWORD = 36;
+const DWMWCP_SQUARE: i32 = 1;
 const DWMWCP_ROUND: i32 = 2;
 
 const WINDOW_CLASS_NAME: &str = "NEXUS_NATIVE_DESKTOP_WINDOW_CLASS";
@@ -153,6 +162,7 @@ const IID_PROCESS_FAILED: GUID = GUID::from_u128(0x79e0aea4_990b_42d9_aa1d_0fcc2
 const IID_ENV_OPTIONS: GUID = GUID::from_u128(0x2fde08a8_1e9a_4766_8c05_95a9ceb9d1c5);
 const IID_WEBVIEW2_19: GUID = GUID::from_u128(0x6921f954_79b0_437f_a997_c85811897c68);
 const IID_NEW_WINDOW_REQ: GUID = GUID::from_u128(0xd4c185fe_c81c_4989_97af_2d3fa7ab5651);
+const IID_FULL_CHANGED: GUID = GUID::from_u128(0xe45d98b1_afef_45be_8baf_6c7728867f73);
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -161,6 +171,16 @@ struct RECT {
     top: i32,
     right: i32,
     bottom: i32,
+}
+
+/// What Windows tells of a screen: all of it, and what the taskbar leaves.
+#[repr(C)]
+#[derive(Default)]
+struct MONITORINFO {
+    size: DWORD,
+    all: RECT,
+    work: RECT,
+    flags: DWORD,
 }
 
 #[repr(C)]
@@ -291,7 +311,8 @@ struct ICoreWebView2ProcessFailedEventArgsVtbl {
 struct ITaskbarList3Vtbl {
     base: IUnknownVtbl,
     init: unsafe extern "system" fn(*mut c_void) -> HRESULT,
-    _tabs: [usize; 5],
+    _tabs: [usize; 4],
+    mark_fullscreen_window: unsafe extern "system" fn(*mut c_void, HWND, BOOL) -> HRESULT,
     set_progress_value: unsafe extern "system" fn(*mut c_void, HWND, u64, u64) -> HRESULT,
     set_progress_state: unsafe extern "system" fn(*mut c_void, HWND, i32) -> HRESULT,
 }
@@ -354,6 +375,13 @@ struct ICoreWebView2Vtbl {
     stop: unsafe extern "system" fn(*mut c_void) -> HRESULT,
     add_new_window_requested:
         unsafe extern "system" fn(*mut c_void, *mut c_void, *mut i64) -> HRESULT,
+    /// remove_NewWindowRequested … OpenDevToolsWindow, in the order of webview2-com-sys 0.39.1.
+    _between: [usize; 7],
+    add_contains_full_screen_element_changed:
+        unsafe extern "system" fn(*mut c_void, *mut c_void, *mut i64) -> HRESULT,
+    remove_contains_full_screen_element_changed:
+        unsafe extern "system" fn(*mut c_void, i64) -> HRESULT,
+    contains_full_screen_element: unsafe extern "system" fn(*mut c_void, *mut BOOL) -> HRESULT,
 }
 
 #[repr(C)]
@@ -495,6 +523,8 @@ unsafe extern "system" {
     fn GetWindowPlacement(h_wnd: HWND, placement: *mut WINDOWPLACEMENT) -> BOOL;
     fn SetWindowPlacement(h_wnd: HWND, placement: *const WINDOWPLACEMENT) -> BOOL;
     fn MonitorFromRect(rect: *const RECT, flags: DWORD) -> *mut c_void;
+    fn MonitorFromWindow(h_wnd: HWND, flags: DWORD) -> *mut c_void;
+    fn GetMonitorInfoW(monitor: *mut c_void, info: *mut MONITORINFO) -> BOOL;
     fn IsWindowVisible(h_wnd: HWND) -> BOOL;
     fn SetTimer(h_wnd: HWND, id: usize, every_ms: UINT, f: *mut c_void) -> usize;
     fn KillTimer(h_wnd: HWND, id: usize) -> BOOL;
@@ -562,6 +592,7 @@ unsafe extern "system" {
         fu_load: UINT,
     ) -> *mut c_void;
     fn CreateSolidBrush(color: DWORD) -> HBRUSH;
+    fn DeleteObject(object: *mut c_void) -> BOOL;
     fn RegisterClassExW(lpwcx: *const WNDCLASSEXW) -> u16;
     fn CreateWindowExW(
         dw_ex_style: DWORD,
@@ -692,6 +723,17 @@ pub fn focus_existing_nexus_window() -> bool {
         AllowSetForegroundWindow(ANY_PROCESS);
         PostMessageW(hwnd, WM_APP_REVEAL, 0, 0) != 0
     }
+}
+
+/// The port of a NEXUS that has a window already: the usual one can belong to another program.
+pub fn port_of_running() -> Option<u16> {
+    let cls = to_wide(WINDOW_CLASS_NAME);
+    let hwnd = unsafe { FindWindowW(cls.as_ptr(), null()) };
+    (!hwnd.is_null())
+        .then(|| around::ask(hwnd, WM_APP_PORT, 0, 0))
+        .flatten()
+        .and_then(|port| u16::try_from(port).ok())
+        .filter(|port| *port != 0)
 }
 
 // ============================================================================
@@ -1002,18 +1044,18 @@ pub enum Stay {
     No,
 }
 
-fn is_internal_app_uri(uri: &str, local_port: u16) -> bool {
-    let lower = uri.trim().to_ascii_lowercase();
-    if lower.starts_with("about:")
-        || lower.starts_with("blob:")
-        || lower.starts_with("data:")
-        || lower.starts_with("javascript:")
-    {
-        return true;
-    }
-    let p1 = format!("http://127.0.0.1:{}", local_port);
-    let p2 = format!("http://localhost:{}", local_port);
-    lower.starts_with(&p1) || lower.starts_with(&p2)
+unsafe fn screen(monitor: *mut c_void) -> Option<MONITORINFO> {
+    let mut info = MONITORINFO {
+        size: core::mem::size_of::<MONITORINFO>() as DWORD,
+        ..Default::default()
+    };
+    (!monitor.is_null() && GetMonitorInfoW(monitor, &mut info) != 0).then_some(info)
+}
+
+/// The screen that shows most of the window.
+unsafe fn screen_of(hwnd: HWND) -> Option<MONITORINFO> {
+    const NEAREST: DWORD = 2;
+    screen(MonitorFromWindow(hwnd, NEAREST))
 }
 
 struct WindowShellState {
@@ -1047,6 +1089,8 @@ struct WindowShellState {
     fast: bool,
     /// Opening it failed once, and it was tried in the other way.
     second_try: bool,
+    /// How the window was (its frame and its place) before it took the whole screen.
+    before_full: Option<(isize, WINDOWPLACEMENT)>,
 }
 
 impl WindowShellState {
@@ -1124,8 +1168,8 @@ impl WindowShellState {
         PostMessageW(self.hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
     }
 
-    /// The bar that fills in the button of the taskbar.
-    unsafe fn show_work(&mut self, said: u32) {
+    /// The taskbar, asked for the first time it is needed.
+    unsafe fn taskbar(&mut self) -> Option<&'static ITaskbarList3Vtbl> {
         const CLASS: GUID = GUID::from_u128(0x56fdf344_fd6d_11d0_958a_006097c9a090);
         const LIST: GUID = GUID::from_u128(0xea1afb91_9e28_4b86_90e9_9e9f8a5eefaf);
         const IN_PROCESS: DWORD = 1;
@@ -1134,26 +1178,88 @@ impl WindowShellState {
             if CoCreateInstance(&CLASS, null_mut(), IN_PROCESS, &LIST, &mut list) < 0
                 || list.is_null()
             {
-                return;
+                return None;
             }
             let vtbl = *(list as *mut *const ITaskbarList3Vtbl);
             if ((*vtbl).init)(list) < 0 {
                 com_release(list);
-                return;
+                return None;
             }
             self.taskbar = list;
         }
-        let vtbl = *(self.taskbar as *mut *const ITaskbarList3Vtbl);
+        Some(&**(self.taskbar as *mut *const ITaskbarList3Vtbl))
+    }
+
+    /// What the page shows whole gets the whole screen: by itself WebView2 only fills the window, and the title and the
+    /// taskbar stayed. Then the window is again as it was, also when it was maximised.
+    unsafe fn whole_screen(&mut self, on: bool) {
+        if on == self.before_full.is_some() {
+            return;
+        }
+        let corners = if on { DWMWCP_SQUARE } else { DWMWCP_ROUND };
+        if on {
+            let mut was = WINDOWPLACEMENT {
+                length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT,
+                ..Default::default()
+            };
+            let Some(MONITORINFO { all, .. }) = screen_of(self.hwnd) else {
+                return;
+            };
+            if GetWindowPlacement(self.hwnd, &mut was) == 0 {
+                return;
+            }
+            let frame = GetWindowLongPtrW(self.hwnd, GWL_STYLE);
+            self.before_full = Some((frame, was));
+            let bare = frame & !((WS_OVERLAPPEDWINDOW | WS_MAXIMIZE) as isize);
+            SetWindowLongPtrW(self.hwnd, GWL_STYLE, bare);
+            SetWindowPos(
+                self.hwnd,
+                null_mut(),
+                all.left,
+                all.top,
+                all.right - all.left,
+                all.bottom - all.top,
+                SWP_NOOWNERZORDER | SWP_FRAMECHANGED,
+            );
+        } else if let Some((frame, was)) = self.before_full.take() {
+            // Without the sign of "maximised": the place below puts it back, and does nothing for a window that has it already.
+            SetWindowLongPtrW(self.hwnd, GWL_STYLE, frame & !(WS_MAXIMIZE as isize));
+            SetWindowPlacement(self.hwnd, &was);
+            SetWindowPos(
+                self.hwnd,
+                null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED,
+            );
+        }
+        DwmSetWindowAttribute(
+            self.hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&corners as *const i32).cast(),
+            4,
+        );
+        if let Some(bar) = self.taskbar() {
+            let _ = (bar.mark_fullscreen_window)(self.taskbar, self.hwnd, i32::from(on));
+        }
+    }
+
+    /// The bar that fills in the button of the taskbar.
+    unsafe fn show_work(&mut self, said: u32) {
+        let Some(vtbl) = self.taskbar() else { return };
         let (state, share) = (said & 0xFF, u64::from(said >> 8));
-        let _ = ((*vtbl).set_progress_state)(self.taskbar, self.hwnd, state as i32);
+        let _ = (vtbl.set_progress_state)(self.taskbar, self.hwnd, state as i32);
         if state > 1 {
-            let _ = ((*vtbl).set_progress_value)(self.taskbar, self.hwnd, share, 1000);
+            let _ = (vtbl.set_progress_value)(self.taskbar, self.hwnd, share, 1000);
         }
     }
 
     /// The page has died: it is opened again. Three times in a minute means that it cannot live here: then NEXUS
     /// goes on in the browser instead of showing an empty window.
     unsafe fn page_lost(&mut self, whole: bool) {
+        self.whole_screen(false);
         let now = std::time::Instant::now();
         let soon = self
             .lost
@@ -1185,7 +1291,12 @@ impl WindowShellState {
             length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT,
             ..Default::default()
         };
-        if GetWindowPlacement(self.hwnd, &mut p) != 0 {
+        let there = GetWindowPlacement(self.hwnd, &mut p) != 0;
+        // Closed while it filled the screen: the place it had before that.
+        if let Some((_, was)) = self.before_full {
+            p = was;
+        }
+        if there {
             let r = p.rc_normal_position;
             self.kept.place = Some([r.left, r.top, r.right, r.bottom]);
             const WAS_MAXIMIZED: UINT = 0x2;
@@ -1342,6 +1453,7 @@ impl WindowShellState {
         match choice as usize {
             OPEN => self.come_back(),
             QUIT => {
+                self.remember_place();
                 self.quitting = true;
                 DestroyWindow(self.hwnd);
             }
@@ -1354,7 +1466,8 @@ impl WindowShellState {
             return;
         }
         let mut rc = RECT::default();
-        if GetClientRect(self.hwnd, &mut rc) != 0 {
+        // A minimised window has no inside: told so, the page would be laid out for nothing at all, and again when it comes back.
+        if GetClientRect(self.hwnd, &mut rc) != 0 && rc.right > 0 && rc.bottom > 0 {
             let vtbl = *(self.controller as *mut *const ICoreWebView2ControllerVtbl);
             let _ = ((*vtbl).set_bounds)(self.controller, rc);
         }
@@ -1755,6 +1868,20 @@ unsafe extern "system" fn ctrl_invoke(
     let _ = ((*wv_vtbl).add_process_failed)(webview, lost_handler as *mut c_void, &mut tok_lost);
     lost_release(lost_handler as *mut c_void);
 
+    // A channel or a count shown whole: the window becomes as large as the screen.
+    let full_handler = Box::into_raw(Box::new(LostHandler {
+        vtbl: &FULL_VTBL,
+        refs: AtomicU32::new(1),
+        hwnd: (*st).hwnd,
+    }));
+    let mut tok_full: i64 = 0;
+    let _ = ((*wv_vtbl).add_contains_full_screen_element_changed)(
+        webview,
+        full_handler as *mut c_void,
+        &mut tok_full,
+    );
+    lost_release(full_handler as *mut c_void);
+
     // Intercept top-level external navigations -> open in user's OS default browser (Firefox)
     let nav_handler = Box::into_raw(Box::new(NavStartingHandler {
         vtbl: &NAV_STARTING_VTBL,
@@ -1835,7 +1962,7 @@ unsafe extern "system" fn new_win_invoke(
     let mut raw_uri: LPWSTR = null_mut();
     if ((*a_vtbl).uri)(args, &mut raw_uri) >= 0 {
         if let Some(uri) = pwstr_to_string_and_free(raw_uri) {
-            if !is_internal_app_uri(&uri, me.local_port) {
+            if !crate::is_internal_app_uri(&uri, me.local_port) {
                 let _ = ((*a_vtbl).set_handled)(args, 1);
                 open_url_in_default_browser(&uri);
             }
@@ -1844,6 +1971,7 @@ unsafe extern "system" fn new_win_invoke(
     S_OK
 }
 
+/// Tells the window what happened to the page: it died, or it shows something whole.
 #[repr(C)]
 struct LostHandler {
     vtbl: *const ComEventVtbl2,
@@ -1920,6 +2048,50 @@ unsafe extern "system" fn lost_invoke(
     S_OK
 }
 
+static FULL_VTBL: ComEventVtbl2 = ComEventVtbl2 {
+    base: IUnknownVtbl {
+        query_interface: full_qi,
+        add_ref: lost_add_ref,
+        release: lost_release,
+    },
+    invoke: full_invoke,
+};
+
+unsafe extern "system" fn full_qi(
+    this: *mut c_void,
+    riid: *const GUID,
+    ppv: *mut *mut c_void,
+) -> HRESULT {
+    if ppv.is_null() || riid.is_null() {
+        return E_POINTER;
+    }
+    if *riid == IID_IUNKNOWN || *riid == IID_FULL_CHANGED {
+        *ppv = this;
+        lost_add_ref(this);
+        S_OK
+    } else {
+        *ppv = null_mut();
+        E_NOINTERFACE
+    }
+}
+
+unsafe extern "system" fn full_invoke(
+    this: *mut c_void,
+    sender: *mut c_void,
+    _args: *mut c_void,
+) -> HRESULT {
+    if sender.is_null() {
+        return S_OK;
+    }
+    let me = &*(this as *const LostHandler);
+    let vtbl = *(sender as *mut *const ICoreWebView2Vtbl);
+    let mut on: BOOL = 0;
+    if ((*vtbl).contains_full_screen_element)(sender, &mut on) >= 0 {
+        PostMessageW(me.hwnd, WM_APP_FULL, usize::from(on != 0), 0);
+    }
+    S_OK
+}
+
 #[repr(C)]
 struct NavStartingHandler {
     vtbl: *const ComEventVtbl2,
@@ -1983,7 +2155,7 @@ unsafe extern "system" fn nav_invoke(
     if ((*a_vtbl).uri)(args, &mut raw_uri) >= 0 {
         if let Some(uri) = pwstr_to_string_and_free(raw_uri) {
             // Keep file export downloads (`/api/file?...`) inside WebView2, delegate external web sites to Firefox
-            if !is_internal_app_uri(&uri, me.local_port) {
+            if !crate::is_internal_app_uri(&uri, me.local_port) {
                 let _ = ((*a_vtbl).set_cancel)(args, 1);
                 open_url_in_default_browser(&uri);
             }
@@ -2149,7 +2321,10 @@ unsafe extern "system" fn nexus_wnd_proc(
                     st.kept.write(&st.kept_file);
                     colour_title_bar(hwnd, &st.kept);
                     const BACKGROUND: i32 = -10;
-                    SetClassLongPtrW(hwnd, BACKGROUND, CreateSolidBrush(colorref(bar)) as isize);
+                    let before = SetClassLongPtrW(hwnd, BACKGROUND, CreateSolidBrush(colorref(bar)) as isize);
+                    if before != 0 {
+                        DeleteObject(before as *mut c_void);
+                    }
                     InvalidateRect(hwnd, null(), 1);
                 }
             }
@@ -2164,6 +2339,19 @@ unsafe extern "system" fn nexus_wnd_proc(
         WM_APP_PAGE_LOST => {
             if !state_ptr.is_null() {
                 (*state_ptr).page_lost(w_param != 0);
+            }
+            0
+        }
+        WM_APP_PORT => {
+            if state_ptr.is_null() {
+                0
+            } else {
+                (*state_ptr).local_port as LRESULT
+            }
+        }
+        WM_APP_FULL => {
+            if !state_ptr.is_null() {
+                (*state_ptr).whole_screen(w_param != 0);
             }
             0
         }
@@ -2204,8 +2392,13 @@ unsafe extern "system" fn nexus_wnd_proc(
             if l_param != 0 {
                 let mmi = &mut *(l_param as *mut MINMAXINFO);
                 let dpi = GetDpiForWindow(hwnd).max(96) as i32;
-                mmi.pt_min_track_size.x = (980 * dpi) / 96;
-                mmi.pt_min_track_size.y = (640 * dpi) / 96;
+                // Never more than the taskbar leaves: on a small laptop that shows everything larger, the least was taller than the
+                // screen, and the bottom of the page could not be reached.
+                let (most_w, most_h) = screen_of(hwnd).map_or((i32::MAX, i32::MAX), |s| {
+                    (s.work.right - s.work.left, s.work.bottom - s.work.top)
+                });
+                mmi.pt_min_track_size.x = (980 * dpi / 96).min(most_w);
+                mmi.pt_min_track_size.y = (640 * dpi / 96).min(most_h);
             }
             0
         }
@@ -2310,12 +2503,22 @@ pub fn run_native_desktop_window(
         let _ = RegisterClassExW(&wcx);
 
         let sys_dpi = GetDpiForSystem().max(96) as i32;
-        let screen_w = GetSystemMetrics(SM_CXSCREEN).max(1280);
-        let screen_h = GetSystemMetrics(SM_CYSCREEN).max(800);
-        let win_w = ((1400 * sys_dpi) / 96).min(screen_w - 48).max(1024);
-        let win_h = ((890 * sys_dpi) / 96).min(screen_h - 64).max(680);
-        let pos_x = ((screen_w - win_w) / 2).max(0);
-        let pos_y = ((screen_h - win_h) / 2).max(0);
+        // The first time: in the middle of what the taskbar leaves of the main screen, and never larger than that.
+        const MAIN: DWORD = 1;
+        let room = screen(MonitorFromRect(&RECT::default(), MAIN)).map_or(
+            RECT {
+                left: 0,
+                top: 0,
+                right: 1280,
+                bottom: 752,
+            },
+            |s| s.work,
+        );
+        let (room_w, room_h) = (room.right - room.left, room.bottom - room.top);
+        let win_w = (1400 * sys_dpi / 96).min(room_w - 24);
+        let win_h = (890 * sys_dpi / 96).min(room_h - 16);
+        let pos_x = room.left + (room_w - win_w) / 2;
+        let pos_y = room.top + (room_h - win_h) / 2;
 
         let hwnd = CreateWindowExW(
             0,
@@ -2373,6 +2576,7 @@ pub fn run_native_desktop_window(
             lost: (None, 0),
             fast: plugged_in(),
             second_try: false,
+            before_full: None,
         });
         let state_raw: *mut WindowShellState = &mut *shell_state;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, state_raw as isize);
@@ -2448,6 +2652,10 @@ pub fn run_native_desktop_window(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    unsafe extern "system" {
+        fn GetWindowRect(h_wnd: HWND, rect: *mut RECT) -> BOOL;
+    }
 
     /// Lets Windows and WebView2 work until `done`, for at most `secs`.
     unsafe fn until(secs: u64, mut done: impl FnMut() -> bool) -> bool {
@@ -2534,6 +2742,7 @@ mod tests {
                 lost: (None, 0),
                 fast: true,
                 second_try: false,
+                before_full: None,
             });
             let raw: *mut WindowShellState = &mut *st;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
@@ -2607,6 +2816,7 @@ mod tests {
                 lost: (None, 0),
                 fast: false,
                 second_try: false,
+                before_full: None,
             });
             let raw2: *mut WindowShellState = &mut *other;
             SetWindowLongPtrW(hwnd2, GWLP_USERDATA, raw2 as isize);
@@ -2641,6 +2851,49 @@ mod tests {
             assert_eq!(level(), 1, "low when out of sight");
             (*raw).rest(false);
             assert_eq!(level(), 0, "normal again");
+
+            // What the page shows whole gets the whole screen, and the window comes back as it was, maximised too.
+            let place = || {
+                let mut p = WINDOWPLACEMENT {
+                    length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT,
+                    ..Default::default()
+                };
+                let mut r = RECT::default();
+                assert!(GetWindowPlacement(hwnd, &mut p) != 0 && GetWindowRect(hwnd, &mut r) != 0);
+                (p.show_cmd, [r.left, r.top, r.right, r.bottom])
+            };
+            let vtbl = *((*raw).webview as *mut *const ICoreWebView2Vtbl);
+            let run = |what: &str| {
+                let asked = format!(r#"{{"expression":"{what}","userGesture":true}}"#);
+                ((*vtbl).call_devtools_protocol_method)(
+                    (*raw).webview,
+                    to_wide("Runtime.evaluate").as_ptr(),
+                    to_wide(&asked).as_ptr(),
+                    null_mut(),
+                )
+            };
+            for show in [SW_SHOWNORMAL, SW_SHOWMAXIMIZED] {
+                ShowWindow(hwnd, show);
+                until(1, || false);
+                let before = place();
+                let all = screen_of(hwnd).expect("a screen").all;
+                assert!(run("document.documentElement.requestFullscreen()") >= 0);
+                let whole = [all.left, all.top, all.right, all.bottom];
+                assert!(
+                    until(20, || place().1 == whole),
+                    "not the whole screen: {:?} of {whole:?}",
+                    place()
+                );
+                (*raw).remember_place();
+                assert_eq!((*raw).kept.maximized, show == SW_SHOWMAXIMIZED, "closed now, it opens as before");
+                assert!(run("document.exitFullscreen()") >= 0);
+                assert!(
+                    until(20, || (*raw).before_full.is_none() && place() == before),
+                    "not as before: {:?}, was {before:?}",
+                    place()
+                );
+                println!("whole screen and back: {before:?}");
+            }
 
             // The page dies; it is opened again and works.
             until(3, || false);

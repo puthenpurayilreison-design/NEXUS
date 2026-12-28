@@ -81,13 +81,15 @@ export const Session: React.FC<Props> = ({ cards, title, lang, notify, onDone, o
     const again = told && told.graded.grade === 1;
     nth.current += 1;
     setQueue((q) => { const [c, ...rest] = q; if (!again) return rest; const at = Math.min(rest.length, 3); return [...rest.slice(0, at), c, ...rest.slice(at)]; });
-    setTold(null); setText(''); setSimple(null);
+    // The next question does not wait for the words about this one.
+    setTold(null); setText(''); setSimple(null); setBusy(null);
   };
   const explain = async () => {
+    const mine = nth.current;
     setBusy('explain');
-    try { setSimple((await nexusRpc<{ simple: string }>('study_explain', { id: card.id })).simple); }
-    catch (e) { notify(e instanceof Error ? e.message : String(e), 'error'); }
-    setBusy(null);
+    try { const { simple: words } = await nexusRpc<{ simple: string }>('study_explain', { id: card.id }); if (mine === nth.current) setSimple(words); }
+    catch (e) { if (mine === nth.current) notify(e instanceof Error ? e.message : String(e), 'error'); }
+    if (mine === nth.current) setBusy(null);
   };
 
   if (!card) {

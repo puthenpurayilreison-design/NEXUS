@@ -1,12 +1,13 @@
 /** Private Vault: what is worth changing. Everything is counted here on the computer; only the look into the list of known leaks asks somebody else, and only when it is pressed. */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, Copy, ShieldAlert, ShieldCheck, ShieldPlus, Siren, type LucideIcon } from 'lucide-react';
 import { nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { said, type Notify } from '../files/JobList';
 import { LANG } from '../../utils/lang';
 import type { VaultItem } from '../../types/nexus';
-import { has, sinceOf, strengthOf, toChange, type Health, type Trouble } from './model';
+import { sinceOf, strengthOf, type Health, type Trouble } from './model';
+import { poll } from '../../utils/poll';
 
 interface Look { running: boolean; total: number; done: number; found: number; error: string | null; at: string | null }
 const KINDS: { id: Trouble; label: string; icon: LucideIcon; bad: boolean }[] = [
@@ -34,21 +35,19 @@ export const Checkup: React.FC<{ health: Health; show: Trouble | null; onShow: (
   const [look, setLook] = useState<Look | null>(null), changed = useRef(onChanged);
   changed.current = onChanged;
   const count = (t: Trouble) => health[t].size, bad = health.all - health.good;
-  const follow = useCallback(async (first: boolean) => {
-    const l = await nexusRpc<Look>('vault_leaks_status').catch(() => null);
-    setLook(l);
-    if (l && !l.running && !first) {
-      await changed.current();
-      if (l.error) notify(l.error, 'error');
-      else if (l.done === l.total) notify(l.found ? `${l.found === 1 ? 'One password is' : `${l.found} passwords are`} in known leaks. Change ${l.found === 1 ? 'it' : 'them'} first.` : 'None of your passwords is in the known leaks.', l.found ? 'info' : 'success');
-    }
-  }, [notify]);
-  useEffect(() => void follow(true), [follow]);
+  useEffect(() => void nexusRpc<Look>('vault_leaks_status').then(setLook, () => undefined), []);
   useEffect(() => {
     if (!look?.running) return undefined;
-    const t = window.setInterval(() => void follow(false), 500);
-    return () => window.clearInterval(t);
-  }, [look?.running, follow]);
+    const stop = poll(500, () => nexusRpc<Look>('vault_leaks_status'), (l) => {
+      setLook(l);
+      if (l.running) return;
+      stop();
+      void changed.current();
+      if (l.error) notify(l.error, 'error');
+      else if (l.done === l.total) notify(l.found ? `${l.found === 1 ? 'One password is' : `${l.found} passwords are`} in known leaks. Change ${l.found === 1 ? 'it' : 'them'} first.` : 'None of your passwords is in the known leaks.', l.found ? 'info' : 'success');
+    });
+    return stop;
+  }, [look?.running, notify]);
   const start = () => void nexusRpc<Look>('vault_leaks_start').then(setLook, (e: unknown) => notify(said(e, 'It could not begin.'), 'error'));
   return (
     <section className="vk" data-testid="vault-checkup">
@@ -67,4 +66,3 @@ export const Checkup: React.FC<{ health: Health; show: Trouble | null; onShow: (
     </section>
   );
 };
-export { has, toChange };

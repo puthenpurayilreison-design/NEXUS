@@ -71,7 +71,7 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 [data-tint='leaf'] { --wa: #1d7c4d; --wb: #0e5233; }
 [data-tint='teal'] { --wa: #0c747a; --wb: #074c52; }
 [data-tint='ink'] { --wa: #2c3141; --wb: #12151e; }
-.hw-tile[data-skin='color']:not([data-full]) { --wa: var(--nexus-accent-strong, #1f6fd6); --wb: #124a99; }
+.hw-tile[data-skin='color']:not([data-full]) { --wa: #1f6fd6; --wb: #124a99; }
 .hw-tile[data-skin='color'][data-tint='sky'] { --wa: #1f6fd6; --wb: #124a99; }
 .hw-tile[data-skin='color'][data-tint='violet'] { --wa: #7350db; --wb: #452ba6; }
 .hw-tile[data-skin='color'][data-tint='rose'] { --wa: #c9366b; --wb: #8c1f4b; }

@@ -77,7 +77,7 @@ import { opened } from './utils/ask';
 import { tellMoment } from './utils/settledMoment';
 import { Moments } from './components/Moment';
 import { saidCopied, watchCopies } from './utils/copied';
-import { watchCalm } from './utils/motion';
+import { isMotionDisabled, watchCalm } from './utils/motion';
 import { watchScreen } from './utils/pace';
 import {
   SidebarNav,
@@ -267,8 +267,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   backup_dir: '',
   auto_backup_enabled: false,
   code_copy: false,
-    code_system: false,
-    notifications_enabled: true,
+  code_system: false,
+  notifications_enabled: true,
   launch_on_startup: false,
   start_minimized: false,
   minimize_to_tray: false,
@@ -503,6 +503,19 @@ export const App: React.FC = () => {
     },
     []
   );
+
+  /** Cut and Copy of the menu above a text. In a field the browser does it itself: Ctrl+Z knows what was there, and nothing is taken away that was not copied. */
+  const take = (what: 'cut' | 'copy') => {
+    const field = editCtxMenu?.target;
+    setEditCtxMenu(null);
+    if (field) {
+      field.focus();
+      if (!document.execCommand(what)) notify(`That did not work. Press Ctrl+${what === 'cut' ? 'X' : 'C'} instead.`, 'info');
+      return;
+    }
+    const words = window.getSelection()?.toString();
+    if (words) void copyTextToClipboard(words).then((ok) => { if (!ok) notify('That was not copied. Press Ctrl+C instead.', 'info'); });
+  };
 
   // Something asked by hand that did not work always says why, also where a page forgot to.
   useEffect(() => {
@@ -848,7 +861,7 @@ export const App: React.FC = () => {
     const secret = secretRef.current;
     if (!secret) return true;
     if (secret.native) {
-      await nexusRpc('clipboard_clear_secret').catch(() => undefined);
+      if (!(await nexusRpc('clipboard_clear_secret').then(() => true, () => false))) return false;
     } else {
       if (!document.hasFocus()) return false;
       try {
@@ -866,7 +879,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!clipboardDue) return undefined;
     const tryNow = () => {
-      wipeClipboard().then((done) => {
+      void wipeClipboard().then((done) => {
         if (done) setClipboardDue(false);
       });
     };
@@ -913,8 +926,8 @@ export const App: React.FC = () => {
   const clearSensitiveClipboardNow = () => {
     stopClipboardClock();
     setClipboardRemaining(0);
-    setClipboardDue(true);
-    notify('The clipboard is empty.', 'success');
+    // Said when it is so, not before.
+    void wipeClipboard().then((done) => (done ? notify('The clipboard is empty.', 'success') : setClipboardDue(true)));
   };
 
   const aiWrites = useNexusAiPart((s) => s.generating);
@@ -1052,14 +1065,13 @@ export const App: React.FC = () => {
       pageWay.current = navIndex(nextId) >= navIndex(activeModuleRef.current) ? 1 : -1;
       setPendingModule(nextId);
       if (nextId === activeModuleRef.current) {
-        mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: isMotionDisabled() ? 'auto' : 'smooth' });
         return;
       }
       // The sidebar answers at once. The next page is built in small pieces, and the one you leave stays
       // until it is ready: no empty moment, and nothing on the screen stops while it is built.
       startTransition(() => setActiveModule(nextId));
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [disableMotion, ensureAltroRevealed]
   );
   // A new page begins at its top, in the same picture in which it appears.
@@ -1351,7 +1363,6 @@ export const App: React.FC = () => {
                 if (e.detail > 0) e.currentTarget.blur();
                 quickToggleTheme();
               }}
-             
               title={settings.theme === 'dark' ? 'Light' : 'Dark'}
             >
               <AnimatePresence mode="wait" initial={false}>
@@ -1703,7 +1714,7 @@ export const App: React.FC = () => {
                     }}
                     className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 transition-all ${
                       active
-                        ? 'border-[var(--nexus-accent)] bg-[var(--nexus-accent-soft)]'
+                        ? 'border-[var(--nexus-accent)] bg-[color-mix(in_srgb,var(--nexus-accent)_14%,transparent)]'
                         : 'border-[var(--solid-card-border)]'
                     }`}
                   >
@@ -1741,21 +1752,7 @@ export const App: React.FC = () => {
                 type="button"
                 role="menuitem"
                 disabled={!editCtxMenu.hasSelection}
-                onClick={() => {
-                  const t = editCtxMenu.target;
-                  if (t) {
-                    const s = t.selectionStart ?? 0;
-                    const eIdx = t.selectionEnd ?? 0;
-                    const chunk = t.value.slice(s, eIdx);
-                    if (chunk) {
-                      navigator.clipboard?.writeText(chunk).catch(() => {});
-                      t.focus();
-                      t.setRangeText('', s, eIdx, 'end');
-                      t.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
-                  }
-                  setEditCtxMenu(null);
-                }}
+                onClick={() => take('cut')}
                 className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none"
               >
                 <span>Cut</span>
@@ -1767,19 +1764,7 @@ export const App: React.FC = () => {
               type="button"
               role="menuitem"
               disabled={!editCtxMenu.hasSelection}
-              onClick={() => {
-                const t = editCtxMenu.target;
-                if (t) {
-                  const s = t.selectionStart ?? 0;
-                  const eIdx = t.selectionEnd ?? 0;
-                  const chunk = t.value.slice(s, eIdx);
-                  if (chunk) navigator.clipboard?.writeText(chunk).catch(() => {});
-                } else {
-                  const sel = window.getSelection()?.toString() || '';
-                  if (sel) navigator.clipboard?.writeText(sel).catch(() => {});
-                }
-                setEditCtxMenu(null);
-              }}
+              onClick={() => take('copy')}
               className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none"
             >
               <span>Copy</span>
@@ -1799,6 +1784,8 @@ export const App: React.FC = () => {
                       const clip = await navigator.clipboard.readText();
                       if (clip) {
                         t.focus();
+                        // Written by the browser itself, Ctrl+Z still knows what was there before.
+                        if (document.execCommand('insertText', false, clip)) return;
                         // Number and e-mail fields report no caret and throw
                         // when one is set: the paste never reached the page.
                         const s = t.selectionStart ?? t.value.length;
@@ -1816,7 +1803,7 @@ export const App: React.FC = () => {
                         t.dispatchEvent(new Event('input', { bubbles: true }));
                       }
                     } catch {
-                      // Clipboard read blocked in restricted browser contexts
+                      notify('The clipboard could not be read. Press Ctrl+V instead.', 'info');
                     }
                   }}
                   className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)]"

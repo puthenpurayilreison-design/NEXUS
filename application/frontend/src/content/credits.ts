@@ -10,6 +10,7 @@
 export const PEOPLE = {
   arena: { name: 'Arena AI', logo: './credits/arena-ai.png' },
   claude: { name: 'Claude', logo: './credits/claude.webp' },
+  muse: { name: 'Muse', logo: './credits/muse.webp' },
   reison: { name: 'Reison', logo: './credits/reison.png' },
   chatgpt: { name: 'ChatGPT', logo: './credits/chatgpt.png' },
   gemini: { name: 'Gemini', logo: './credits/gemini.png' },
@@ -21,7 +22,7 @@ export type Who = keyof typeof PEOPLE;
 /** `together` puts a × between the names. */
 export const ROLES: { role: string; who: Who[]; together?: boolean }[] = [
   { role: 'Idea and direction', who: ['reison'] },
-  { role: 'Design and code', who: ['arena', 'claude'], together: true },
+  { role: 'Design and code', who: ['arena', 'claude', 'muse'], together: true },
   { role: 'Assistants', who: ['chatgpt', 'gemini', 'grok'] },
 ];
 
@@ -29,9 +30,6 @@ export const TEXT = {
   title: 'NEXUS',
   madeBy: 'Made by Reison',
   copyright: '© 2026 Reison. All rights reserved.',
-  pair: 'Arena × Claude',
-  pairNote: 'They built NEXUS together, with Reison directing.',
-  thanks: 'Built with open source: yt-dlp, FFmpeg, gallery-dl, Tesseract OCR, Humanizer by Siqi Chen, oxipng and mozjpeg. Thank you.',
 };
 
 /** Open source inside NEXUS: shown at the end of the credits, with what each one does. */
@@ -69,6 +67,11 @@ export const LOGOS = {
     "width": 93.23467,
     "x": -0.07143,
     "y": -0.07143
+  },
+  "muse": {
+    "width": 63,
+    "x": 0,
+    "y": 0
   },
   "reison": {
     "width": 88.53524,

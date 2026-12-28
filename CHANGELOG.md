@@ -4,7 +4,64 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.80 (attuale)
+## 1.0.0.81 (attuale)
+
+Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più risultati sbagliati dati per controllati, scritte che si leggono in ogni tema, meno pezzi inutili, componenti aggiornati.
+
+### Crediti
+
+- **Muse accanto ad Arena AI e Claude in «Design and code»**, con la sua icona. I tre hanno ognuno il suo mondo, proprio sopra il nome.
+- **Passaggi nuovi, sempre un solo volo:** la camera gira vicina alla stella e viene lanciata verso i tre mondi; i mondi si mettono in fila davanti alla luce, un'eclissi, e la camera ci passa in mezzo; la polvere degli anelli si alza e diventa la galassia. I nomi si accendono quando la luce arriva a loro, e tornando indietro il volo si riavvolge.
+- **Via gli scatti:** tornando dall'elenco finale il titolo non cade più in fondo alla pagina, e due titoli non si leggono mai uno sull'altro. Una prova guarda ogni passaggio, avanti e indietro.
+
+### NEXUS AI: quello che è «controllato» adesso è giusto
+
+- **Conti:** «3,5 × 2» faceva 70, «0,1 + 0,2» faceva 3, «1.250 + 750» faceva 751,25, «-5 + 3» faceva 8, e tutto risultava controllato. La calcolatrice è rifatta: numeri scritti all'italiana o all'inglese, frazioni esatte, percentuali, medie, numeri lunghi quanto vuoi.
+- **Fisica, chimica, meccanica, elettricità:** un'auto di «1.200 kg» pesava 1,2 kg; per scaldare l'acqua da 20 a 100 gradi contava 100 gradi invece di 80; «5 MW» valevano 5 milliwatt; una frenata accelerava; «2 resistenze da 10 ohm» facevano 12. Ora ogni strumento risponde solo se ha capito tutto: altrimenti lascia fare al modello.
+- **Risposte a sproposito:** «un camion trasporta 25 tonnellate» rispondeva con la porta di rete 25, «traduci: il cane attacca il gatto» con una proteina, «quanto pesa una massa di 5 kg sulla Luna» con il peso della Luna. Novantuno domande così, e centosei con la risposta giusta, sono diventate una prova fissa insieme alle 202 dell'esame.
+- **Cose di tutti i giorni:** quanto dura una batteria, quanto consuma e quanto costa una cosa accesa, quanto ci mette un download, e quantità moltiplicate o divise tra loro: «12 kWh / 350 W» sono 34 ore e 17 minuti. Prima uno strumento indovinava quali numeri usare e scriveva «verified» lo stesso.
+- **Il tono giusto:** «consigliami una serie TV» andava a un ingegnere elettrico (per via di «serie»), «giornata» a un biologo (dentro c'è «rna») e il curriculum a un meccanico («cv»). Ora NEXUS AI risponde da esperto di una materia solo quando la domanda è di quella materia.
+- **Codice:** diceva «difetto confermato» per un commento a più righe in Python, per il testo di una pagina o per l'apostrofo di un messaggio d'errore. Ora legge ogni linguaggio con le sue regole (JavaScript, TypeScript, Python, Rust, C, C++, Java, C#, Go) e degli altri non dice niente. Via anche la «formattazione» che rovinava i rientri di Python.
+- **«Controllato» solo quando è vero:** compariva anche se nessuno aveva confrontato la risposta con niente, per esempio sotto ogni domanda con una foto o con del codice. E quando NEXUS corregge una risposta, la correzione sta in un riquadro suo, nella lingua della domanda.
+- **Foto:** quelle fatte col telefono in piedi arrivavano all'AI sdraiate, e i disegni trasparenti diventavano neri. Sotto ogni risposta su una foto compariva una pagina di misure in inglese che nessuno aveva chiesto. Dal bottone delle foto si scelgono anche quelle dell'iPhone (HEIC). E se nessun modello vede le immagini, NEXUS ne consiglia uno che esiste davvero.
+- **Documenti:** i testi salvati da vecchi programmi di Windows perdevano gli accenti, nei file Word finiva anche quello che era stato cancellato, e nei PDF «affitto» non si trovava. Se chiedi l'impronta di un file (SHA-256, SHA-1, MD5) è quella vera, non una inventata.
+- **Pagine web:** di un link leggeva i menu invece dell'articolo, con «perch&eacute;» al posto di «perché».
+- **Risposte scritte bene:** elenchi numerati che ripartivano da 1, sottoelenchi appiattiti, link con le parentesi, formule con simboli sbagliati, prezzi presi per formule.
+- **Giorni tra due date** anche in italiano, e confronto di due testi riga per riga: una riga aggiunta in cima non le fa più sembrare tutte diverse.
+
+### La finestra di Windows
+
+- **Schermo intero vero:** un canale di IPTV o un conto di NX COUNT a schermo intero riempiva solo la finestra, e restavano la barra del titolo e quella di Windows. Ora riempie lo schermo, e poi la finestra torna com'era.
+- **Un NEXUS solo:** aprirlo con un clic di troppo, o mentre quello di prima si sta ancora chiudendo, poteva aprirne un secondo che lavorava sugli stessi file.
+- **Il Setup chiude NEXUS da solo** prima di aggiornarlo, invece di fermarsi su «Error opening file for writing». Togliendo NEXUS se ne va anche il suo avvio con Windows.
+- Ogni clic nelle impostazioni aspettava un altro programma di Windows; adesso solo quando cambi l'avvio automatico.
+- Sui portatili piccoli con tutto ingrandito la finestra era più alta dello schermo. E un link che finge di essere NEXUS si apre nel browser, non più dentro la finestra.
+
+### Correzioni
+
+- **Security:** un file non più scelto restava blu, e «Save» era bianco su bianco.
+- **Temp Mail:** la mail scelta aveva due cornici, una dentro l'altra, e gli indirizzi un vetro diverso a seconda dell'altezza.
+- **Temp Mail, dentro le mail:** quelle in russo, giapponese, cinese o coreano arrivavano illeggibili, e in quelle italiane di Windows sparivano € e apostrofi. Si perdeva il testo di alcune mail in più parti, e i nomi lunghi degli allegati.
+- **NEXUS AI:** le scritte dei bottoncini sotto le risposte toccavano il bordo del vetro.
+- **Scritte e segni che si leggono in ogni tema:** misurati sulle foto di tutte le pagine in otto combinazioni di tema. Da più di cento punti difficili da leggere in due soli temi a nessuno dei veri.
+- **Risposte in ritardo:** scegliendo in fretta un altro paese in Temp Number, un'altra ricerca in NEXUS LIVE o un'altra mail, a volte restava la risposta di prima. Ora vale sempre l'ultima cosa chiesta.
+- **NEXUS LIVE:** un comando interno, che nessuna pagina usava, poteva dare l'indirizzo del canale con dentro nome e password. Tolto.
+- Un vecchio documento RTF pieno di accenti poteva fermare il lavoro del motore.
+- Con «meno movimento» anche lo scorrimento delle pagine è immediato.
+
+### Sotto il cofano
+
+- **Componenti aggiornati** alle ultime versioni stabili uscite da almeno tre giorni, tra cui three.js 0.188, Vite 8.4.6, Lucide 1.96 e decine di librerie del motore. Lasciato indietro apposta quello uscito da meno di tre giorni.
+- **Tolti** la vecchia finestra Tauri che non si usava più, dodici comandi del motore, e le funzioni, le regole di stile e le prove che nessuno usava.
+- Prove nuove: domande a trabocchetto per NEXUS AI, vetro di ogni bottone in ogni tema, risposte in ritardo, volo dei crediti.
+
+### Limiti noti
+
+- La finestra di Windows è provata in un ambiente simulato (Wine), non su un PC vero.
+- Il volo dei crediti qui è stato guardato immagine per immagine su un computer senza scheda grafica: si vede com'è fatto, non quanti fotogrammi al secondo fa sul tuo.
+- Due avvisi di sicurezza di una libreria (`zod`, dentro lo strumento che toglie lo sfondo) restano: controlla solo le nostre impostazioni e non riceve niente da fuori.
+
+## 1.0.0.80
 
 Ogni bottone diventa un pezzo di vetro colorato, e i crediti sono un solo volo di telecamera.
 

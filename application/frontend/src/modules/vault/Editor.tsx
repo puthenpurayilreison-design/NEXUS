@@ -59,6 +59,7 @@ export const Editor: React.FC<{
 
   // Before anything is drawn: the entry that was open before would be seen for a moment.
   useLayoutEffect(() => {
+    turn.current += 1;
     if (!open) return;
     setShown(false);
     setMaking(false);
@@ -75,9 +76,13 @@ export const Editor: React.FC<{
   if (d) last.current = d;
   const v = open ? d : last.current;
 
+  const turn = useRef(0);
   const suggest = async (len = length, use = sets, of = words) => {
+    const mine = (turn.current += 1);
     try {
       const r = await nexusRpc<GeneratedPassword>('vault_generate_password', of ? { length: 20, lowercase: true, exclude_ambiguous: true, uppercase: true, digits: true, symbols: true, words: of, language: LANG } : { length: len, lowercase: true, exclude_ambiguous: true, ...use });
+      // Another length was asked for meanwhile, or another entry is open.
+      if (mine !== turn.current) return;
       put({ password: r.password });
       setShown(true);
       setMaking(true);

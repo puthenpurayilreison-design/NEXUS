@@ -231,7 +231,7 @@ html:not([data-user-motion-off='true']) .fw-drop .fw-scene { animation: fw-float
 .fw-scene { transition: transform var(--d-3) var(--nexus-ease-spring); }
 .fw-drop[data-over='true'] .fw-scene { animation: none; transform: translateY(-8px) scale(1.06); }
 .fw-drop { position: relative; }
-.fw-drop::after { content: ''; position: absolute; inset: 8px; border-radius: calc(var(--radius-card, 22px) - 6px); border: 2px dashed var(--nexus-accent-ink); opacity: 0; transform: scale(0.985); transition: opacity var(--d-2), transform var(--d-3) var(--nexus-ease-spring); pointer-events: none; }
+.fw-drop::after { content: ''; position: absolute; inset: 8px; border-radius: 16px; border: 2px dashed var(--nexus-accent-ink); opacity: 0; transform: scale(0.985); transition: opacity var(--d-2), transform var(--d-3) var(--nexus-ease-spring); pointer-events: none; }
 .fw-drop[data-over='true']::after { opacity: 0.7; transform: none; }
 html:not([data-user-motion-off='true']) .fw-drop[data-over='true']::after { animation: fw-dash 900ms ease-in-out infinite alternate; }
 @keyframes fw-dash { to { opacity: 0.35; } }

@@ -1954,15 +1954,13 @@ mod tests {
             "Hey, can you deeply audit this Rust code?",
             "olá",
         ];
-        // The best of a few rounds: how long it takes, not how busy the computer is with the other tests.
-        let round = || {
+        // The best try of each one: how long it takes, not how busy the computer is with the other tests.
+        let once = |c: &str| {
             let start = std::time::Instant::now();
-            for c in cases {
-                let _ = policy_for(c, "standard");
-            }
+            let _ = policy_for(c, "standard");
             start.elapsed()
         };
-        let elapsed = (0..8).map(|_| round()).min().unwrap();
+        let elapsed: std::time::Duration = cases.iter().map(|c| (0..40).map(|_| once(c)).min().unwrap()).sum();
         // 20 cases in < 5ms total (≈250µs/case worst case) — far under any
         // meaningful prefill cost.
         assert!(

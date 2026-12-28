@@ -14,6 +14,7 @@ import { Frame } from './Frame';
 import { Painter, type Source } from './gl';
 import { Curve, Filters, Pull } from './parts';
 import '../../../styles/photo.css';
+import { poll } from '../../../utils/poll';
 
 interface Item { id: string; name: string; path: string; w: number; h: number; url: string; clear: boolean; around: Source['around']; auto: Partial<Tones>; details: boolean; edit: Edit; past: Edit[]; next: Edit[] }
 interface Made { name: string; path: string; width: number; height: number; bytes: number }
@@ -173,13 +174,14 @@ export const Photo: React.FC<{ notify: Notify; active: boolean; given?: File[] |
   };
   useEffect(() => {
     if (!job?.running) return undefined;
-    const t = window.setInterval(() => void nexusRpc<Job>('photo_job').then((j) => {
+    const stop = poll(200, () => nexusRpc<Job>('photo_job'), (j) => {
       setJob(j);
       if (j.running) return;
+      stop();
       if (j.failed.length) notify(`${j.failed[0][0]}: ${j.failed[0][1]}`, 'error');
       if (j.done) finish({ kind: 'image', title: j.done === 1 ? 'Photo saved' : `${j.done} photos saved`, text: j.made[0].name });
-    }).catch(() => undefined), 200);
-    return () => window.clearInterval(t);
+    });
+    return stop;
   }, [job?.running, notify]);
   useEffect(() => setJob((j) => (j?.running ? j : null)), [e, at, out]);
   /** The photo as it is now, made whole by the engine, for another part of the editor. */

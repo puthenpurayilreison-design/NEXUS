@@ -20,12 +20,6 @@
   --nexus-radius-sm: var(--r-sm);
   --nexus-radius-md: var(--r-md);
   --nexus-radius-lg: var(--r-lg);
-  --nexus-radius-xl: var(--r-lg);
-  --nexus-control-h-sm: 32px;
-  --nexus-control-h-md: 38px;
-  --nexus-control-h-lg: 42px;
-  --nexus-grid-gap: 16px;
-  --nexus-card-padding: 20px;
 
   /* Motion Timing Tokens */
   --nexus-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -37,11 +31,8 @@
   --nx-spring: linear(0, 0.0251, 0.0888, 0.1768, 0.2777, 0.3829, 0.4861, 0.5831, 0.671, 0.7485, 0.8149, 0.8704, 0.9156, 0.9514, 0.9788, 0.9992, 1.0135, 1.023, 1.0286, 1.0311, 1.0314, 1.0302, 1.0279, 1.0249, 1.0217, 1.0184, 1.0152, 1.0122, 1.0095, 1.0072, 1.0052, 1.0036, 1.0023, 1.0012, 1.0004, 0.9999, 0.9995, 0.9992, 0.9991, 0.999, 1);
   --nx-snap: linear(0, 0.0315, 0.1057, 0.2002, 0.301, 0.3995, 0.4911, 0.5733, 0.6454, 0.7075, 0.7603, 0.8046, 0.8414, 0.8718, 0.8968, 0.9172, 0.9337, 0.9471, 0.9579, 0.9665, 0.9734, 0.979, 0.9834, 0.9869, 0.9897, 0.9919, 0.9936, 0.995, 0.9961, 0.9969, 0.9976, 0.9981, 0.9985, 0.9988, 0.9991, 0.9993, 0.9995, 0.9996, 0.9997, 0.9997, 1);
   --nx-bounce: linear(0, 0.0341, 0.1219, 0.2437, 0.3828, 0.5256, 0.6619, 0.7845, 0.8891, 0.9736, 1.0377, 1.0827, 1.1106, 1.124, 1.1258, 1.1191, 1.1063, 1.09, 1.0722, 1.0543, 1.0375, 1.0227, 1.0103, 1.0005, 0.9932, 0.9882, 0.9853, 0.9841, 0.9843, 0.9854, 0.9872, 0.9893, 0.9916, 0.9938, 0.9959, 0.9977, 0.9991, 1.0003, 1.0011, 1.0016, 1);
-  --nx-dur-spring: 560ms;
-  --nx-dur-snap: 420ms;
   --nexus-duration-instant: 90ms;
   --nexus-duration-fast: 150ms;
-  --nexus-duration-base: 220ms;
   --nexus-duration-overlay: 180ms;
 
   /* Role 1: Ambient Canvas */
@@ -206,53 +197,20 @@
 /* ==========================================================================
    LIGHT APPEARANCE — WCAG-Calibrated Semantic Utility Overrides
    ========================================================================== */
-[data-theme="light"] .text-emerald-400,
-[data-theme="light"] .text-emerald-300,
-[data-theme="light"] .text-emerald-500 {
+[data-theme="light"] .text-emerald-400 {
   color: #064e3b !important;
 }
 
-[data-theme="light"] .text-amber-400,
-[data-theme="light"] .text-amber-300,
-[data-theme="light"] .text-amber-500 {
+[data-theme="light"] .text-amber-300 {
   color: #78350f !important;
 }
 
-[data-theme="light"] .text-rose-400,
-[data-theme="light"] .text-rose-300 {
+[data-theme="light"] .text-rose-400 {
   color: #881337 !important;
 }
 
-[data-theme="light"] .text-indigo-400,
-[data-theme="light"] .text-indigo-300 {
-  color: #3730a3 !important;
-}
-
-[data-theme="light"] .text-violet-400 {
-  color: #5b21b6 !important;
-}
-
-[data-theme="light"] .text-sky-400:not(.nexus-dark-pill),
-[data-theme="light"] .text-sky-300:not(.nexus-dark-pill),
-[data-theme="light"] .text-sky-500:not(.nexus-dark-pill),
-[data-theme="light"] .text-cyan-400:not(.nexus-dark-pill),
-[data-theme="light"] .text-cyan-300:not(.nexus-dark-pill) {
+[data-theme="light"] .text-sky-400 {
   color: #075985 !important;
-}
-
-.nexus-dark-pill {
-  background: rgba(6, 10, 20, 0.86);
-  color: #7dd3fc !important;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-[data-theme="dark"] .text-indigo-400 {
-  color: #a5b4fc;
-}
-
-[data-theme="light"] .text-blue-400,
-[data-theme="light"] .text-blue-300 {
-  color: #1e40af !important;
 }
 
 /* Semantic Status Badges */
@@ -272,16 +230,6 @@
   background: var(--status-danger-bg);
   color: var(--status-danger-text);
   border: 1px solid var(--status-danger-border);
-}
-
-.tone-info-badge {
-  background: var(--status-info-bg);
-  color: var(--status-info-text);
-  border: 1px solid var(--status-info-border);
-}
-
-.tone-warning-text {
-  color: var(--status-warning-text);
 }
 
 /* ==========================================================================
@@ -331,73 +279,9 @@ body,
   transform: translateZ(0);
 }
 
-/* Typography Hierarchy Helpers */
-.nexus-eyebrow {
-  font-size: var(--t-1);
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.nexus-heading-lg {
-  font-size: var(--t-7);
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.022em;
-  color: var(--text-primary);
-}
-
-.nexus-heading-md {
-  font-size: var(--t-5);
-  line-height: 1.35;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-
-.nexus-metric-xl {
-  font-size: var(--t-7);
-  line-height: 1.12;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-
-.nexus-metric-lg {
-  font-size: var(--t-7);
-  line-height: 1.18;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ==========================================================================
    7-ROLE MATERIAL SURFACES
    ========================================================================== */
-
-/* Role 4: Elevated Shell Surface (Sidebar, Topbar, Primary Command Bars) */
-.liquid-glass {
-  background: var(--mat-elevated-bg);
-  -webkit-backdrop-filter: var(--mat-elevated-blur);
-  backdrop-filter: var(--mat-elevated-blur);
-  -webkit-backdrop-filter: var(--mat-elevated-blur);
-  border: 1px solid var(--mat-elevated-border);
-  box-shadow: var(--mat-elevated-shadow);
-}
-
-.liquid-glass-interactive {
-  transition:
-    background-color var(--nexus-duration-fast) var(--nexus-ease-standard),
-    border-color var(--nexus-duration-fast) var(--nexus-ease-standard),
-    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard),
-    transform var(--nexus-duration-fast) var(--nexus-ease-spring);
-}
-
-.liquid-glass-interactive:hover {
-  background: var(--mat-standard-hover-bg);
-  border-color: var(--mat-standard-hover-border);
-}
 
 /* Role 2: Subtle Surface (Secondary Groupings, Passive Strips, Notification Cards) */
 .liquid-glass-subtle {
@@ -484,51 +368,6 @@ body,
 }
 
 /* True Apple Liquid Glass Floating Composer (AI Studio) */
-.liquid-glass-composer {
-  background-color: var(--mat-floating-bg);
-  -webkit-backdrop-filter: var(--mat-floating-blur);
-  backdrop-filter: var(--mat-floating-blur);
-  -webkit-backdrop-filter: var(--mat-floating-blur);
-  border: 1px solid var(--mat-floating-border);
-  border-radius: var(--nexus-radius-xl);
-  box-shadow: var(--mat-floating-shadow);
-  transition:
-    border-color var(--nexus-duration-base) var(--nexus-ease-standard),
-    box-shadow var(--nexus-duration-base) var(--nexus-ease-standard),
-    transform var(--nexus-duration-base) var(--nexus-ease-spring);
-}
-
-.liquid-glass-composer:focus-within {
-  border-color: rgba(var(--nexus-accent-rgb), 0.52);
-  box-shadow:
-    var(--mat-floating-shadow),
-    0 0 0 3px var(--focus-ring-glow);
-}
-
-[data-glass-theme="true"][data-theme="dark"] .liquid-glass-composer {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.075) 0%,
-    rgba(255, 255, 255, 0.012) 38%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-
-[data-glass-theme="true"][data-theme="light"] .liquid-glass-composer {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.18) 42%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-
-[data-nexus-theme="gold"] .liquid-glass-composer {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-image: none;
-}
 
 .nexus-modal-backdrop {
   background: var(--backdrop-scrim);
@@ -634,62 +473,16 @@ body,
   border-radius: var(--nexus-radius-xs);
 }
 
-/* Role 7: Solid High-Contrast Fallback Surfaces in NEXUS/Gold; Frosted Sapphire Glass at Top-Level in Glassmorphism */
-.solid-surface,
-.solid-surface-card,
-.solid-telemetry-card {
-  background: var(--solid-card-bg);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid var(--solid-card-border);
-  box-shadow: var(--solid-shadow);
-}
-
-[data-glass-theme="true"][data-theme="dark"] .solid-surface,
-[data-glass-theme="true"][data-theme="dark"] .solid-surface-card,
-[data-glass-theme="true"][data-theme="dark"] .solid-telemetry-card {
-  background-color: rgba(10, 22, 48, 0.62);
-  background-image: linear-gradient(
-    180deg,
-    rgba(232, 244, 255, 0.055) 0%,
-    rgba(255, 255, 255, 0.008) 40%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-color: rgba(176, 210, 255, 0.22);
-  box-shadow:
-    0 16px 36px -14px rgba(2, 6, 23, 0.66),
-    inset 0 1px 0 0 rgba(232, 244, 255, 0.18);
-}
-
-[data-glass-theme="true"][data-theme="light"] .solid-surface,
-[data-glass-theme="true"][data-theme="light"] .solid-surface-card,
-[data-glass-theme="true"][data-theme="light"] .solid-telemetry-card {
-  background-color: rgba(255, 255, 255, 0.78);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(255, 255, 255, 0.08) 42%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  border-color: rgba(15, 23, 42, 0.11);
-  box-shadow:
-    0 14px 30px -12px rgba(15, 23, 42, 0.09),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.94);
-}
-
 /* GPU Multi-Pass Blur Guard: Never execute redundant nested backdrop-filter inside an already-blurred glass parent */
 /* GPU Multi-Pass Blur Guard: Never execute redundant nested backdrop-filter inside an already-blurred glass parent */
-:is(.nexus-card-standard, .liquid-glass-elevated, .nexus-floating-surface, .liquid-glass-composer)
-  :is(.solid-telemetry-card, .solid-surface, .solid-surface-card, .liquid-glass-subtle) {
+:is(.nexus-card-standard, .liquid-glass-elevated, .nexus-floating-surface)
+  .liquid-glass-subtle {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-[data-nexus-theme="gold"] :is(.solid-surface, .solid-surface-card, .solid-telemetry-card, .liquid-glass, .liquid-glass-subtle, .nexus-card-standard, .nexus-floating-surface, .liquid-segmented-strip) {
+[data-nexus-theme="gold"] :is(.liquid-glass-subtle, .nexus-card-standard, .nexus-floating-surface, .liquid-segmented-strip) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -729,25 +522,6 @@ body,
 }
 
 /* Spatial Grid & Control Sizing Helpers Binding :root Tokens */
-.nexus-grid-layout {
-  gap: var(--nexus-grid-gap);
-}
-
-.nexus-card-pad {
-  padding: var(--nexus-card-padding);
-}
-
-.nexus-ctl-sm {
-  min-height: var(--nexus-control-h-sm);
-}
-
-.nexus-ctl-md {
-  min-height: var(--nexus-control-h-md);
-}
-
-.nexus-ctl-lg {
-  min-height: var(--nexus-control-h-lg);
-}
 
 .solid-surface-subtle {
   background: var(--solid-card-subtle);
@@ -769,33 +543,6 @@ body,
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.82);
 }
 
-[data-glass-theme="true"][data-theme="dark"] .solid-surface-interactive:hover {
-  background-color: rgba(16, 32, 68, 0.72);
-  border-color: rgba(var(--nexus-accent-rgb), 0.52);
-  box-shadow:
-    0 20px 42px -12px rgba(2, 6, 23, 0.76),
-    inset 0 1px 0 0 rgba(255, 248, 228, 0.24);
-}
-
-[data-glass-theme="true"][data-theme="light"] .solid-surface-interactive:hover {
-  background-color: rgba(255, 255, 255, 0.90);
-  border-color: rgba(37, 99, 235, 0.40);
-}
-
-.solid-surface-interactive {
-  transition:
-    transform var(--nexus-duration-fast) var(--nexus-ease-spring),
-    border-color var(--nexus-duration-fast) var(--nexus-ease-standard),
-    background-color var(--nexus-duration-fast) var(--nexus-ease-standard),
-    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard);
-}
-
-.solid-surface-interactive:hover {
-  background: var(--solid-card-elevated);
-  border-color: var(--solid-card-hover-border);
-  box-shadow: var(--solid-shadow-elevated);
-}
-
 /* Code & Terminal Surface (Theme-Adaptive Solid Fallback) */
 .nexus-code-surface {
   background: var(--surface-code);
@@ -813,7 +560,6 @@ body,
    ========================================================================== */
 
 /* Crisp Solid Inputs (Never Blurred Glass-on-Glass) */
-.liquid-input,
 .glass-input {
   background-color: var(--glass-input);
   -webkit-backdrop-filter: none !important;
@@ -826,31 +572,26 @@ body,
     box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard);
 }
 
-.liquid-input:hover:not(:disabled):not(:focus),
 .glass-input:hover:not(:disabled):not(:focus) {
   border-color: var(--glass-border-strong);
 }
 
-.liquid-input:focus,
 .glass-input:focus {
   outline: none;
   border-color: var(--focus-ring-color);
   box-shadow: 0 0 0 3px var(--focus-ring-glow);
 }
 
-.liquid-input:disabled,
 .glass-input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.liquid-input::placeholder,
 .glass-input::placeholder {
   color: var(--text-muted);
 }
 
 /* Optical Custom Select Dropdown Indicator */
-select.liquid-input,
 select.glass-input {
   appearance: none;
   -webkit-appearance: none;
@@ -861,7 +602,6 @@ select.glass-input {
   background-size: 14px 14px;
 }
 
-[data-theme="light"] select.liquid-input,
 [data-theme="light"] select.glass-input {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
@@ -959,21 +699,6 @@ input[type="radio"]:focus-visible,
 [data-nav-item="true"] .liquid-active-pill,
 [data-sidebar-active-pill="true"] {
   box-shadow: 0 6px 16px -6px rgba(var(--nexus-accent-rgb), 0.26);
-}
-
-/* Sidebar >0.5s (500ms) Click-Hold Crisp Edge Highlight (Only Shown After Continuous >500ms Hold) */
-.nexus-nav-hold-edge {
-  border: 1.5px solid rgba(248, 250, 252, 0.86);
-  box-shadow:
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
-    0 0 12px -2px rgba(248, 250, 252, 0.28);
-}
-
-[data-theme="light"] .nexus-nav-hold-edge {
-  border: 1.5px solid rgba(15, 23, 42, 0.62);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.94),
-    0 0 10px -2px rgba(15, 23, 42, 0.18);
 }
 
 /* Primary, Tinted & Accent Pill Controls */
@@ -1134,10 +859,6 @@ input[type="radio"]:focus-visible,
   --media-stage-subbtn-border: rgba(37, 99, 235, 0.18);
 }
 
-
-
-
-
 /* Sweeping Diagonal Midnight-to-Sapphire Ambient Light Waves (Static GPU Layer, 0% Idle CPU) */
 [data-glass-theme="true"][data-theme="dark"] .nexus-ambient-bg::before {
   background-image:
@@ -1165,8 +886,6 @@ input[type="radio"]:focus-visible,
     0 6px 16px -6px rgba(37, 99, 235, 0.36);
 }
 
-
-
 /* ============================================================
    NEX-6 — Mobile / iOS / cross-platform foundation
    Platform-required adaptations (documented, not workarounds):
@@ -1187,27 +906,16 @@ input[type="radio"]:focus-visible,
   backdrop-filter: var(--mat-elevated-blur);
 }
 
-.nexus-safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
 @media (max-width: 1023px) {
   /* iOS zooms on focus when input font-size < 16px — keep 16px on touch */
   input, textarea, select {
     font-size: var(--t-5);
-  }
-  /* faster momentum scrolling inside overflow containers (legacy WebKit) */
-  .nexus-scroll-y {
-    -webkit-overflow-scrolling: touch;
   }
 }
 
 /* Firefox: fewer backdrop-filter layers on very wide blurs keeps scrolling
 /* Firefox: fewer backdrop-filter layers on very wide blurs keeps scrolling
    smooth (dGPU-less compositing); features detected, purely additive. */
-@supports not (-moz-appearance: none) {
-  /* no-op: Chromium/Safari keep the exact current visuals */
-}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    NEX-6 r24 — Glass slidable tab bar (mobile) + platform-adaptive hooks
@@ -1369,17 +1077,6 @@ html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
     rgba(255, 255, 255, 0.10) 46%,
     transparent 74%
   );
-}
-
-/* r27d smoothness: particle layers promoted to the compositor; paint contained
-   inside the field so per-frame work stays transform/opacity-only. */
-.nexus-particle-field {
-  contain: paint;
-}
-.nexus-particle-field span {
-  will-change: transform, opacity;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 /* ============================================================
@@ -1870,19 +1567,6 @@ html[data-nexus-theme='gold']:not([data-user-motion-off='true']) .rw-box > .rw-r
 html[data-user-motion-off='true'] .nxsl .nxsl-fill, html[data-user-motion-off='true'] .nxsl .nxsl-thumb, html[data-user-motion-off='true'] .nxsl .nxsl-thumb-core { transition: none !important; }
 html[data-user-motion-off='true'] .nxsl .nxsl-shimmer { animation: none !important; }
 
-/* r31 Part E: provider CTA — solid/gradient background set inline by tokens;
-   hover uses brightness only (reduced-motion safe, no layout shift). */
-.md-provider-cta:hover:not(:disabled) {
-  filter: brightness(1.09);
-}
-.md-provider-cta:active:not(:disabled) {
-  filter: brightness(0.95);
-}
-.md-provider-cta:focus-visible {
-  outline: 2px solid var(--mdp-focus-ring, var(--nexus-accent));
-  outline-offset: 2px;
-}
-
 /* ================= PROJECT HOMING — LIVING ART COMPACT (r42) ================= */
 /* Borderless circular signature beside the Home widgets (two-sided layout).
    Matte surfaces only — no backdrop-filter anywhere (NEXUS design contract). */
@@ -1918,7 +1602,7 @@ html[data-user-motion-off='true'] .nxsl .nxsl-shimmer { animation: none !importa
 .la-artwork::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1.5px 1px rgba(255, 255, 255, 0.42), inset 0 -1px 1px rgba(255, 255, 255, 0.16), inset 0 0 22px 2px rgba(255, 255, 255, 0.07); }
 .la-artwork::after { opacity: 0; box-shadow: inset calc(var(--lx) * 7px) calc(var(--ly) * 7px) 9px -7px rgba(255, 255, 255, 0.34); transition: opacity var(--d-3); }
 .la-pane[data-near] .la-artwork::after { opacity: 1; }
-[data-nexus-theme='gold'] .la-artwork::before { box-shadow: inset 0 0 0 1px var(--solid-border); }
+[data-nexus-theme='gold'] .la-artwork::before { box-shadow: inset 0 0 0 1px var(--border-subtle); }
 html[data-user-motion-off='true'] .la-artwork { transform: none; transition: none; }
 .la-sample { display: grid; place-items: center; border-radius: var(--round, 24px); color: rgba(255, 255, 255, 0.86); background: radial-gradient(70% 90% at 30% 20%, #4457c8, transparent 70%), radial-gradient(70% 90% at 85% 90%, #b05a70, transparent 70%), #0b1030; }
 /* The picture sits in a box that moves between Home and the whole window. */
@@ -1965,35 +1649,5 @@ html[data-user-motion-off='true'] :is(.la-full-bar, .la-full-name) { animation: 
 }
 
 /* caption under the artwork — subtle scene name + liveness dot */
-.la-caption {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--t-3);
-  font-weight: 500;
-  color: var(--text-muted);
-  user-select: none;
-}
-.la-caption-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--nexus-accent);
-  box-shadow: 0 0 8px var(--nexus-accent);
-}
-.la-caption-dot[data-state='paused-disabled'],
-.la-caption-dot[data-state='paused-motion'],
-.la-caption-dot[data-state='paused-hidden'],
-.la-caption-dot[data-state='paused-offscreen'],
-.la-caption-dot[data-state='failed'] {
-  background: var(--text-muted);
-  box-shadow: none;
-  animation: none;
-}
-.la-caption-dot[data-state='degraded'] {
-  background: #e0a83c;
-  box-shadow: 0 0 8px rgba(224, 168, 60, 0.7);
-  animation: none;
-}
 
-html[data-user-motion-off='true'] .la-artwork, html[data-user-motion-off='true'] .la-gl-canvas, html[data-user-motion-off='true'] .la-caption-dot { transition: none; animation: none; }
+html[data-user-motion-off='true'] .la-artwork, html[data-user-motion-off='true'] .la-gl-canvas { transition: none; animation: none; }

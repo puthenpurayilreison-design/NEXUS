@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CleanerBatch, CleanerExecuteProgress, CleanerExecuteResult, CleanerScanProgress, CleanerScanReport } from '../../types/nexus';
 import { nexusRpc } from '../../api/client';
 import { said, type Notify } from '../files/JobList';
+import { poll } from '../../utils/poll';
 
 export interface Target {
   path: string;
@@ -71,13 +72,12 @@ export function useCleaner(notify: Notify) {
 
   /** Looks through the usual places, or through one folder. */
   const look = useCallback(async (folder?: string): Promise<CleanerScanReport> => {
-    const ask = () => void nexusRpc<CleanerScanProgress>('cleaner_scan_progress').then((p) => alive.current && p.scanning && setScan(p)).catch(() => undefined);
     setScan({ scanning: true } as CleanerScanProgress);
-    const timer = window.setInterval(ask, 160);
+    const stop = poll(160, () => nexusRpc<CleanerScanProgress>('cleaner_scan_progress'), (p) => alive.current && p.scanning && setScan(p));
     try {
       return await nexusRpc<CleanerScanReport>('cleaner_scan', { custom_roots: folder ? [folder] : [], include_system_temp_and_caches: !folder, include_downloads_review: !folder, include_duplicates: !folder });
     } finally {
-      window.clearInterval(timer);
+      stop();
       if (alive.current) setScan(null);
     }
   }, []);
@@ -87,10 +87,9 @@ export function useCleaner(notify: Notify) {
   const toBin = useCallback(
     async (targets: Target[], forGood = false): Promise<Set<string> | null> => {
       if (!targets.length) return null;
-      const ask = () => void nexusRpc<CleanerExecuteProgress>('cleaner_execute_progress').then((p) => alive.current && p.running && setMove(p)).catch(() => undefined);
       setMoved(null);
       setMove({ running: true, percent: 0, total_items: targets.length, processed_items: 0 } as CleanerExecuteProgress);
-      const timer = window.setInterval(ask, 160);
+      const stop = poll(160, () => nexusRpc<CleanerExecuteProgress>('cleaner_execute_progress'), (p) => alive.current && p.running && setMove(p));
       try {
         const r = await nexusRpc<CleanerExecuteResult>('cleaner_execute_trash', {
           confirmed_by_user: true,
@@ -110,7 +109,7 @@ export function useCleaner(notify: Notify) {
         notify(said(e, 'Nothing was removed.'), 'error');
         return new Set();
       } finally {
-        window.clearInterval(timer);
+        stop();
         if (alive.current) setMove(null);
       }
     },

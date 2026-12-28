@@ -9,6 +9,7 @@ import { finish } from '../../utils/finish';
 import { files, FolderPick, Rounds, useFolder } from './Places';
 import { dayOf, groupsOf, safeName, type How, type Kind, type Move, type Rule } from './order';
 import '../../styles/order.css';
+import { poll } from '../../utils/poll';
 
 const ICON: Record<Kind, LucideIcon> = { image: ImageIcon, video: Video, audio: Music, document: FileText, archive: FileArchive, program: Package, code: Code, model: Box, font: Type, other: FileQuestion, date: Calendar, rule: FolderHeart };
 interface Done { id: string; done: number; numbered: number; failed: [string, string][] }
@@ -28,14 +29,14 @@ export const TidyTab: React.FC<{ notify: Notify }> = ({ notify }) => {
   const run = async () => {
     const moves: Move[] = going.map(({ x, g }) => ({ from: x.name, to: `${g.folder.split('/').map((p) => p.trim()).join('/')}/${x.name}` }));
     setBusy({ done: 0, total: moves.length });
-    const t = window.setInterval(() => void nexusRpc<{ running: boolean; done: number; total: number }>('order_progress').then((p) => p.running && setBusy({ done: p.done, total: moves.length })).catch(() => undefined), 250);
+    const stop = poll(250, () => nexusRpc<{ running: boolean; done: number; total: number }>('order_progress'), (p) => p.running && setBusy({ done: p.done, total: moves.length }));
     try {
       const r = await nexusRpc<Done>('order_apply', { path: f.path, what: 'tidy', moves });
       setDone({ ...r, folders: into });
       if (r.done) finish({ kind: 'clean', title: `${files(r.done)} in place` });
       f.again(); setRound((n) => n + 1);
     } catch (e) { notify(said(e, 'It could not be tidied.'), 'error'); }
-    window.clearInterval(t); setBusy(null);
+    stop(); setBusy(null);
   };
   const undo = async () => {
     if (!done) return;
@@ -86,6 +87,7 @@ export const TidyTab: React.FC<{ notify: Notify }> = ({ notify }) => {
               </ul>
               <footer className="od-foot">
                 <p>{f.look.more ? 'There are more than 5,000 files: these are the first. ' : ''}{coming ? `${files(coming)} still downloading ${coming === 1 ? 'stays' : 'stay'}. ` : ''}{links ? `${links === 1 ? 'One shortcut stays' : `${links} shortcuts stay`}. ` : ''}{how !== 'kind' && groups.some((g) => g.files.some((x) => !x.by)) ? <><Clock size={13} /> Where no camera and no name says the day, it is the day of the last change.</> : ''}</p>
+                {busy && <GlassButton variant="ghost" size="lg" testId="order-stop" onClick={() => void nexusRpc('order_stop').catch(() => undefined)}>Stop</GlassButton>}
                 <GlassButton variant="primary" size="lg" testId="order-tidy-run" disabled={!going.length || busy !== null || Boolean(bad)} loading={busy !== null} onClick={() => void run()}>{busy ? `${busy.done} of ${busy.total}` : bad ? 'A folder needs a name' : `Tidy ${files(going.length)} into ${into === 1 ? 'one folder' : `${into} folders`}`}</GlassButton>
               </footer>
             </>
