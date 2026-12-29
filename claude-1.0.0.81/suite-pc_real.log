@@ -1,0 +1,40 @@
+  ok  a line for every thread 
+  ok  the load is a number 
+  ok  programs never use more than the whole processor 
+  ok  programs are grouped 
+  ok  a program list is shown 
+  ok  arrow keys move between the parts 
+  ok  memory facts 
+FAIL  a missing card is said plainly 
+  ok  every drive is listed 
+  ok  the link leads to the cleaner 
+  ok  no empty words in the details 
+  ok  the copy has the processor 
+  ok  the copy has no addresses and no name 
+  ok  five programs 
+  ok  a gone program is marked 
+  ok  a switched off one is off 
+  ok  switched off in the file 
+  ok  and on again 
+  ok  nothing else in the file changed 
+  ok  no results before a test 
+  ok  every part was shown while it ran 
+      {"one":142.7,"all":389.8,"copy":25.7,"ns":121.2,"read":3784.5,"write":1165.6,"small":11105,"mb":256,"gpu":10.1,"ms":3969}
+  ok  one run kept 
+  ok  two cores do more than one 
+  ok  memory answers slower than a cache 
+  ok  a drive is slower than memory 
+  ok  drawn without a card is said 
+  ok  no test file is left 
+  ok  marks of the run before 
+  ok  an older run can be looked at 
+  ok  and removed 
+  ok  health speaks plainly 
+  ok  a report was saved 
+  ok  without addresses 
+  ok  with the speed test 
+  ok  data was saved 
+  ok  a quiet console 
+
+35 ok, 1 failed
+ - a missing card is said plainly 
