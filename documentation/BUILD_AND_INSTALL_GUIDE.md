@@ -63,7 +63,7 @@ Run it with the page you built: `NEXUS_WEB_DIR=../frontend/web-bundle target/rel
 
 ### 4. The Windows installer
 
-On Windows, after step 3, `makensis nexus_setup.nsi` in the folder `scripts` makes `NEXUS-Setup-<version>.exe` from the files in `pack/NEXUS-Portable`: the `windows` job of `.github/workflows/release.yml` shows what to put there. `scripts/ci/setup_windows.sh <NEXUS.exe>` does it all and tries the Setup.
+On Windows, after step 3, `makensis nexus_setup.nsi` in the folder `scripts` makes `NEXUS-Setup-<version>.exe` from the files in `pack/NEXUS-Portable`: the `windows` job of `.github/workflows/release.yml` shows what to put there. `scripts/ci/setup_windows.sh <Setup.exe> <NEXUS.exe>` tries it on this computer: the last version of the Releases page goes in, the new one over it while it is open, and away. It needs `gh`, and it takes away a NEXUS that is installed here.
 
 ### 5. All the tests
 

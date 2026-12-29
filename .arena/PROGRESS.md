@@ -1,13 +1,13 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 29 dicembre 2026: l'ultima versione uscita è la 1.0.0.80, consegnata nella pagina Releases. In corso la 1.0.0.81 (Claude, branch `claude-1.0.0.81`): **non ancora uscita**, la release la decide Reison. Chi lavora a NEXUS (Arena, Claude, Antigravity o Muse) legge questa pagina all'inizio e la aggiorna dopo ogni passo.
+Aggiornata il 29 dicembre 2026: l'ultima versione è la 1.0.0.81 (Claude, branch `claude-1.0.0.81`), con la release chiesta da Reison il 29 dicembre alle 12:37. Se nella pagina Releases non c'è ancora, le prove di GitHub non sono finite: `./nexus wait`, poi `./nexus deliver`. Chi lavora a NEXUS (Arena, Claude, Antigravity o Muse) legge questa pagina all'inizio e la aggiorna dopo ogni passo.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.81, branch `claude-1.0.0.81` (dal 28 dicembre 2026, 15:22: «vabbe fai tutto te»). Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse alle 19:02: non è unita, decide Reison. **Nessuna release** finché Reison non lo dice.
+- **Adesso:** nessuno, dopo la consegna della 1.0.0.81 (Claude). Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
 
 ## Dove siamo
 
@@ -31,7 +31,7 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
   - **Una prova aspetta il fatto, non un tempo** (con un limite dichiarato, 15 s): i computer di GitHub a volte disegnano pochi fotogrammi al secondo. `glass.mjs` guarda un bottone quando è uguale da due fotogrammi, `moves.mjs` toglie il pezzo finto solo dopo averne visto i movimenti. Per vederlo qui: `SLOW=3` e il processore occupato da altro.
   - **Un errore di rete non si scrive mai com'è:** quello di `reqwest` ha dentro l'indirizzo, e in IPTV l'indirizzo ha nome e password. Si usa `crate::error::net(&e)`. Cercare un nome (`to_socket_addrs`) può durare dieci secondi: solo con `crate::apart` o `public_url` (`live.rs`), mai in una funzione che risponde.
   - Un errore per una persona è una frase che finisce con il punto; `NexusError::said()` mostra così com'è solo quella, e per il resto dice che cosa si può fare. Un lucchetto si prende con `unwrap_or_else(|p| p.into_inner())`: con un errore al suo posto, dopo un panico lo strumento resta fermo fino alla riapertura.
-  - Setup: `scripts/nexus_setup.nsi`, provato qui con Wine e, da `windows.yml`, su un Windows vero (`scripts/ci/setup_windows.sh`). Le paginette del motore fuori dalla finestra nascono da `words_page` in `nexus-host/src/main.rs`.
+  - Setup: `scripts/nexus_setup.nsi`, provato qui con Wine e su un Windows vero da `scripts/ci/setup_windows.sh`: mette il Setup dell'ultima versione uscita, apre NEXUS, ci mette sopra quello nuovo mentre è aperto, e lo toglie. In `windows.yml` ne fa uno al momento (tre minuti; anche a mano, dal lavoro `setup`); in `release.yml` prova proprio quello che viene pubblicato, prima di pubblicarlo. Le paginette del motore fuori dalla finestra nascono da `words_page` in `nexus-host/src/main.rs`.
   - `pc_real` (PC Analyzer col motore vero) era ferma da tempo e nessuno la lanciava: rimessa a posto, parte con `computer`.
 
 - **1.0.0.80 (Muse), branch `muse-1.0.0.80`, parte dalla 1.0.0.79.** Richieste di Reison: ogni bottone in vetro liquido colorato vero (colore suo, barra laterale intoccata, niente luce del mouse), difetto del contorno arancione su Video/Audio/Cover, transizioni dei crediti come un solo movimento di telecamera. Commit `49b2b45` da tenere: niente force/reset, `main` a mano mai, un solo scrittore.

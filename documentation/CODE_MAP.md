@@ -452,7 +452,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 89 | Glassmorphism. |
 | `home-widgets.css` | 730 | Home (modules/home/): the page the widgets lie on, their materials, and what is in them. |
-| `home.css` | 266 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `home.css` | 267 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 202 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 114 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
@@ -943,7 +943,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/official_shots.mjs` | 105 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
-| `ci/setup_windows.sh` | 27 | setup_windows.sh <NEXUS.exe>: makes the Setup with this program inside and uses it, on a real Windows (Git Bash): put in, put over a NEXUS that is open, taken away while it is open. |
+| `ci/say.sh` | 10 | say.sh <name> <command…>: runs it, and when it fails writes what is wrong also as a note of the run. |
+| `ci/setup_windows.sh` | 33 | setup_windows.sh [<new Setup.exe> <the NEXUS.exe in it>]: what a person does, on a real Windows (Git Bash). |
 | `ci/shard.mjs` | 20 | node scripts/ci/shard.mjs <part> <parts> [suites…]: which browser suites one of several computers of GitHub runs, so that all of them together take as long as the longest part. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
 | `ci/wine_shutdown.sh` | 157 | wine_shutdown.sh <wine-qa-dir> <path-to-nexus-exe> Runs the README 1.0.0.42 point-1 protocol (window close / restart / tray / folder dialog) under Wine + Xvfb and prints a PASS/FAIL line per check. |
@@ -962,11 +963,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `check.yml` | 288 | The quick control, on every push. |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
-| `release.yml` | 573 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
+| `release.yml` | 579 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `sites.yml` | 44 | The real sites of the Media Downloader (qa/sites.mjs). |
 | `warm.yml` | 36 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 | `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
-| `windows.yml` | 69 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
+| `windows.yml` | 68 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
 
 ## 7. Every command of the engine
 
@@ -1273,4 +1274,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-765 files, 221,263 lines. Made from the code of version 1.0.0.81.
+766 files, 221,285 lines. Made from the code of version 1.0.0.81.

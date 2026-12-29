@@ -263,3 +263,4 @@ html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transiti
 .home-traffic { white-space: nowrap; }
 .home-activity .home-head { flex-wrap: nowrap; }
 @container home-panel (max-width: 390px) { .home-activity .home-traffic { font-size: var(--t-2); gap: 3px; } .home-sent { gap: 3px; margin-left: 1px; } .home-activity { padding-inline: 14px; } .home-activity .home-head { gap: 8px; } .home-activity .home-head:has(.home-count) .home-traffic > .home-sent { display: none; } }
+@container home-panel (max-width: 300px) { .home-activity .home-head { flex-wrap: wrap; row-gap: 2px; } .home-activity .home-traffic { width: 100%; } }
