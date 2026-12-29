@@ -4,7 +4,7 @@ name: windows
 on:
   push:
     branches-ignore: [main, ci-reports]
-    paths: ['application/backend/**', 'application/assets/**', scripts/nexus_setup.nsi, scripts/ci/setup_windows.sh, .github/workflows/windows.yml]
+    paths: ['application/backend/**', 'application/assets/**', scripts/nexus_setup.nsi, scripts/ci/setup_windows.sh, scripts/ci/say.sh, .github/workflows/windows.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,21 +29,10 @@ jobs:
             application/backend/target
           key: windows-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
           restore-keys: windows-${{ hashFiles('application/backend/Cargo.lock') }}-
-      # The log of a run cannot be read from every computer: what is wrong is also written as a note.
-      - name: how to say what went wrong
-        run: |
-          cat > "$RUNNER_TEMP/say.sh" <<'S'
-          log="$RUNNER_TEMP/$1.log"; shift
-          set -o pipefail
-          "$@" 2>&1 | tee "$log" && exit 0
-          { grep -A14 '^error\|panicked at\|^failures:' "$log" || tail -40 "$log"; } | head -90 | cut -c1-240 \
-            | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error::/'
-          echo; exit 1
-          S
       - name: the window talks to Windows
         env:
           NEXUS_NEEDS_WEBVIEW: "1"
-        run: bash "$RUNNER_TEMP/say.sh" window cargo test -p nexus-host -- --nocapture --test-threads 1
+        run: bash ../../scripts/ci/say.sh window cargo test -p nexus-host -- --nocapture --test-threads 1
       # With one click too many two of them worked on the same files.
       - name: opened three times, NEXUS is one
         if: success() || failure()
@@ -59,10 +48,20 @@ jobs:
           taskkill //F //IM nexus-host.exe
           [ "$left" = 1 ] || { echo "panicked at: $left of them are open"; exit 1; }
           S
-          bash "$RUNNER_TEMP/say.sh" once bash "$RUNNER_TEMP/once.sh"
-      - name: the Setup puts NEXUS in, over an open one, and takes it away
-        if: success() || failure()
-        run: bash "$RUNNER_TEMP/say.sh" setup bash ../../scripts/ci/setup_windows.sh target/debug/nexus-host.exe
+          bash ../../scripts/ci/say.sh once bash "$RUNNER_TEMP/once.sh"
       - name: the engine on Windows
         if: success() || failure()
-        run: bash "$RUNNER_TEMP/say.sh" engine cargo test -p nexus-core --lib
+        run: bash ../../scripts/ci/say.sh engine cargo test -p nexus-core --lib
+
+  # Over the NEXUS of before, open, and away again: three minutes, nothing is compiled. The release does it with its own Setup.
+  setup:
+    if: "!contains(github.event.head_commit.message, '[release]')"
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: the Setup puts NEXUS in, over an open one, and takes it away
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/say.sh setup bash scripts/ci/setup_windows.sh

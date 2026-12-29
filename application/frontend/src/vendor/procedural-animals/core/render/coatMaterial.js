@@ -424,6 +424,16 @@ const fragment = /* glsl */ `
 #include <fog_pars_fragment>
 ${common}
 
+// NEXUS: three.js had this in lights_pars_begin until 0.187 (shGetIrradianceAt); without it no animal with a coat was drawn.
+// The light that falls on a surface facing n, from nine SH coefficients: https://graphics.stanford.edu/papers/envmap/envmap.pdf
+vec3 envIrradianceAt(vec3 n, vec3 sh[9]) {
+  return sh[0] * 0.886227
+    + 2.0 * 0.511664 * (sh[1] * n.y + sh[2] * n.z + sh[3] * n.x)
+    + 2.0 * 0.429043 * (sh[4] * n.x * n.y + sh[5] * n.y * n.z + sh[7] * n.x * n.z)
+    + sh[6] * (0.743125 * n.z * n.z - 0.247708)
+    + sh[8] * 0.429043 * (n.x * n.x - n.y * n.y);
+}
+
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec2 hash22(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -1142,15 +1152,10 @@ void main() {
   // feeds only to its own standard materials): irradiance at the normal, the reflection's blurred
   // radiance, and the fill's sky + ground like the hemisphere lights' (setEnvironmentLight)
   if (uEnvOn > 0.0) {
-    irr += shGetIrradianceAt( N, uEnvSH );
-    envIrr += shGetIrradianceAt( R, uEnvSH );
-    fillIrr += shGetIrradianceAt( vec3(0.0, 1.0, 0.0), uEnvSH ) + shGetIrradianceAt( vec3(0.0, -1.0, 0.0), uEnvSH );
+    irr += envIrradianceAt( N, uEnvSH );
+    envIrr += envIrradianceAt( R, uEnvSH );
+    fillIrr += envIrradianceAt( vec3(0.0, 1.0, 0.0), uEnvSH ) + envIrradianceAt( vec3(0.0, -1.0, 0.0), uEnvSH );
   }
-#if defined( USE_LIGHT_PROBES )
-  vec3 pN = ( viewMatrix * vec4( N, 0.0 ) ).xyz;
-  irr += getLightProbeIrradiance( lightProbe, pN );
-  envIrr += getLightProbeIrradiance( lightProbe, ( viewMatrix * vec4( R, 0.0 ) ).xyz );
-#endif
   irr *= RECIPROCAL_PI; fillIrr *= RECIPROCAL_PI; envIrr *= RECIPROCAL_PI;
   // soft camera-side fill (the "bounce card" of wildlife cinematography): lifts the side turned away
   // from the key light so it reads as warm tan instead of mud, without flattening the lit side

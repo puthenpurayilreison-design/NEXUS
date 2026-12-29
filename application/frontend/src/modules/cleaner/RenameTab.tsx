@@ -8,6 +8,7 @@ import { said, type Notify } from '../files/JobList';
 import { files as many, FolderPick, Rounds, useFolder } from './Places';
 import { between, dayOf, findOf, FRESH, kindOf, renamed, TOKENS, type Kind, type Move, type Names } from './order';
 import '../../styles/order.css';
+import { LANG } from '../../utils/lang';
 
 type By = 'name' | 'date' | 'size';
 const READY: { label: string; set: Partial<Names>; by?: By }[] = [
@@ -66,7 +67,7 @@ export const RenameTab: React.FC<{ notify: Notify }> = ({ notify }) => {
                     const t = to.get(x.name), is = t !== undefined && t !== x.name, [a, b, c] = is ? between(x.name, t) : ['', '', ''];
                     return <li key={x.name} data-off={off.has(x.name) || undefined}><label><input type="checkbox" aria-label={x.name} checked={!off.has(x.name)} onChange={() => setOff((s) => { const m = new Set(s); if (!m.delete(x.name)) m.add(x.name); return m; })} /><span title={x.name}>{x.name}</span><ArrowRight size={14} />{is ? <strong title={t}>{a}<mark>{b}</mark>{c}</strong> : <em>stays</em>}</label></li>;
                   })}
-                  {list.length > 1500 && <li className="vt-none">and {(list.length - 1500).toLocaleString()} more, renamed the same way</li>}
+                  {list.length > 1500 && <li className="vt-none">and {(list.length - 1500).toLocaleString(LANG)} more, renamed the same way</li>}
                 </ul>
               )}
             </div>

@@ -237,7 +237,7 @@ html [data-g='none'][data-g]:is([aria-checked='true'], [aria-selected='true'], [
 }
 html [data-g='none']:disabled:not(.nx-side *) { opacity: 0.55; }
 /* Words that are a button have no body: their glass is wider than they are, and they stay where they were. */
-:is(.home-more, .md-link, .vt-link, .md-have, .od-rules > button, .pc-programs li > button, .up-dir) { margin-inline: -9px; padding-inline: 9px; border-radius: var(--r-sm); }
+:is(.home-more, .md-link, .vt-link, .md-have, .od-rules > button, .pc-programs li > button, .up-dir, .wp-head p > button) { margin-inline: -9px; padding-inline: 9px; border-radius: var(--r-sm); }
 
 /* ---- rim: a drawing keeps its picture, gains the bevel -------------------- */
 html [data-g='rim'][data-g]:not(:disabled, :focus-visible, [aria-checked='true'], [aria-selected='true'], .nx-side *) {

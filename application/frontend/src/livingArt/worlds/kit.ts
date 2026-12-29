@@ -51,6 +51,10 @@ export interface Kit {
   rnd: () => number;
   /** a count for this tier: high = n */
   n(n: number): number;
+  /** animations are off: the one picture there will be has everything in its place from the start */
+  still: boolean;
+  /** draws that picture again, when something came later */
+  redraw(): void;
 }
 export type WorldBuilder = (kit: Kit) => World | Promise<World>;
 
@@ -64,7 +68,7 @@ export const smooth = (a: number, b: number, x: number): number => {
 /** How much of the way to go in dt, so that it looks the same at any frame rate. */
 export const follow = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
-export function makeKit(THREE: Three, renderer: T.WebGLRenderer, tier: LaTier, seed: number): Kit & { close(): void } {
+export function makeKit(THREE: Three, renderer: T.WebGLRenderer, tier: LaTier, seed: number, still = false, redraw: () => void = () => undefined): Kit & { close(): void } {
   const owned: { dispose(): void }[] = [];
   let over = false;
   const share = tier === 'high' ? 1 : tier === 'medium' ? 0.6 : 0.32;
@@ -72,6 +76,8 @@ export function makeKit(THREE: Three, renderer: T.WebGLRenderer, tier: LaTier, s
     THREE,
     tier,
     renderer,
+    still,
+    redraw,
     gone: () => over,
     own(x) {
       if (over) x.dispose();
@@ -568,10 +574,12 @@ export function makeResident(
   const { THREE } = kit;
   const ground = o.ground ?? (() => 0);
   const home = new THREE.Vector3(o.home?.[0] ?? 0, 0, o.home?.[1] ?? 0);
-  const from = o.from ? new THREE.Vector3(o.from[0], 0, o.from[1]) : home.clone();
+  /** Where nothing moves it cannot walk in: it is already there. */
+  const walks = o.from !== undefined && !kit.still;
+  const from = walks && o.from ? new THREE.Vector3(o.from[0], 0, o.from[1]) : home.clone();
   const look = new THREE.Vector3(0, o.eye ?? 0.9, 3);
   const want = look.clone();
-  let arrived = !o.from;
+  let arrived = !walks;
   let glance = 4;
   let rest = 0;
   let asleep = false;
@@ -581,7 +589,7 @@ export function makeResident(
     ready: import('../../vendor/procedural-animals')
       .then(({ createAnimal, clearBuildCache }) => {
         kit.own({ dispose: clearBuildCache });
-        const make = (more: CreateAnimalOptions = {}): Promise<Animal> => createAnimal(species, { quality: kit.tier === 'low' ? 'crowd' : 'low', ...o, position: from.clone().setY(ground(from.x, from.z)), heading: o.from ? Math.atan2(home.x - from.x, home.z - from.z) : (o.heading ?? 0), ...more });
+        const make = (more: CreateAnimalOptions = {}): Promise<Animal> => createAnimal(species, { quality: kit.tier === 'low' ? 'crowd' : 'low', ...o, position: from.clone().setY(ground(from.x, from.z)), heading: walks ? Math.atan2(home.x - from.x, home.z - from.z) : (o.heading ?? 0), ...more });
         // Built by workers; where those do not start, here, more slowly.
         return make().catch(() => make({ worker: false }));
       })
@@ -596,10 +604,13 @@ export function makeResident(
         coat(a, kit.tier === 'high' ? 11 : 7);
         a.lookAt(look);
         scene.add(a.object);
-        if (o.from) {
+        if (walks) {
           a.moveTo(home, { speed: o.pace ?? Object.values(a.gears).sort((x, y) => x - y)[0] });
         }
         o.onReady?.(a);
+        // Where nothing moves it finds its feet before it is seen.
+        if (kit.still) for (let i = 0; i < 45; i += 1) a.update(1 / 30);
+        kit.redraw();
         return a;
       }),
     play(name, opt) {
@@ -652,6 +663,6 @@ export function makeResident(
       a.update(Math.min(0.1, f.dt * (asleep ? 0.8 : f.pace)));
     },
   };
-  me.ready.catch(() => undefined);
+  me.ready.catch((e) => console.warn('Living Art: the animal could not come', species, e));
   return me;
 }

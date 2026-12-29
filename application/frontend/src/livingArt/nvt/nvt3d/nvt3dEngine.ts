@@ -43,6 +43,14 @@ export interface Nvt3dHost {
   broken: Set<LaSceneId>;
 }
 
+/** What the engine asks of who owns it (laEngine). */
+export interface Nvt3dOwner {
+  /** animations are off: there will be one picture, with everything already in its place */
+  still(): boolean;
+  /** something came that the last picture does not have: a world that was being made, its animal */
+  changed(): void;
+}
+
 /** Stable WebGL2 capability probe (cheap, cached per document). */
 let probeCache: boolean | null = null;
 let onProcessor = false;
@@ -77,7 +85,7 @@ export function is3dNative(sceneId: LaSceneId): sceneId is Nvt3dSceneId {
  * Create the 3D engine for a canvas. Resolves to a host, or to null when the
  * module failed to load / WebGL is unavailable (caller falls back to NVT-2D).
  */
-export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier): Promise<Nvt3dHost | null> {
+export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier, owner: Nvt3dOwner): Promise<Nvt3dHost | null> {
   if (!webgl2Available()) return null;
   let THREE: typeof import('three');
   try {
@@ -166,7 +174,9 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     try {
       const [{ makeKit }, { default: build }] = await Promise.all([import('../../worlds/kit'), WORLDS[id].load()]);
       if (disposed || mine !== turn) return;
-      const kit = makeKit(THREE, renderer, useTier(), 7 + id.length * 131);
+      const kit = makeKit(THREE, renderer, useTier(), 7 + id.length * 131, owner.still(), () => {
+        if (!disposed && mine === turn && !host.building) owner.changed();
+      });
       close = kit.close;
       const it = await build(kit);
       if (disposed || mine !== turn) {
@@ -185,13 +195,16 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       it.update({ dt: 0, t: 0, px: 0, py: 0, inside: false, calm: false, pace: 1 });
       // Shaders are made ready in the background where the driver can: the first picture then comes at once.
       if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(it.scene, it.camera).catch(() => undefined);
-      if (mine === turn) host.building = false;
+      if (disposed || mine !== turn) return;
+      host.building = false;
+      owner.changed(); // where nothing moves nobody would draw it, and the pane stayed black
     } catch (e) {
       close();
       if (mine !== turn) return;
       console.warn('Living Art: this world could not be opened', id, e);
       host.broken.add(id);
       host.building = false;
+      if (!disposed) owner.changed();
     }
   };
   const open = (id: Nvt3dSceneId): void => {

@@ -1498,24 +1498,23 @@ html[data-user-motion-off='true'] .nxsl .nxsl-shimmer { animation: none !importa
 /* Borderless circular signature beside the Home widgets (two-sided layout).
    Matte surfaces only — no backdrop-filter anywhere (NEXUS design contract). */
 
+/* An empty canvas is black: none is seen before it has drawn (laEngine `front`), and the sky of the world shows until then. */
 .la-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  opacity: 0;
 }
 
 .la-fade {
   pointer-events: none;
-  opacity: 0;
   will-change: opacity;
 }
 
-/* r41 NVT — WebGL tier canvas sits between the 2D canvas and the fade overlay;
-   it is shown only while the 3D engine is the one drawing. */
+/* r41 NVT — WebGL tier canvas sits between the 2D canvas and the fade overlay. */
 .la-gl-canvas {
-  opacity: 0;
   pointer-events: none;
 }
 

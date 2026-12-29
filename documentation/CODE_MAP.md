@@ -133,7 +133,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `cleaner/kinds.ts` | 71 | Files that share their data on the disk count once. |
 | `cleaner/order.ts` | 109 | System Cleaner › Tidy and Rename: the plan. |
 | `cleaner/Places.tsx` | 98 | Tidy and Rename: which folder, and the rounds that were done there, each with its way back. |
-| `cleaner/RenameTab.tsx` | 96 | System Cleaner › Rename: many files get new names at once. |
+| `cleaner/RenameTab.tsx` | 97 | System Cleaner › Rename: many files get new names at once. |
 | `cleaner/Ring.tsx` | 100 | Dust drawn into the middle for as long as files are really being taken away. |
 | `cleaner/TidyTab.tsx` | 100 | System Cleaner › Tidy: the files of a folder go into folders by kind, by month or by your own rules. |
 | `cleaner/TwinsTab.tsx` | 115 | The same file in several places. |
@@ -286,7 +286,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `QrStudio.tsx` | 448 | QR Studio page: make a code (kind, fields, look), many at once, read codes of every kind, and the saved list. |
 | `security/AiCheck.tsx` | 156 | AI check: what in a text, a piece of code or a picture comes from models more often than from people, and the other way round. |
 | `security/Clean.tsx` | 191 | Clean: what the files give away, what you want to take out, how it will look, and then the proof. |
-| `security/Extract.tsx` | 167 | Extract: everything that can be taken out of a file on this computer, and what a public page of the web says. |
+| `security/Extract.tsx` | 168 | Extract: everything that can be taken out of a file on this computer, and what a public page of the web says. |
 | `security/Files.tsx` | 144 | The files on the table, beside whatever you are doing with them. |
 | `security/LockTab.tsx` | 283 | NEXUS Security › Lock: a file, many files or a folder sealed with a password (and, if you want, a key file) into one .nxsafe file; a .nxsafe dropped here opens again. |
 | `security/Metadata.tsx` | 288 | Metadata: first the four things that say most about you (when, with what, who, where), then everything else. |
@@ -311,12 +311,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `study/ChatHits.tsx` | 33 | NEXUS AI: what was looked for, inside every conversation, with the words marked. |
 | `study/Flip.tsx` | 50 | Study: the questions as cards to turn over, for who wants to go through them fast. |
 | `study/Gauge.tsx` | 13 | Study: how much of something is known, as a ring that fills. |
-| `study/NewSet.tsx` | 95 | Study: where questions come from: your notes, files, photos, or only the name of a subject. |
+| `study/NewSet.tsx` | 96 | Study: where questions come from: your notes, files, photos, or only the name of a subject. |
 | `study/Session.tsx` | 166 | Study: one question at a time. |
-| `study/Study.tsx` | 214 | NEXUS AI › Study: your sets of questions, what waits today, and the days before a test. |
+| `study/Study.tsx` | 215 | NEXUS AI › Study: your sets of questions, what waits today, and the days before a test. |
 | `study/take.ts` | 40 | The words of a file for Study: documents by the engine, photos and scanned pages read here, on this computer. |
 | `SystemCleaner.tsx` | 269 | System Cleaner page: clean, X-ray of the disk, duplicates, tidy a folder, rename many files, and what was moved to the bin. |
-| `TempMail.tsx` | 1456 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
+| `TempMail.tsx` | 1464 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 837 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `transfers/Jobs.tsx` | 50 | Every link that was made: what it holds, until when, and what can be done with it. |
 | `transfers/LinkForm.tsx` | 50 | How the link is made: how long it lives, whether a password opens it, and which service keeps it. |
@@ -384,7 +384,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Showcase.tsx` | 91 | What a tool can do, shown instead of told: one small scene for each thing. |
 | `showcaseScenes.tsx` | 334 | The small scenes of Showcase. |
 | `showcaseTools.tsx` | 364 | The scenes of the tools that had none: NEXUS Security, ImgWorkshop, Transfers, the Download Manager, Temp Mail, Temp Number and NEXUS LIVE. |
-| `SidebarNav.tsx` | 169 | The pages of the app. |
+| `SidebarNav.tsx` | 171 | The pages of the app. |
 | `SmoothTest.tsx` | 117 | The smoothness test: about fifteen seconds in which NEXUS moves as it does every day, and every picture is counted. |
 | `Spotlight.tsx` | 273 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
 | `Tips.tsx` | 101 | One small label for every element with a `title`. |
@@ -464,13 +464,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `moment.css` | 179 | the moment when something ends (components/Moment.tsx) |
 | `moves.css` | 207 | Every thing that comes into view does it in its own way. |
 | `order.css` | 114 | System Cleaner › Tidy and Rename (modules/cleaner/TidyTab.tsx, RenameTab.tsx, Places.tsx). |
-| `pages.css` | 615 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
+| `pages.css` | 616 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf-write.css` | 154 | PDF Studio › Sign and write, Numbers, Password (modules/pdf/WriteTab.tsx, NumbersTab.tsx, LockTab.tsx). |
 | `pdf.css` | 158 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 53 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `photo.css` | 91 | Image Editor › Photo (modules/imgworkshop/photo/). |
 | `player.css` | 72 | The player (components/MediaTransport.tsx): glass over a film, the cover as the page for music. |
-| `root.css` | 1581 | The theme variables and the shared surfaces (they were the second part of index.css). |
+| `root.css` | 1580 | The theme variables and the shared surfaces (they were the second part of index.css). |
 | `sea.css` | 53 | the sea details (components/sea.tsx) |
 | `security-table.css` | 494 | NEXUS Security › Metadata, Clean, Extract, AI check: the table of files and what is said about them. |
 | `security.css` | 130 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
@@ -565,16 +565,16 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `laEngine.ts` | 960 | Living Art engine (/core, NVT integration). |
+| `laEngine.ts` | 951 | Living Art engine (/core, NVT integration). |
 | `laSettings.ts` | 94 | What was chosen for Living Art, kept in this window's storage. |
 | `laTypes.ts` | 132 | NEXUS PROJECT HOMING — Living Art type contracts. |
 | `laUtils.ts` | 361 | Living Art shared procedural utilities — seeded RNG, value noise, glow sprites, starfields and theme-aware backdrop painting. |
-| `LivingArtStage.tsx` | 273 | Living Art: one pane with round corners, and nothing around it. |
+| `LivingArtStage.tsx` | 272 | Living Art: one pane with round corners, and nothing around it. |
 | `nvt/nvt3d/common.ts` | 159 | NVT-3D shared helpers () — starfields, sprite textures, disposal and camera-rig math used by every 3D scene. |
 | `nvt/nvt3d/glsl.ts` | 70 | NVT-3D shared GLSL chunks () — compact, WebGL1-compatible GLSL used by the procedural scene shaders. |
 | `nvt/nvt3d/jellyfish3d.ts` | 472 | NVT-3D reference scene — Jellyfish (). |
 | `nvt/nvt3d/moon3d.ts` | 351 | NVT-3D scene — Moon (). |
-| `nvt/nvt3d/nvt3dEngine.ts` | 315 | NVT-3D engine owner () — the single WebGL2 renderer for the Home stage. |
+| `nvt/nvt3d/nvt3dEngine.ts` | 328 | NVT-3D engine owner () — the single WebGL2 renderer for the Home stage. |
 | `nvt/nvt3d/planets3d.ts` | 380 | NVT-3D scene — Planets (). |
 | `nvt/nvt3d/sun3d.ts` | 341 | NVT-3D scene — Sun (). |
 | `nvt/nvtChoreo.ts` | 403 | NVT choreography engine () — the phase-based visual choreography state machine (§23.1). |
@@ -600,10 +600,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `scenes/whale.ts` | 251 | Living Art — Humpback. |
 | `worlds/blackhole.ts` | 203 | Black hole: every pixel follows its own ray of light on the curved path that a mass bends (Schwarzschild, radius 1), so the ring, the far side of the disc seen above and below, and the brighter side t |
 | `worlds/clockwork.ts` | 463 | Clockwork: the works of a watch that is right. |
-| `worlds/kit.ts` | 658 | What every world of Living Art is built with: the contract, the real sky of this moment, ground, falling things, light, and an animal that lives in the scene. |
+| `worlds/kit.ts` | 669 | What every world of Living Art is built with: the contract, the real sky of this moment, ground, falling things, light, and an animal that lives in the scene. |
 | `worlds/list.ts` | 33 | The worlds of Living Art: scenes made in real 3D, each in its own file and loaded only when it is chosen. |
 | `worlds/plants.ts` | 69 | Trees shared by the worlds: pines, each a trunk and tiers of drooping boughs, drawn in one go. |
-| `worlds/wolf.ts` | 152 | Wolf: a ridge of snow, pines and hills behind, the real moon of tonight. |
+| `worlds/wolf.ts` | 154 | Wolf: a ridge of snow, pines and hills behind, the real moon of tonight. |
 
 ### Engine (Rust): all the work
 
@@ -840,9 +840,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `island.mjs` | 48 | The island: first its engine alone with a clock of our own, then the real page. |
 | `late.mjs` | 54 | The engine answers late, in another order, or not at all, and the page is asked for something else meanwhile: what is seen is always the last thing that was asked for. |
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
-| `lib.mjs` | 126 | THEME_ID=glassmorphism: every test in this theme, whatever it asks for. |
+| `lib.mjs` | 131 | THEME_ID=glassmorphism: every test in this theme, whatever it asks for. |
 | `live.mjs` | 55 | NEXUS LIVE against a made-up provider (mock_tv.mjs): plays what the page can play and, through the engine, what it cannot; two channels beside each other; the small window over other tools; the timer; |
-| `living.mjs` | 68 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
+| `living.mjs` | 72 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
 | `looks.mjs` | 11 | The parts of the pages that begin with a file or a password, photographed with the real engine behind them (ui.mjs does the rest of the pages with the demo): an archive from inside, a form to fill in, |
 | `media_api.mjs` | 70 | engine job through the throttled server |
@@ -869,7 +869,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `odd.mjs` | 34 | Odd files, the way they come from phones, mail and half finished downloads: the engine makes the right thing of them or says in words why not; the pages that open files themselves (Image Editor, Hide) |
 | `order.mjs` | 36 | System Cleaner › Tidy and Rename with real files: what is shown is what is done, nothing is written over, and everything can be taken back. |
 | `overlays.mjs` | 29 | Everything that opens over a page: menus, panels, windows. |
-| `pages.mjs` | 37 | The five new pages with made-up data: does every part answer? |
+| `pages.mjs` | 42 | The five new pages with made-up data: does every part answer? |
 | `pc_real.mjs` | 33 | The analyzer against the real engine (host 4186, made-up home). |
 | `pdf_real.mjs` | 39 | PDF Studio used like a person would, against the real engine. |
 | `pdf_write.mjs` | 56 | PDF Studio › Sign and write, Numbers, Password, like a person: a form is filled in, words, ticks, a signature and a marker are put on the page; then the file is read by other programs (poppler, pypdf) |
@@ -1273,4 +1273,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-765 files, 221,219 lines. Made from the code of version 1.0.0.81.
+765 files, 221,263 lines. Made from the code of version 1.0.0.81.

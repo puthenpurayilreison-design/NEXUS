@@ -70,7 +70,9 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 - **Contrasto elevato di Windows:** non si vedeva che cosa era scelto in una barra, se un interruttore era acceso, e i campioni di colore erano tutti neri. Ora sì, in chiaro e in scuro.
 - **Security:** un file non più scelto restava blu, e «Save» era bianco su bianco.
 - **Temp Mail:** la mail scelta aveva due cornici, una dentro l'altra, e gli indirizzi un vetro diverso a seconda dell'altezza.
+- **Temp Mail, la mail aperta** è alta quanto quello che c'è scritto. Il foglio si allungava da solo fino a 1.800 pixel anche sotto tre righe, e gli allegati finivano in fondo al vuoto. Le mail lunghe non hanno più una seconda barra di scorrimento.
 - **Temp Mail, dentro le mail:** quelle in russo, giapponese, cinese o coreano arrivavano illeggibili, e in quelle italiane di Windows sparivano € e apostrofi. Si perdeva il testo di alcune mail in più parti, e i nomi lunghi degli allegati.
+- **Living Art:** con le animazioni spente il lupo, il buco nero e l'orologio erano un riquadro nero. Ora c'è il disegno, e l'orologio segna sempre l'ora giusta. Nel riquadro alto della Home il lupo si vede intero, non più senza muso. E mentre una scena si prepara si vede il suo cielo invece del nero.
 - **Quello che è scelto si vede:** in QR Studio la voce scelta era la più spenta della lista, in Home non si capiva quale riquadro era davanti, e in Apple Classic era un grigio tra i grigi. Ora ha il colore d'accento, in ogni tema.
 - **Un po' d'aria nel vetro:** le scritte toccavano il bordo nei bottoncini sotto le risposte di NEXUS AI, nella tabella di Security e, passandoci sopra col mouse, nei collegamenti.
 - **Barra laterale:** aprendo da fuori uno strumento in fondo alla lista, la sua voce restava mezza nascosta. Ora si vede intera; l'aspetto è quello di prima.
@@ -82,6 +84,7 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 - **PC Analyzer:** un programma che in quel momento non si può guardare adesso dice perché, invece di mostrare solo due bottoni spenti. E la scheda Start-up non si blocca più se una variabile di Windows nomina sé stessa (come `PATH=%PATH%;…` scritto a mano).
 - **Codici QR:** disegnare, salvare o leggere un codice grande non rallenta più il resto di NEXUS.
 - Con «meno movimento» anche lo scorrimento delle pagine è immediato.
+- **Giorni e numeri in una lingua sola:** in Study «mer» e «gio», e in Security i numeri col punto, erano scritti come li vuole Windows in mezzo all'inglese.
 - **NEXUS AI, «Study»:** in una finestra più stretta, per esempio NEXUS a metà schermo, la pagina finiva tutta a destra con mezza finestra vuota.
 - **Codici QR, «Many»:** a metà schermo le etichette e il bottone sono di nuovo in ordine.
 - In una finestra stretta l'indirizzo di chi scrive non si spezza più in mezzo a «com», e gli esempi nei campi finiscono con i puntini invece che a metà lettera.
@@ -94,7 +97,7 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 
 ### Limiti noti
 
-- La finestra di Windows è provata in un ambiente simulato (Wine), non su un PC vero.
+- La finestra di Windows e il Setup sono provati su un Windows vero di GitHub e in un ambiente simulato, non su un PC con la sua scheda grafica, il suo schermo e i suoi programmi.
 - Il volo dei crediti qui è stato guardato immagine per immagine su un computer senza scheda grafica: si vede com'è fatto, non quanti fotogrammi al secondo fa sul tuo.
 - Due avvisi di sicurezza di una libreria (`zod`, dentro lo strumento che toglie lo sfondo) restano: controlla solo le nostre impostazioni e non riceve niente da fuori.
 

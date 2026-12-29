@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useLaSettings } from './laSettings';
-import { LivingArtEngine } from './laEngine';
+import { LATE_MS, LivingArtEngine } from './laEngine';
 import { LA_SCENE_IDS } from './laTypes';
 import { SCENE_DEFS } from './scenes';
 import type { LaRuntimeState, LaSceneId } from './laTypes';
@@ -58,7 +58,7 @@ export const LivingArtStage: React.FC = () => {
   // A world that takes a moment to be made: its sky is there meanwhile, never an empty pane.
   const [late, setLate] = useState(false);
   useEffect(() => {
-    const t = window.setTimeout(() => setLate(true), 500);
+    const t = window.setTimeout(() => setLate(true), LATE_MS);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -123,7 +123,6 @@ export const LivingArtStage: React.FC = () => {
     let engine: LivingArtEngine | null = null;
     try {
       engine = new LivingArtEngine(canvas, {
-        key: 'main',
         getSettings: () => laRef.current,
         isGlobalMotionOff: isMotionDisabled,
         fadeCanvas: fade,

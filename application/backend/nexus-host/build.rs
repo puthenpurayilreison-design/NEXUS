@@ -137,7 +137,7 @@ fn main() {
             // one and its own small script (IFRAME_BRIDGE_SCRIPT in TempMail.tsx) tells
             // the page the height and the clicked link. Without this it never ran.
             let mut hashes: Vec<String> =
-                vec!["'sha256-KEz5CPzq0vUZGrL3oPN0CBJbed6mNxNV7w1af95c6jo='".to_string()];
+                vec!["'sha256-cr0u/LaUksKFpsw1IpkUXJzVdEZLkFxaiqdr/zpfFTk='".to_string()];
             let mut rest: &str = html.as_str();
             while let Some(rel) = rest.find("<script") {
                 let seg = &rest[rel..];

@@ -343,6 +343,12 @@ jobs:
           cd scripts
           "$MAKENSIS" nexus_setup.nsi
           ls -la ../installers/NEXUS-Setup-${{ env.V }}.exe
+      # The very file that is given out: over the NEXUS of before while it is open, and away again.
+      - name: the Setup puts NEXUS in, over an open one, and takes it away
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/say.sh setup bash scripts/ci/setup_windows.sh "installers/NEXUS-Setup-$V.exe" application/backend/target/release/nexus-host.exe
       - uses: actions/upload-artifact@v7
         with:
           name: NEXUS-Windows-${{ env.V }}

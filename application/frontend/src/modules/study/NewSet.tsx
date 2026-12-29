@@ -9,6 +9,7 @@ import { said } from '../files/JobList';
 import { PICTURES } from '../../utils/upright';
 import { many, type StudySet } from './api';
 import { takeFile, type Source } from './take';
+import { LANG } from '../../utils/lang';
 
 export interface Start { text?: string; title?: string; files?: File[] }
 type Many = 'few' | 'normal' | 'many';
@@ -62,7 +63,7 @@ export const NewSet: React.FC<{ start: Start | null; subjects: string[]; model: 
                 {files.map((f) => (
                   <li key={f.id} data-state={f.state}>
                     {f.state === 'reading' ? <ProgressRing size={22} stroke={2.6} value={f.share === null ? null : f.share * 100} label={`Reading ${f.name}`} /> : <FileText size={18} />}
-                    <span><strong>{f.name}</strong><small>{f.state === 'reading' ? `Reading${f.said ? ` ${f.said}` : ''}` : f.state === 'bad' ? f.said : f.cards.length ? `${many(f.cards.length, 'question')} ready to use` : `${f.words.toLocaleString()} words${f.said ? `. ${f.said}` : ''}`}</small></span>
+                    <span><strong>{f.name}</strong><small>{f.state === 'reading' ? `Reading${f.said ? ` ${f.said}` : ''}` : f.state === 'bad' ? f.said : f.cards.length ? `${many(f.cards.length, 'question')} ready to use` : `${f.words.toLocaleString(LANG)} words${f.said ? `. ${f.said}` : ''}`}</small></span>
                     <button type="button" className="nx-icon-btn" aria-label={`Remove ${f.name}`} onClick={() => setFiles((l) => l.filter((x) => x.id !== f.id))}><X size={15} /></button>
                   </li>
                 ))}

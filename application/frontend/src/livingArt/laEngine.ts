@@ -2,8 +2,8 @@
  * Living Art engine (r39/r40 core, r41 NVT integration).
  *
  * Contracts preserved from r39/r40:
- *  - ONE rAF loop per engine instance (max two: centerpiece + ambient); the
- *    NVT-3D renderer is delegated from THIS loop, never schedules its own.
+ *  - ONE rAF loop per engine instance; the NVT-3D renderer is delegated
+ *    from THIS loop, never schedules its own.
  *  - Fixed, clamped dt; pausing never produces dt jumps (fresh dt on resume).
  *  - Auto quality governor: rolling frame-time EMA steps tier down after
  *    sustained load and back up after sustained headroom (auto mode only).
@@ -32,7 +32,6 @@ import { createNvt3dEngine, drawnByProcessor, is3dNative, webgl2Available, type 
 const DEBUG_KEY = '__NEXUS_LA_DEBUG';
 
 interface EngineOpts {
-  key: 'main' | 'ambient';
   getSettings: () => LaSettings;
   /** global NEXUS motion policy (settings.reduced_motion || animation_intensity==='none') */
   isGlobalMotionOff: () => boolean;
@@ -66,17 +65,11 @@ const tierDpr = (tier: LaTier): number =>
 
 /** How long a 3D scene may keep the picture waiting before the flat one steps in. */
 const WAIT_3D_MS = 2500;
+/** A picture that takes longer than this is waited for with the sky of its world: never an empty place, never a black one. */
+export const LATE_MS = 500;
 /** Detail the automatic quality settled on; kept while the app is open, so that
  *  coming back to Home does not start the search again. */
 let autoTier: LaTier = 'high';
-
-/* ------------------------------------------------------- ambient telemetry */
-
-let ambientStats: { particles: number; running: boolean } = { particles: 0, running: false };
-
-export function reportAmbientTelemetry(particles: number, running: boolean): void {
-  ambientStats = { particles, running };
-}
 
 export class LivingArtEngine {
   readonly canvas: HTMLCanvasElement;
@@ -151,45 +144,42 @@ export class LivingArtEngine {
     this.fadeG = this.fadeCanvas ? this.fadeCanvas.getContext('2d') : null;
     this.theme = readTheme();
     this.night = { ...this.theme, appearance: 'dark' };
-    // ambient canvas never escalates past medium — it is a companion, not the star
     if (drawnByProcessor()) autoTier = 'low';
-    this.tier = opts.key === 'ambient' ? 'medium' : autoTier;
+    this.tier = autoTier;
     this.sceneId = this.resolveScene();
 
-    if (opts.key === 'main') {
-      this.choreo = new NvtChoreographer(this.sceneId, {
-        autoEvolve: opts.getSettings().autoEvolve !== false,
-        tier: this.tier,
-        reducedMotion: this.theme.motionReduced,
-        intensitySpeed: this.intensitySpeed(),
-        intensityEnv: this.intensityEnv(),
-      });
-      this.rotateRnd = mulberry32(this.choreo.getSeed() ^ 0x5eed42);
-      this.rotateOrder = this.shuffledScenes();
-      this.rotateAfter = this.nextRotateAfter();
-      this.sceneId = this.resolveScene(); // coherent seeded pick for 'auto'
-      this.phaseCtx = {
-        phaseId: '',
-        label: '',
-        intensity: 'ambient',
-        phaseT: 0,
-        mood: { id: 'abyssal-calm', tintA: [0, 0, 0], tintB: [0, 0, 0], tintStrength: 0, glow: 1, speed: 1, env: 1 },
-        glowMul: 1,
-        envMul: 1,
-        speedMul: 1,
-        fusion: null,
-        fusionT: 0,
-        transitioning: false,
-        fromPhaseId: null,
-        flow: 0,
-      };
-      this.maybeInit3d(this.sceneId);
-    }
+    this.choreo = new NvtChoreographer(this.sceneId, {
+      autoEvolve: opts.getSettings().autoEvolve !== false,
+      tier: this.tier,
+      reducedMotion: this.theme.motionReduced,
+      intensitySpeed: this.intensitySpeed(),
+      intensityEnv: this.intensityEnv(),
+    });
+    this.rotateRnd = mulberry32(this.choreo.getSeed() ^ 0x5eed42);
+    this.rotateOrder = this.shuffledScenes();
+    this.rotateAfter = this.nextRotateAfter();
+    this.sceneId = this.resolveScene(); // coherent seeded pick for 'auto'
+    this.phaseCtx = {
+      phaseId: '',
+      label: '',
+      intensity: 'ambient',
+      phaseT: 0,
+      mood: { id: 'abyssal-calm', tintA: [0, 0, 0], tintB: [0, 0, 0], tintStrength: 0, glow: 1, speed: 1, env: 1 },
+      glowMul: 1,
+      envMul: 1,
+      speedMul: 1,
+      fusion: null,
+      fusionT: 0,
+      transitioning: false,
+      fromPhaseId: null,
+      flow: 0,
+    };
+    this.maybeInit3d(this.sceneId);
 
     this.attachObservers();
     this.resizeCanvas();
     this.applySettings();
-    if (opts.key === 'main') this.attachDebugApi();
+    this.attachDebugApi();
   }
 
   private intensitySpeed(): number {
@@ -209,7 +199,7 @@ export class LivingArtEngine {
    * never blocks and never blanks (§14). Only 3D-native scenes trigger init.
    */
   private maybeInit3d(sceneId: LaSceneId): void {
-    if (this.opts.key !== 'main' || this.nvt3dInitStarted) return;
+    if (this.nvt3dInitStarted) return;
     if (!is3dNative(sceneId)) return;
     if (!webgl2Available()) return;
     const glCanvas = this.opts.glCanvas ?? null;
@@ -218,7 +208,7 @@ export class LivingArtEngine {
     this.init3dAt = performance.now();
     // The page arrives first: building a world at the same time made its movement stop.
     void new Promise<void>((go) => window.setTimeout(() => window.requestIdleCallback(() => go(), { timeout: 400 }), 420))
-      .then(() => (this.disposed ? null : createNvt3dEngine(glCanvas, this.tier)))
+      .then(() => (this.disposed ? null : createNvt3dEngine(glCanvas, this.tier, { still: () => this.isStill(), changed: () => this.drawIfStill() })))
       .then((host) => {
         if (this.disposed) {
           host?.dispose();
@@ -250,7 +240,7 @@ export class LivingArtEngine {
   private waiting3d(): boolean {
     if (this.rendererKind === 'nvt3d' && this.nvt3d?.building) return true;
     return (
-      this.opts.key === 'main' && this.nvt3dInitStarted && !this.nvt3d && !this.init3dFailed &&
+      this.nvt3dInitStarted && !this.nvt3d && !this.init3dFailed &&
       is3dNative(this.sceneId) && performance.now() - this.init3dAt < WAIT_3D_MS
     );
   }
@@ -267,8 +257,16 @@ export class LivingArtEngine {
       this.rendererKind = 'nvt2d';
       this.fallbackReason = host?.status === 'lost' ? 'context-lost' : 'no-webgl';
     }
-    if (this.opts.glCanvas) this.opts.glCanvas.style.opacity = this.rendererKind === 'nvt3d' ? '1' : '0';
   }
+
+  /** Which canvas is in front: the one that has just drawn. An empty one is black, so what was there stays until then. */
+  private front(kind: NvtRendererKind): void {
+    if (this.frontKind === kind) return;
+    this.frontKind = kind;
+    this.canvas.style.opacity = kind === 'nvt3d' ? '0' : '1';
+    if (this.opts.glCanvas) this.opts.glCanvas.style.opacity = kind === 'nvt3d' ? '1' : '0';
+  }
+  private frontKind: NvtRendererKind | null = null;
 
   private fallbackReason: 'no-webgl' | 'context-lost' = 'no-webgl';
 
@@ -387,14 +385,14 @@ export class LivingArtEngine {
     this.nvt3d?.resize(cssW, cssH, dpr);
     if (this.scene) this.scene.resize(this.buildState(0));
     this.paint(0); // a resized canvas is empty: fill it before the screen is refreshed
-    if (this.opts.key === 'main') this.publishDebug(); // zero-lag telemetry on resize (r41)
+    this.publishDebug(); // zero-lag telemetry on resize (r41)
   }
 
   /** Keep what is on the screen now and let it fade out over what comes next. */
   private holdPicture(seconds: number): void {
     const g = this.fadeG;
     const c = this.fadeCanvas;
-    if (!g || !c || this.opts.key !== 'main' || !this.running || !this.shown) return;
+    if (!g || !c || !this.running || !this.shown) return;
     const from = this.rendererKind === 'nvt3d' && this.opts.glCanvas ? this.opts.glCanvas : this.canvas;
     if (from.width < 2) return;
     try {
@@ -422,11 +420,15 @@ export class LivingArtEngine {
 
   /* ------------------------------------------------------------- settings */
 
+  /** Nothing moves by choice: here, in Settings, or for the whole app. */
+  private isStill(): boolean {
+    const la = this.opts.getSettings();
+    return this.opts.isGlobalMotionOff() || this.theme.motionReduced || la.reducedMotion || !la.enabled;
+  }
+
   applySettings(): void {
     const la = this.opts.getSettings();
-    const motionOff =
-      this.opts.isGlobalMotionOff() || this.theme.motionReduced || la.reducedMotion || !la.enabled;
-    const desired: LaTier = la.quality === 'auto' ? (this.opts.key === 'main' ? autoTier : this.tier) : la.quality;
+    const desired: LaTier = la.quality === 'auto' ? autoTier : la.quality;
     this.setTier(desired);
     if (this.choreo) {
       this.choreo.setOptions({
@@ -438,7 +440,7 @@ export class LivingArtEngine {
       });
     }
     if (!is3dNative(this.sceneId) || this.rendererKind !== 'nvt3d') this.pickRenderer();
-    if (motionOff) {
+    if (this.isStill()) {
       this.stopLoop();
       this.drawIfStill();
       return;
@@ -540,11 +542,7 @@ export class LivingArtEngine {
   /* ----------------------------------------------------------- loop core */
 
   private shouldRun(): boolean {
-    if (this.disposed) return false;
-    const la = this.opts.getSettings();
-    const motionOff =
-      this.opts.isGlobalMotionOff() || this.theme.motionReduced || la.reducedMotion || !la.enabled;
-    return !motionOff && this.inView && document.visibilityState === 'visible' && !document.documentElement.hasAttribute('data-film');
+    return !this.disposed && !this.isStill() && this.inView && document.visibilityState === 'visible' && !document.documentElement.hasAttribute('data-film');
   }
 
   private updateRunning(): void {
@@ -555,10 +553,6 @@ export class LivingArtEngine {
         this.startedOnce = true;
         this.lastMs = 0; // fresh dt on resume — no jump
         this.pacer.rest();
-        // report state at the transition itself — zero-lag telemetry (r40/r41)
-        if (this.opts.key === 'ambient' && this.scene) {
-          reportAmbientTelemetry(this.scene.particleCount(), true);
-        }
         this.publishDebug(); // immediate payload on start — QA never races the 500ms boundary
         this.raf = requestAnimationFrame(this.loopStep);
       }
@@ -566,7 +560,6 @@ export class LivingArtEngine {
       cancelAnimationFrame(this.raf);
       this.raf = 0;
       this.running = false;
-      if (this.opts.key === 'ambient') reportAmbientTelemetry(0, false);
     }
   }
 
@@ -575,11 +568,8 @@ export class LivingArtEngine {
       cancelAnimationFrame(this.raf);
       this.raf = 0;
     }
-    if (this.running && this.opts.key === 'ambient') {
-      reportAmbientTelemetry(0, false);
-    }
     this.running = false;
-    if (this.opts.key === 'main') this.publishDebug();
+    this.publishDebug();
   }
 
   private buildState(dt: number): LaFrameState {
@@ -629,7 +619,7 @@ export class LivingArtEngine {
 
     try {
     const from = performance.now();
-    if (this.opts.key === 'main' && this.choreo) this.choreo.advance(dt);
+    this.choreo?.advance(dt);
     this.paint(dt);
     if (!this.waiting3d()) this.softer = this.pacer.drew(performance.now() - from, this.rendererKind === 'nvt3d' ? this.nvt3d?.cardMs() ?? null : null) || this.softer;
     if (this.switchFade && this.fadeCanvas) {
@@ -645,11 +635,6 @@ export class LivingArtEngine {
     this.debugAccumMs += dtRaw * 1000; // real time: a slow computer still says how it is doing
     if (this.debugAccumMs >= 500) {
       this.debugAccumMs = 0;
-      // ambient companion feeds its stats into the shared telemetry sink so the
-      // main engine's debug payload reflects both loops (r40 regression fix).
-      if (this.opts.key === 'ambient' && this.scene) {
-        reportAmbientTelemetry(this.scene.particleCount(), true);
-      }
       this.publishDebug();
     }
 
@@ -677,7 +662,7 @@ export class LivingArtEngine {
 
   /** r42: scene auto-rotation — advances only while the loop actually runs. */
   private maybeRotate(dt: number): void {
-    if (this.opts.key !== 'main' || !this.choreo) return;
+    if (!this.choreo) return;
     const la = this.opts.getSettings();
     if (la.scene !== 'auto' || !la.autoEvolve || this.theme.motionReduced || la.reducedMotion) return;
     this.rotateAccum += dt;
@@ -690,7 +675,7 @@ export class LivingArtEngine {
    */
   private govern(dt: number): void {
     const la = this.opts.getSettings();
-    if (la.quality !== 'auto' || this.opts.key === 'ambient' || this.tier === 'low') return;
+    if (la.quality !== 'auto' || this.tier === 'low') return;
     // Hopeless (under 7 pictures a second, three in a row): straight to the lightest, or the whole app waits.
     this.crawl = dt > 0.14 && !this.waiting3d() ? this.crawl + 1 : 0;
     if (this.crawl >= 3 && this.liveSeconds > 1) {
@@ -715,8 +700,7 @@ export class LivingArtEngine {
   /** Draws the present moment; dt 0 redraws it without moving it. */
   private paint(dt: number): void {
     if (this.disposed || this.cssW === 0) return;
-    const main = this.opts.key === 'main';
-    const ph = main ? this.phaseCtx : null;
+    const ph = this.phaseCtx;
     if (ph && this.choreo) {
       this.choreo.buildContext(ph);
       const k = this.soft ? 1 - Math.exp(-1.1 * dt) : 1;
@@ -735,6 +719,7 @@ export class LivingArtEngine {
     if (this.waiting3d()) return;
     if (this.rendererKind === 'nvt3d' && this.nvt3d && ph) {
       this.nvt3d.render(dt, this.time, ph);
+      this.front('nvt3d');
     } else {
       this.ensureScene();
       // choreography speed envelope scales scene-local motion only
@@ -750,15 +735,20 @@ export class LivingArtEngine {
         this.g.fillRect(0, 0, this.cssW, this.cssH);
         this.g.restore();
       }
+      this.front('nvt2d');
     }
     if (!this.shown) {
       this.shown = true;
       this.publishDebug();
       this.opts.onShown?.();
+      // It took its time: the pane already shows the sky of this world, and the picture comes out of it.
+      const front = this.frontKind === 'nvt3d' ? this.opts.glCanvas : this.canvas;
+      if (!this.isStill() && performance.now() - this.madeAt > LATE_MS) front?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease' });
     }
   }
 
   private shown = false;
+  private readonly madeAt = performance.now();
   private pacer = new Pacer();
   private softer = false;
 
@@ -769,7 +759,11 @@ export class LivingArtEngine {
     if (this.fadeCanvas) this.fadeCanvas.style.opacity = '0';
     this.paint(0);
     this.publishDebug();
+    // A watch that stands still is wrong after a minute: its one picture is drawn again at the next.
+    window.clearTimeout(this.minuteTimer);
+    if (this.sceneId === 'clockwork') this.minuteTimer = window.setTimeout(() => this.drawIfStill(), 60_050 - (Date.now() % 60_000));
   }
+  private minuteTimer = 0;
 
   /* --------------------------------------------------------------- debug */
 
@@ -853,7 +847,6 @@ export class LivingArtEngine {
   }
 
   private publishDebug(): void {
-    if (this.opts.key !== 'main') return;
     const la = this.opts.getSettings();
     const w = window as unknown as Record<string, unknown>;
     const snap = this.choreo?.snapshot() ?? null;
@@ -873,12 +866,11 @@ export class LivingArtEngine {
       dpr: this.dpr,
       w: this.cssW,
       h: this.cssH,
-      particles: (this.scene?.particleCount() ?? 0) + ambientStats.particles,
+      particles: this.scene?.particleCount() ?? 0,
       staticPoster: rt.state === 'paused-disabled' || rt.state === 'paused-motion',
       theme: this.theme,
       enabled: la.enabled,
       clicks: this.pointer.clicks,
-      ambient: { ...ambientStats },
       /* ------------------------- r41 NVT additions ------------------------ */
       renderer: this.rendererKind,
       autoEvolve: la.autoEvolve !== false,
@@ -931,6 +923,7 @@ export class LivingArtEngine {
   dispose(): void {
     this.disposed = true;
     window.clearTimeout(this.resizeTimer);
+    window.clearTimeout(this.minuteTimer);
     this.stopLoop();
     this.ro?.disconnect();
     this.io?.disconnect();
@@ -950,10 +943,8 @@ export class LivingArtEngine {
       this.nvt3d.dispose();
       this.nvt3d = null;
     }
-    if (this.opts.key === 'main') {
-      const w = window as unknown as Record<string, unknown>;
-      delete w[DEBUG_KEY];
-      delete w.__NVT_DEBUG;
-    }
+    const w = window as unknown as Record<string, unknown>;
+    delete w[DEBUG_KEY];
+    delete w.__NVT_DEBUG;
   }
 }

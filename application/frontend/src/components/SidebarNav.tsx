@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Unlock } from 'lucide-react';
 import { ModuleId } from '../types/nexus';
-import { isMotionDisabled } from '../utils/motion';
 
 export type NavGroupKey =
   | 'Core & Intelligence'
@@ -66,7 +65,10 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
     if (!row || r.of === now.current || Math.max(...[...rows.current.values()].map((x) => x.top + x.height)) > r.all) return; // the last: "More tools" is still opening
     const end = row.top + row.height + 30, to = row.top - 8 < r.top ? Math.max(0, row.top - 8) : end > r.top + r.room ? Math.min(end, r.all) - r.room : r.top;
     r.of = now.current;
-    if (to !== r.top) list.current?.parentElement?.scrollTo({ top: to, behavior: slide && !isMotionDisabled() ? 'smooth' : 'auto' });
+    if (to === r.top) return;
+    // At once and written down at once: the browser tells of it only at the next picture, and of two ways one after the other it can forget the second.
+    r.top = to;
+    list.current?.parentElement?.scrollTo({ top: to, behavior: 'instant' });
   }, []);
   useLayoutEffect(() => {
     if (rows.current.size) place(true);

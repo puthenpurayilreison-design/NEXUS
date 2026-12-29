@@ -93,9 +93,11 @@ const wolf: WorldBuilder = (kit): World => {
       camera.lookAt(at);
     },
     resize(w, h) {
-      // A tall or square window stands closer to the wolf, a wide one shows the valley.
-      eye.z = w / h > 1.4 ? 3.3 : 2.9;
-      if (camera.position.lengthSq() === 0) camera.position.copy(eye);
+      // A wide window shows the valley beside the wolf. A tall one, like its place on Home, stands as far back as the whole of it needs, tail to nose.
+      const wide = w / Math.max(1, h);
+      eye.z = wide > 1.4 ? 3.3 : Math.max(2.9, 1.08 / (Math.tan((camera.fov * Math.PI) / 360) * wide));
+      at.x = wide > 1.4 ? 0.08 : 0.26;
+      if (kit.still || camera.position.lengthSq() === 0) camera.position.copy(eye);
     },
     click: howl,
   };

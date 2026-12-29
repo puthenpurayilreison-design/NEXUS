@@ -17,6 +17,7 @@ import { Gauge } from './Gauge';
 import { NewSet, type Start } from './NewSet';
 import { Session } from './Session';
 import { poll } from '../../utils/poll';
+import { LANG } from '../../utils/lang';
 
 type At = { at: 'shelf' } | { at: 'set'; id: string } | { at: 'ask' | 'flip'; id: string | null; title: string; lang: string; cards: StudyCard[] };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -113,7 +114,7 @@ export const Study: React.FC<{ head: (title: React.ReactNode, right?: React.Reac
           <section className="sy-facts">
             <div><Gauge size={64} stroke={7} share={s.known} label={`About ${pct(s.known)} known today`}><b>{pct(s.known)}</b></Gauge><p><strong>Known today</strong><small>About. It fades with the days, and every answer brings it back.</small></p></div>
             <div className="sy-week" role="img" aria-label={`Coming back: ${open.ahead.map((n, d) => `${inDays(d)} ${n}`).join(', ')}`}>
-              {open.ahead.map((n, d) => <span key={d}><i style={{ transform: `scaleY(${n / top})` }} data-none={n === 0 || undefined} /><b>{n || ''}</b><small>{d === 0 ? 'Today' : new Date(Date.now() + d * 86_400_000).toLocaleDateString(undefined, { weekday: 'short' })}</small></span>)}
+              {open.ahead.map((n, d) => <span key={d}><i style={{ transform: `scaleY(${n / top})` }} data-none={n === 0 || undefined} /><b>{n || ''}</b><small>{d === 0 ? 'Today' : new Date(Date.now() + d * 86_400_000).toLocaleDateString(LANG, { weekday: 'short' })}</small></span>)}
             </div>
           </section>
         )}

@@ -20,8 +20,13 @@ const slow = (b) => { const rate = Number(process.env.SLOW ?? 0); if (!rate) ret
 /** What should be there, looked at until it is, eight seconds at most: a slow computer needs longer, and a real mistake never comes right.
  *  A look that fails (a file that is being renamed, a button that is being drawn again) is a look too early; the last one is told. */
 export const soon = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { let v, why = null; try { v = await f(); } catch (e) { why = e; } if (v || Date.now() > end) { if (why) throw why; return v; } await new Promise((r) => setTimeout(r, 120)); } };
+/** A shader that the graphics card refuses draws nothing and stops nobody: when three.js 0.188 took a function away, the wolf of
+ *  Living Art was no longer there and every test was content. The browser says it in the console: with it, any test ends red. */
+const refused = new Set();
+process.on('exit', () => { if (refused.size) { console.log(`  FAIL a shader that the graphics card refuses: ${[...refused].join(', ')}`); process.exitCode = 1; } });
+const shaders = (b) => { const make = b.newContext.bind(b); b.newContext = async (o) => { const c = await make(o); c.on('console', (m) => { if (/program not valid/.test(m.text())) refused.add((m.page()?.url() ?? '?').replace(BASE, '')); }); return c; }; return b; };
 export async function launch(opts = {}) {
-  return slow(await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(opts.args || [])] }));
+  return shaders(slow(await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(opts.args || [])] })));
 }
 export function watch(page, sink) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') sink.push(`[${m.type()}] ${m.text().slice(0, 260)}`); });

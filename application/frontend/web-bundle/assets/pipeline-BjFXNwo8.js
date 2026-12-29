@@ -1,0 +1,1 @@
+export{K as prepare}from"./procedural-animals-P2fq9cmq.js";

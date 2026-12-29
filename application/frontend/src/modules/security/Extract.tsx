@@ -10,6 +10,7 @@ import type { Notify } from '../files/JobList';
 import { Progress, shortName } from './Files';
 import { isBusy, picture, table, useOne, type Row, type Taken } from './table';
 import { many, stageOf, words } from './words';
+import { LANG } from '../../utils/lang';
 
 const copy = (notify: Notify, text: string, what: string) => void copyTextToClipboard(text).then((ok) => notify(ok ? `${what} copied` : 'It could not be copied', ok ? 'success' : 'error'));
 const BITS: Record<string, { name: string; icon: React.FC<{ size?: number }> }> = {
@@ -103,7 +104,7 @@ const Inside: React.FC<{ row: Row; t: Taken; notify: Notify }> = ({ row, t, noti
   return (
     <>
       <section className="nx-card xt-head" data-testid="xt-head">
-        <div className="xt-sum">{there.filter((x) => x.n > 0).map((x) => <span key={x.id}><b>{x.n.toLocaleString()}</b>{x.n === 1 ? x.one : x.more}</span>)}{!there.some((x) => x.n > 0) && <p>{picture_ ? 'A picture has no text of its own. NEXUS can read the words you see in it.' : 'There is nothing inside that can be taken out.'}</p>}</div>
+        <div className="xt-sum">{there.filter((x) => x.n > 0).map((x) => <span key={x.id}><b>{x.n.toLocaleString(LANG)}</b>{x.n === 1 ? x.one : x.more}</span>)}{!there.some((x) => x.n > 0) && <p>{picture_ ? 'A picture has no text of its own. NEXUS can read the words you see in it.' : 'There is nothing inside that can be taken out.'}</p>}</div>
         {there.length > 0 && <span className="xt-save"><ActionMenu label={saving ? 'Saving' : 'Save what is inside'} testId="xt-save" actions={actions} off={saving} icon={<><FolderOutput size={16} /><span>Save</span></>} /></span>}
       </section>
       {scan && <p className="sw-wrong" data-soft="true"><ScanText size={16} />The pages are pictures: they have no words of their own. PDF Studio › OCR can read them and give you a PDF that can be searched.</p>}
@@ -157,7 +158,7 @@ export const ExtractAll: React.FC<{ rows: Row[]; onChoose: (id: string) => void;
     <div className="sw" data-testid="sx-extract-all">
       <div className="sw-bar"><h3>{many(rows.length, 'file')}</h3>{tools}</div>
       <section className="nx-card xt-head">
-        <div className="xt-sum">{([['words', 'word', 'words'], ['tables', 'table', 'tables'], ['links', 'link', 'links'], ['bits', 'number or address', 'numbers and addresses'], ['inside', 'file inside', 'files inside']] as const).map(([k, one, more]) => <span key={k}><b>{sum(k).toLocaleString()}</b>{sum(k) === 1 ? one : more}</span>)}</div>
+        <div className="xt-sum">{([['words', 'word', 'words'], ['tables', 'table', 'tables'], ['links', 'link', 'links'], ['bits', 'number or address', 'numbers and addresses'], ['inside', 'file inside', 'files inside']] as const).map(([k, one, more]) => <span key={k}><b>{sum(k).toLocaleString(LANG)}</b>{sum(k) === 1 ? one : more}</span>)}</div>
         {todo.length > 0 ? <GlassButton size="sm" variant="primary" testId="xt-all-go" onClick={() => void table.run('inspect_take', { ids: todo.map((r) => r.id) })}>Take out all of it</GlassButton> : busy > 0 ? <small>{busy} still being read</small> : null}
       </section>
       <section className="nx-card xc-many"><ul>{rows.map((r) => <li key={r.id}><button type="button" onClick={() => onChoose(r.id)}>{isBusy(r.take) ? <Progress job={r.take!} size={20} /> : <BookOpenText size={16} />}<b>{shortName(r.name)}</b><small>{r.taken ? [r.taken.words && many(r.taken.words, 'word'), r.taken.tables && many(r.taken.tables, 'table'), r.taken.links && many(r.taken.links, 'link'), r.taken.inside && many(r.taken.inside, 'file inside', 'files inside')].filter(Boolean).join(', ') || 'Nothing inside' : r.take?.error ?? (isBusy(r.take) ? stageOf(r.take) : 'Not read yet')}</small></button></li>)}</ul></section>
