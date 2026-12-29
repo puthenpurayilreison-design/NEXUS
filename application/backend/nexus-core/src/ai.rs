@@ -5,7 +5,7 @@ use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
 use crate::omnibrain_policy::{
-    PolicyInput, compute_policy, goes_in_circles, num_predict_for, numbered_tasks, policy_enabled,
+    PolicyInput, compute_policy, goes_in_circles, num_predict_for, numbered_tasks,
     repeats_endlessly, think_budget_for,
 };
 use crate::omnibrain_router::{
@@ -2391,17 +2391,6 @@ impl AiManager {
             has_documents: effective_attachments.iter().any(|a| a.kind != "image"),
             has_images: effective_attachments.iter().any(|a| a.kind == "image"),
         });
-        // r26 — A/B baseline toggle (PRIORITY 5): NEXUS_OMNIBRAIN_POLICY_OFF=1
-        // reverts to the exact pre-r25 pipeline (no directive, tools & memory
-        // always run, no generation cap). Telemetry keeps reporting the computed
-        // policy, while social_fast_path=false below reflects LEGACY behavior —
-        // which automatically restores legacy tool gating, memory reads and
-        // context pruning, because they all key off this flag.
-        let omnibrain_policy_on = policy_enabled();
-        if !omnibrain_policy_on {
-            response_policy.social_fast_path = false;
-        }
-
         // A list of questions needs room for every answer.
         let tasks = numbered_tasks(&effective_prompt);
         if tasks > 0 {
@@ -2786,7 +2775,7 @@ impl AiManager {
         let needed = fixed + if effective_thinking { think_room } else { 0 };
         let (effective_num_ctx, think_room) = if needed <= effective_num_ctx {
             (effective_num_ctx, think_room)
-        } else if omnibrain_policy_on && req.num_ctx.is_none() {
+        } else if req.num_ctx.is_none() {
             (needed.div_ceil(2048) * 2048, think_room)
         } else {
             (
@@ -3120,11 +3109,7 @@ impl AiManager {
             // r25: dynamic policy directive (length/effort/risk/language) —
             // replaces the old static "concise" config line; explicit in-message
             // style instructions override the config default (§1.7).
-            // r26: skipped entirely when NEXUS_OMNIBRAIN_POLICY_OFF=1 (legacy
-            // A/B baseline) so the baseline prompt matches pre-r25 exactly.
-            if omnibrain_policy_on {
-                sys_sections.push(response_policy.directive.clone());
-            }
+            sys_sections.push(response_policy.directive.clone());
             if let Some(protocol) = epistemic_protocol_for_category(&route.task_category) {
                 sys_sections.push(protocol.to_string());
             }
@@ -3250,15 +3235,12 @@ impl AiManager {
                     // r26 (PRIORITY 1): the selected response length/effort is
                     // now reflected in the ACTUAL inference configuration — a
                     // hard generation cap derived from the soft policy budget
-                    // with generous headroom (skipped in legacy A/B baseline).
+                    // with generous headroom.
                     let mut options_obj = json!({
                         "temperature": temperature,
                         "num_ctx": effective_num_ctx,
+                        "num_predict": answer_room + if cand_think { think_room as i32 } else { 0 },
                     });
-                    if omnibrain_policy_on {
-                        options_obj["num_predict"] =
-                            json!(answer_room + if cand_think { think_room as i32 } else { 0 });
-                    }
                     if direct {
                         options_obj["repeat_penalty"] = json!(1.15);
                     }
@@ -3436,7 +3418,7 @@ impl AiManager {
 
                                 // Thinking that runs in circles, or past its room, will not
                                 // reach an answer by going on: stop and ask for the answer.
-                                if omnibrain_policy_on && pieces % 48 == 0 && pieces > 0 {
+                                if pieces % 48 == 0 && pieces > 0 {
                                     if full_content.trim().is_empty() {
                                         if goes_in_circles(&full_thinking) {
                                             stuck = Some("repeating itself");
@@ -3645,13 +3627,6 @@ impl AiManager {
                         })
                         .collect();
 
-                    // r26 (PRIORITY 1): fallback provider receives the same
-                    // policy-derived output cap as the primary Ollama path.
-                    let sec_max_tokens = if omnibrain_policy_on {
-                        Some(answer_room)
-                    } else {
-                        None
-                    };
                     // Streamed: the answer appears word by word, like with Ollama.
                     let flush_mgr = manager.clone();
                     let (flush_id, flush_conv) = (assistant_msg_id.clone(), conv_id.clone());
@@ -3659,7 +3634,7 @@ impl AiManager {
                         &sec,
                         &oai_msgs,
                         temperature as f32,
-                        sec_max_tokens,
+                        answer_room, // as long an answer as from Ollama
                         &tx,
                         &mut full_content,
                         &mut full_thinking,
@@ -4434,7 +4409,7 @@ async fn stream_openai_compatible(
     provider: &OmniSecondaryProvider,
     messages: &[Value],
     temperature: f32,
-    max_tokens: Option<i32>,
+    max_tokens: i32,
     tx: &mpsc::Sender<String>,
     content: &mut String,
     thinking: &mut String,
@@ -4462,10 +4437,7 @@ async fn stream_openai_compatible(
     let client = builder
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
-    let mut payload = json!({"model": provider.default_model, "messages": messages, "temperature": temperature, "stream": true});
-    if let Some(mt) = max_tokens {
-        payload["max_tokens"] = json!(mt);
-    }
+    let payload = json!({"model": provider.default_model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": true});
     let mut resp = None;
     let mut last = String::new();
     for attempt in 0..3u32 {
@@ -4701,6 +4673,79 @@ mod tests {
     };
     use std::sync::Arc;
     use tempfile::tempdir;
+
+    /// Every question goes through all the tools before the model sees it, also one with a whole log pasted in: whatever it is made
+    /// of, none of them may go round and round. `NEXUS_LONG=300000 cargo test a_very_long -- --nocapture` tries half a million letters
+    /// and says which are the slowest (December 2026: two seconds at most).
+    #[test]
+    fn a_very_long_question_keeps_no_tool_busy() {
+        type Tool = (&'static str, fn(&str));
+        let tools: &[Tool] = &[
+            ("chemistry", |q| drop(crate::omnibrain_chemistry::run(q))),
+            ("network", |q| drop(crate::omnibrain_network::run(q))),
+            ("science", |q| drop(crate::science::run_all(q))),
+            ("field", |q| { let _ = crate::science::field_of(q); }),
+            ("binary", |q| drop(run_binary_ascii_tool(q))),
+            ("hex", |q| drop(run_hex_converter_tool(q))),
+            ("base64", |q| drop(run_base64_tool(q))),
+            ("json", |q| drop(run_json_validator_tool(q))),
+            ("dates", |q| drop(run_datetime_tool(q))),
+            ("units", |q| drop(crate::units::run(q))),
+            ("bytes", |q| drop(run_bytes_tool(q))),
+            ("statistics", |q| drop(run_statistics_analyzer_tool(q))),
+            ("sensors", |q| drop(run_hardware_sensor_tool(q))),
+            ("calc", |q| drop(crate::calc::run(q))),
+            ("word", |q| drop(run_word_tool(q))),
+            ("day after", |q| drop(run_day_after_tool(q))),
+            ("code", |q| drop(run_code_tools_on_prompt(q))),
+            ("comparison", |q| drop(run_text_comparison_tool(q))),
+            ("contradiction", |q| drop(run_contradiction_and_claim_auditor(q))),
+            ("files", |q| drop(run_document_and_file_tools(q, &[]))),
+            ("picture", |q| drop(crate::omnibrain_picture::run(q, &[]))),
+            ("italian", |q| { let _ = crate::calc::is_italian(q); }),
+            ("router", |q| drop(classify_task(q, &[]))),
+            ("tasks", |q| { let _ = numbered_tasks(q); }),
+            ("circles", |q| { let _ = (goes_in_circles(q), repeats_endlessly(q)); }),
+            ("verifier", |q| drop(verify_and_reconcile_response("quanto fa?", q, &[]))),
+            ("policy", |q| {
+                let task = classify_task("", &[]);
+                drop(compute_policy(PolicyInput { prompt: q, task_profile: &task, config_detail_level: "balanced", has_documents: false, has_images: false }));
+            }),
+        ];
+        let long: usize = std::env::var("NEXUS_LONG").ok().and_then(|n| n.parse().ok()).unwrap_or(20_000);
+        let pieces = [
+            "a", "a ", "1", "1 ", "1+", "1,", "1.000 ", "3 x 4 ", "(", "((1+", ")", "{", "[{", "\"", "'", "`", "```\n", "<", "<a ", "&amp;", "%", "=", "x=1\n", "- ",
+            "1. domanda?\n", "5 kg ", "12 kWh / 350 W ", "da 20 a 100 gradi ", "12:30 ", "2026-01-01 ", "http://a.it/ ", "a@b.it ", "\\", "$", "$$x^2$$ ", "fn a() {\n",
+            "def f(x):\n    return x\n", "if (a) { b(); }\n", "/* ", "// a\n", "|a|b|\n", "è", "漢", "🙂", "\n", "\t", " ", "ACGT", "C6H12O6 + ", "H2O -> ", "0x1F ",
+            "01000001 ", "SGVsbG8=", "10.0.0.1/24 ", "quanto fa ", "sempre mai ", "non è vero. ", "il 20% di 50 ", "a-b ", "“a” ", "**a** ", "# a\n", "9", "0.", "1/", "e ",
+        ];
+        let mut slow = Vec::new();
+        for piece in pieces {
+            let row = piece.repeat(long / piece.len() + 1);
+            for (how, question) in [
+                ("alone", row.clone()),
+                ("asked", format!("Quanto fa {row}?")),
+                ("json", format!("controlla questo JSON: {row}")),
+                ("fenced", format!("spiega\n```python\n{row}\n```")),
+                ("compared", format!("confronta questi due testi:\n{row}\n---\n{row}b")),
+            ] {
+                for (name, run) in tools {
+                    let began = Instant::now();
+                    run(&question);
+                    let took = began.elapsed().as_secs_f64();
+                    if took > 0.4 {
+                        slow.push((took, *name, how, piece));
+                    }
+                }
+            }
+        }
+        slow.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (took, name, how, piece) in slow.iter().take(60) {
+            println!("{took:7.2} s  {name:14} {how:9} {piece:?}");
+        }
+        let most = 4.0 * (long as f64 / 20_000.0).max(1.0);
+        assert!(slow.first().is_none_or(|s| s.0 < most), "{:?}", &slow[..slow.len().min(5)]);
+    }
 
     #[test]
     fn r26_forensic_tool_grounded_section_splits_verified_from_failed() {

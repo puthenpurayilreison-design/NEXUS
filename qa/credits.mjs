@@ -14,7 +14,7 @@ try{
   await t('settings-section-look').click();await t('settings-reduced-motion').click({force:true});await t('settings-section-about').click();await t('settings-open-credits-btn').click();await t('about-credits-section').waitFor();
   const rows=p.locator('[data-testid^="credit-row-"]');if(process.env.DBG)console.log(await rows.count(),await p.locator('.cr').innerText(),await p.evaluate(()=>document.documentElement.dataset.userMotionOff));ok(await rows.count()===3,'exactly three roles');
   for(const [i,[role,names]] of [['Idea and direction','Reison'],['Design and code','Arena AI|Claude|Muse'],['Assistants','ChatGPT|Gemini|Grok AI']].entries()){
-    const row=rows.nth(i);ok(await row.getByRole('heading').innerText()===role,'role '+role);ok((await row.locator('.cr-person b').allTextContents()).join('|')===names,'people '+role);
+    const row=rows.nth(i);ok(await row.getByRole('heading').innerText()===role,'role '+role);ok((await row.locator('.cr-person b').allTextContents()).join('|')===names,'people '+role);ok(new Set(await row.locator('.cr-person').evaluateAll(e=>e.map(x=>Math.round(x.getBoundingClientRect().top)))).size===1,'on one line '+role);
   }
   const metrics=await p.locator('.cr-tile img').evaluateAll(async images=>Promise.all(images.map(async im=>{
     await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);const {data}=ctx.getImageData(0,0,c.width,c.height);let x0=c.width,y0=c.height,x1=0,y1=0;for(let i=3;i<data.length;i+=4){if(!data[i])continue;const idx=(i-3)/4,x=idx%c.width,y=Math.floor(idx/c.width);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}

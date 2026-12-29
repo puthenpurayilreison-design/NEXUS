@@ -1470,18 +1470,6 @@ fn new_groups(text: &str) -> f32 {
     new.len() as f32 / groups as f32
 }
 
-/// r26 A/B baseline toggle (PRIORITY 5): when the env var
-/// `NEXUS_OMNIBRAIN_POLICY_OFF=1` is set, the pipeline reverts to the exact
-/// pre-r25 behavior (no dynamic directive, tools and memory always executed,
-/// no social fast path, no generation cap) so the real-Qwen A/B benchmark has
-/// a reproducible baseline. Read once and cached for the process lifetime.
-pub fn policy_enabled() -> bool {
-    use std::sync::OnceLock;
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED
-        .get_or_init(|| std::env::var("NEXUS_OMNIBRAIN_POLICY_OFF").ok().as_deref() != Some("1"))
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Directive builder — compact system-prompt block (§4/§5/§7/§8/§11)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2262,12 +2250,6 @@ mod tests {
         assert_eq!(num_predict_for(700), 1114); // Standard
         assert_eq!(num_predict_for(1600), 2464); // Detailed
         assert_eq!(num_predict_for(4000), 6064); // Comprehensive
-    }
-
-    // r26-P5: policy enabled by default; OFF mode is opt-in via env var.
-    #[test]
-    fn r26_t12_policy_enabled_default_true() {
-        assert!(policy_enabled());
     }
 
     // r26-P2-d: harmless explicit one-word request — strict brevity, NO safety

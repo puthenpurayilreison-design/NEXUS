@@ -281,8 +281,8 @@ unset NEXUS_LEAK_API
 start_host 4180 "$QA/h2/d"
 run_suite vault_real 900
 
-# 8. system cleaner (own host on 4186, made-up home)
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" clean_real "* ]]; then
+# 8. pc analyzer and system cleaner (own host on 4186, made-up home)
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" clean_real "* ]] || [[ " $ONLY " == *" pc_real "* ]]; then
 pkill -x nexus-host 2>/dev/null || true; sleep 1
 rm -rf "$QA/h3/d"   # a log from an earlier run would be counted too
 python3 mkhome.py "$QA/h3/home" || true
@@ -291,6 +291,7 @@ bash start3.sh > /tmp/start3.log 2>&1
 export BASE="http://127.0.0.1:4186"
 sleep 2
 NEXT=""
+run_suite pc_real 420
 run_suite clean_real 900
 fi
 

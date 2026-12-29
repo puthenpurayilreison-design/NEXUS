@@ -219,16 +219,29 @@ async fn rsms_inbox(
     .into_response()
 }
 
-fn make_manager(addr: SocketAddr) -> NexusResult<TempNumberManager> {
-    let dir = std::env::temp_dir().join(format!("nexus-tempnumber-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let db = crate::db::Database::open(&dir.join("nexus.db")).expect("db");
+/// The manager with its folder, that goes away with it.
+struct Rig {
+    manager: TempNumberManager,
+    _dir: tempfile::TempDir,
+}
+
+impl std::ops::Deref for Rig {
+    type Target = TempNumberManager;
+    fn deref(&self) -> &TempNumberManager {
+        &self.manager
+    }
+}
+
+fn make_manager(addr: SocketAddr) -> NexusResult<Rig> {
+    let dir = tempfile::tempdir().unwrap();
+    let db = crate::db::Database::open(&dir.path().join("nexus.db")).expect("db");
     let logger = crate::logging::StructuredLogger::new();
     let endpoints = crate::tempnumber::TempNumberEndpoints {
         smstome_base: format!("http://{addr}/smstome"),
         receivesms_base: format!("http://{addr}/receivesms"),
     };
-    TempNumberManager::with_endpoints(db, logger, &dir, endpoints)
+    let manager = TempNumberManager::with_endpoints(db, logger, dir.path(), endpoints)?;
+    Ok(Rig { manager, _dir: dir })
 }
 
 // ── parsers & helpers ────────────────────────────────────────────────────────
@@ -407,8 +420,8 @@ async fn test_receivesms_co_full_flow() -> NexusResult<()> {
 #[tokio::test]
 async fn test_favorites_history_and_persistence_across_restart() -> NexusResult<()> {
     let addr = start_mock_sources().await;
-    let dir = std::env::temp_dir().join(format!("nexus-tempnumber-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let room = tempfile::tempdir().unwrap();
+    let dir = room.path().to_path_buf();
     let db = crate::db::Database::open(&dir.join("nexus.db")).expect("db");
     let logger = crate::logging::StructuredLogger::new();
     let endpoints = crate::tempnumber::TempNumberEndpoints {
@@ -566,8 +579,8 @@ async fn test_source_enable_disable_and_honest_errors() -> NexusResult<()> {
 #[tokio::test]
 async fn test_legacy_rental_tables_and_credentials_purged() -> NexusResult<()> {
     let addr = start_mock_sources().await;
-    let dir = std::env::temp_dir().join(format!("nexus-tempnumber-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let room = tempfile::tempdir().unwrap();
+    let dir = room.path().to_path_buf();
     // Simulate the r14 rental leftovers: old-schema tables + vault keys
     let db = crate::db::Database::open(&dir.join("nexus.db")).expect("db");
     db.with_conn(|conn| {
@@ -645,9 +658,8 @@ async fn test_legacy_rental_tables_and_credentials_purged() -> NexusResult<()> {
 
 #[tokio::test]
 async fn test_engine_dispatch_wiring_and_public_notice() -> NexusResult<()> {
-    let dir =
-        std::env::temp_dir().join(format!("nexus-tempnumber-engine-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let room = tempfile::tempdir().unwrap();
+    let dir = room.path().to_path_buf();
     let engine = NexusEngine::init_at(&dir, true)?;
     let state = engine.dispatch("tempnumber_get_state", json!({})).await?;
     let sources = state["sources"].as_array().unwrap();

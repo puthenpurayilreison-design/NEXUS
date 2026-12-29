@@ -286,21 +286,31 @@ fn program_in(command: &str) -> Option<PathBuf> {
     first
 }
 
+/// `%ProgramFiles%\App\app.exe` with what each name stands for, or nothing when one is not known. What was put in is not read
+/// again: a variable that names itself (`PATH=%PATH%;C:\Tools`, written by hand) went on for ever.
+fn opened(command: &str, value: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let (mut out, mut rest) = (String::new(), command);
+    while let Some((before, more)) = rest.split_once('%') {
+        let Some((name, after)) = more.split_once('%') else {
+            break;
+        };
+        out.push_str(before);
+        out.push_str(&value(name)?);
+        rest = after;
+    }
+    Some(out + rest)
+}
+
 /// Only a full path that leads nowhere counts: for anything else the system
 /// looks in more places than NEXUS.
 fn leads_nowhere(command: &str) -> bool {
-    let mut full = command.to_string();
-    // %ProgramFiles%\App\app.exe
-    while let Some((before, rest)) = full.split_once('%') {
-        let Some((name, after)) = rest.split_once('%') else {
-            break;
-        };
-        let Ok(value) = std::env::var(name) else {
-            return false;
-        };
-        full = format!("{before}{value}{after}");
-    }
-    program_in(&full).is_some_and(|p| p.is_absolute() && !p.exists())
+    leads_nowhere_with(command, |name| std::env::var(name).ok())
+}
+
+fn leads_nowhere_with(command: &str, value: impl Fn(&str) -> Option<String>) -> bool {
+    opened(command, value)
+        .and_then(|full| program_in(&full))
+        .is_some_and(|p| p.is_absolute() && !p.exists())
 }
 
 // ============================================================================
@@ -4012,10 +4022,13 @@ mod tests {
             );
             assert!(!leads_nowhere(&command));
         }
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TEST_PROGRAMS", dir.path()) };
-        assert!(!leads_nowhere("%NEXUS_TEST_PROGRAMS%/My App/app.exe -x"));
-        assert!(leads_nowhere("\"%NEXUS_TEST_PROGRAMS%/Gone/app.exe\" -x"));
+        let apps = |name: &str| (name == "APPS").then(|| dir.path().display().to_string());
+        assert!(!leads_nowhere_with("%APPS%/My App/app.exe -x", apps));
+        assert!(leads_nowhere_with("\"%APPS%/Gone/app.exe\" -x", apps));
+        assert!(!leads_nowhere_with("%OTHER%/Gone/app.exe", apps));
+        // A name that stands for itself is read once, and one alone is only a sign.
+        let itself = |_: &str| Some("%PATH%;C:".to_string());
+        assert_eq!(opened("%PATH%/a.exe 100%", itself).as_deref(), Some("%PATH%;C:/a.exe 100%"));
         assert!(leads_nowhere(&format!(
             "{}/Gone App/app.exe /background",
             dir.path().display()

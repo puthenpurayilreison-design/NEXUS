@@ -68,7 +68,7 @@ export function CreditsShow({ act, came = act, quiet, version, leaving = false, 
       {rows.map((r) => (
         <div className="cr-role" key={r.role} data-testid={leaving ? undefined : `credit-row-${ROLES.indexOf(r) + 1}`}>
           <h2 aria-label={r.role}>{quiet ? r.role : <Letters text={r.role} lit={look.lit} size={look.title} />}</h2>
-          <div className="cr-people" data-together={(r.together && !quiet) || undefined} style={at({ '--many': r.who.length })}>
+          <div className="cr-people" data-together={r.together || undefined} style={at({ '--many': r.who.length })}>
             {r.who.map((w, k) => (
               <React.Fragment key={w}>
                 {r.together && k > 0 && <span aria-hidden="true" className="cr-join" style={at({ '--k': k, '--a': RAY[r.who[k - 1]] ?? '#fff', '--b': RAY[w] ?? '#fff' })}><i /><em>×</em></span>}

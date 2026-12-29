@@ -454,7 +454,7 @@ fn extract_json_candidate(prompt: &str) -> Option<String> {
     .iter()
     .any(|w| low.contains(w));
     let bytes = prompt.as_bytes();
-    let mut from = 0;
+    let (mut from, mut never_closed) = (0, 0);
     while let Some(at) = prompt[from..].find(['{', '[']).map(|i| i + from) {
         from = at + 1;
         // Part of code: a call, an index, a default value.
@@ -466,6 +466,11 @@ fn extract_json_candidate(prompt: &str) -> Option<String> {
             continue;
         }
         let Some(end) = matching_bracket(prompt, at) else {
+            // Each of these reads all that is left: a long row of open brackets took minutes.
+            never_closed += 1;
+            if never_closed > 60 {
+                return None;
+            }
             continue;
         };
         let piece = &prompt[at..=end];
@@ -1737,6 +1742,9 @@ fn check_holdover(usable_wh: f64, load_w: f64, samples: &[f64]) -> (f64, f64) {
 
     #[test]
     fn brackets_in_code_are_not_json() {
+        let began = std::time::Instant::now();
+        assert_eq!(extract_json_candidate(&format!("check this {}", "{ [".repeat(60_000))), None);
+        assert!(began.elapsed().as_secs() < 20, "a row of open brackets: {:?}", began.elapsed());
         let exam = "6. Questa funzione deve restituire la media degli ultimi n valori:\ndef ultimi(valori, n, visti=[]):\n    visti.append(valori[i])\nTrova tutti gli errori. Cosa restituisce ultimi([1,2,3,4], 2)?\n8. Trasforma in JSON valido, con le chiavi nome, eta: \"Ieri ho visto Luca\"";
         assert!(run_json_validator_tool(exam).is_none());
         assert_eq!(

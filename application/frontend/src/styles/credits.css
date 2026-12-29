@@ -83,6 +83,7 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 .cr-sequence[data-quiet] .cr-person { gap: 6px; }
 .cr-sequence[data-quiet] .cr-person b { font-size: var(--t-4); }
 .cr-sequence[data-quiet] .cr-join { margin-bottom: 20px; }
+.cr-sequence[data-quiet] .cr-people[data-together] { --apart: clamp(min(112px, (100vw - 36px) / 3), 21vw, 300px); } /* on one line on a phone too: Muse stood alone below, and a × was left hanging */
 
 /* ---- the end, like the About window of a Mac app ---- */
 .cr-finale { gap: 10px; width: min(640px, 100%); padding-bottom: 48px; text-shadow: 0 1px 18px rgba(0, 0, 0, 0.6); }

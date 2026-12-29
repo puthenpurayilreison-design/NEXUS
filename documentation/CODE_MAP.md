@@ -124,7 +124,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `analyzer/liveMap.ts` | 363 | The computer as a living map, drawn on one canvas. |
 | `analyzer/MemoryMap.tsx` | 98 | Squarified treemap: tiles as close to squares as their sizes allow. |
 | `analyzer/Overview.tsx` | 295 | PC Analyzer, Overview: the computer drawn, the loads and the programs behind them. |
-| `analyzer/ProgramSheet.tsx` | 57 | PC Analyzer: one program, closed like with its own cross, or ended when it does not listen any more. |
+| `analyzer/ProgramSheet.tsx` | 58 | PC Analyzer: one program, closed like with its own cross, or ended when it does not listen any more. |
 | `analyzer/Speed.tsx` | 214 | The value as a bar from zero, with a mark for every other run. |
 | `analyzer/Startup.tsx` | 135 | PC Analyzer, Startup: the programs that start with the computer, switch them off or on. |
 | `analyzer/Vitals.tsx` | 44 | PC Analyzer, Health: what the drives and the battery write down about themselves. |
@@ -439,13 +439,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `access.css` | 47 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
 | `ai.css` | 228 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 336 | the drawing of the computer |
-| `answer.css` | 92 | An answer of NEXUS AI (components/AiMarkdown.tsx): text one reads for minutes, in every theme. |
+| `answer.css` | 99 | An answer of NEXUS AI (components/AiMarkdown.tsx): text one reads for minutes, in every theme. |
 | `buttons.css` | 278 | Every button is a piece of coloured glass, keeping its own colour. |
 | `classic.css` | 56 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 211 | System Cleaner |
 | `clip.css` | 49 | The scissors of the Converter (modules/files/ClipEditor.tsx): the film, its strip with two handles, the choices. |
 | `count.css` | 338 | NX COUNT (modules/NxCount.tsx). |
-| `credits.css` | 185 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
+| `credits.css` | 186 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
 | `documents.css` | 198 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
 | `files.css` | 262 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
@@ -463,7 +463,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `moment.css` | 179 | the moment when something ends (components/Moment.tsx) |
 | `moves.css` | 207 | Every thing that comes into view does it in its own way. |
 | `order.css` | 114 | System Cleaner › Tidy and Rename (modules/cleaner/TidyTab.tsx, RenameTab.tsx, Places.tsx). |
-| `pages.css` | 609 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
+| `pages.css` | 608 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf-write.css` | 154 | PDF Studio › Sign and write, Numbers, Password (modules/pdf/WriteTab.tsx, NumbersTab.tsx, LockTab.tsx). |
 | `pdf.css` | 158 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 46 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
@@ -611,11 +611,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 417 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 5196 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
-| `analyzer.rs` | 4200 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
+| `ai.rs` | 5241 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `analyzer.rs` | 4213 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 532 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `calc.rs` | 1485 | NEXUS AI's sums, read the way people write them: "3,5 * 2", "1.250 + 750", "il 15% di 240", "radice quadrata di 144", "media di 7, 8 e 6". |
-| `cleaner.rs` | 6562 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
+| `cleaner.rs` | 6531 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clip.rs` | 431 | A film, a sound or a picture before it is converted: how it looks (a strip of small pictures, its wave, one single moment) and what is changed on the way: only a piece of it, its size, its turn, its s |
 | `clipboard.rs` | 419 | passwords on the clipboard. |
 | `code_audit.rs` | 538 | A reading of code that does not run it: quotes and brackets that are never closed, and the few mistakes that are mistakes for sure. |
@@ -695,9 +695,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `omnibrain_chemistry.rs` | 222 | Table-based neutral-formula calculator. |
 | `omnibrain_network.rs` | 177 | Purely local network arithmetic and POSIX mode translation. |
 | `omnibrain_picture.rs` | 216 | What NEXUS measures by itself in the pictures of a question: their size, the QR codes in them, how light and dark they are, and what changes between two. |
-| `omnibrain_policy.rs` | 2334 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_policy.rs` | 2316 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1007 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
-| `omnibrain_tools.rs` | 1995 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
+| `omnibrain_tools.rs` | 2003 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
 | `omnibrain_verifier.rs` | 657 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
 | `oneshot.rs` | 211 | One question, one JSON answer, from the model chosen in NEXUS AI (the local one, or one of your AIs with the others as backups). |
 | `online.rs` | 93 | Is there a way to the internet right now, and does every megabyte cost? |
@@ -758,7 +758,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/mod.rs` | 1748 | TEMP NUMBER — free public-SMS aggregator manager. |
 | `tempnumber/models.rs` | 151 | TEMP NUMBER — free public-SMS aggregator DTOs. |
 | `tempnumber/sources.rs` | 682 | TEMP NUMBER — free public SMS sources (adapters). |
-| `tempnumber/tests.rs` | 1066 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
+| `tempnumber/tests.rs` | 1078 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
 | `tempnumber/wait.rs` | 138 | Waiting for one message among those for everybody else. |
 | `transfers/jobs.rs` | 446 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers/parcel.rs` | 206 | One file out of many: a ZIP of what was chosen or, with a password, one locked file (`security.rs`: any browser opens it, and nobody on the way can read it, not even the names). |
@@ -784,7 +784,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `nearby.js` | 118 | The page a phone opens: nearby.html. |
 | `nearby.rs` | 153 | The pages a phone opens after it scanned the code of Transfers › Nearby. |
 | `win32_around.rs` | 259 | What Windows does for NEXUS outside its page: the keys that open it from any program, its place in the "Send to" menu of the files, the files that a second start hands to the first one, and waiting fo |
-| `win32_webview.rs` | 2928 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
+| `win32_webview.rs` | 2924 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
 
@@ -829,8 +829,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `fakepc.mjs` | 47 | Answers the analyzer's questions the way a Windows gaming PC would. |
 | `files_real.mjs` | 74 | The converter and the compressor, used like a person would, against the real engine. |
 | `files.mjs` | 107 | Files made here, with data that belong to nobody, for the tests of NEXUS Security. |
-| `gl.mjs` | 18 | Helper of the tests |
-| `glass.mjs` | 49 | The glass of every button is that of the button as it is NOW: not the one it wore before it was pressed, nor a colour caught half-way through a change (a row of files that was no longer chosen stayed  |
+| `glass.mjs` | 57 | The glass of every button is that of the button as it is NOW: not the one it wore before it was pressed, nor a colour caught half-way through a change (a row of files that was no longer chosen stayed  |
 | `hand.mjs` | 163 | The hand: every button is glass, no light follows the pointer, a pressed one is held in a lens, the picture of Living Art does not get brighter, and the password of the vault is beads that never say what they stand for. |
 | `hard.mjs` | 61 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
@@ -852,7 +851,6 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_codes.mjs` | 32 | Stand-ins for a service of throwaway mail (the way Guerrilla Mail answers) and for a site with public numbers (the pages of SMSToMe). |
 | `mock_map.mjs` | 29 | Stand-ins for what NEXUS Security asks outside: OpenStreetMap (an address, pieces of map) and a small web site with rules. |
-| `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
 | `mock_services.mjs` | 143 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mock_speed.mjs` | 22 | A line to measure: so many megabits down and up, however many share it, and so many milliseconds away. |
 | `mock_teacher.mjs` | 38 | A pretend Ollama for Study: it makes questions out of the notes it is given (and invents one, as models do), checks answers and explains. |
@@ -861,7 +859,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mock_weather.mjs` | 26 | A stand-in for Open-Meteo, for the tests of Home: two cities, one forecast, and a place where it never answers well. |
 | `monkey.mjs` | 55 | Opens every page and presses every button, tab and menu that is there, one after the other. |
 | `moves_vault.mjs` | 3 | The movements of the vault, on the real engine (qa/moves.mjs does the others on the demo). |
-| `moves.mjs` | 115 | The movements with a name (t-…): counted in the code, and seen really happening. |
+| `moves.mjs` | 120 | The movements with a name (t-…): counted in the code, and seen really happening. |
 | `myai.mjs` | 133 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `next.mjs` | 54 | What to do next with a file, the search that understands, the sea details and the small answers. |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
@@ -884,12 +882,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `rules.py` | 42 | Random rules of repetition, and the days python-dateutil finds for them. |
 | `scenes.mjs` | 12 | Helper of the tests |
 | `security.mjs` | 172 | NEXUS Security through the real host: Hide (blur, black out, arrow, undo, hide a word read by OCR, save) and Lock (weak password refused, strong one suggested, a folder locked, the .nxsafe dropped bac |
-| `see.mjs` | 73 | What is wrong with what is on the screen now, seen from inside the page: things outside the edge, cut texts, texts one over the other, buttons without a name, buttons and letters too small; and where  |
+| `see.mjs` | 76 | What is wrong with what is on the screen now, seen from inside the page: things outside the edge, cut texts, texts one over the other, buttons without a name, buttons and letters too small; and where  |
 | `seed.mjs` | 5 | Helper of the tests |
 | `send_more.mjs` | 48 | Transfers: many files and a folder in one link, a password that opens it in any browser, a line that breaks, and a phone nearby. |
 | `shaders.mjs` | 32 | A real graphics card has no answer for pow(x, y) when x is below zero: the point becomes "not a number" and disappears. |
 | `share_page.mjs` | 81 | Static receiver on touch and desktop devices, without requests to any real file service. |
-| `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
 | `sites.mjs` | 53 | The real sites, with the real NEXUS: from one public, short video of each it takes the video and the sound, and looks inside of what was saved. |
 | `sliders.mjs` | 57 | The drop of glass on every bar and every slider of NEXUS, picture by picture: it is one piece with what is chosen, it never stops half way, never jumps, and is gone when it has arrived. |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
@@ -937,7 +934,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ai_exam.py` | 271 | ── math (≥12) |
 | `build-opener.mjs` | 32 | Builds the two pages that open a locked file (application/frontend/opener/): the one the engine puts around the locked content ("Opens anywhere"), and share/open.html, where a link with a password leads. |
 | `ci/apt.sh` | 15 | Installs packages on GitHub's computers: bash scripts/ci/apt.sh name name… A mirror that stops answering once held a release for three quarters of an hour. |
-| `ci/browser_e2e.sh` | 306 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 307 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 59 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 181 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 105 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
@@ -1271,4 +1268,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-763 files, 221,115 lines. Made from the code of version 1.0.0.81.
+760 files, 221,100 lines. Made from the code of version 1.0.0.81.

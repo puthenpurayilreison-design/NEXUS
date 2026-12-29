@@ -298,6 +298,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
 | `hand` | bottoni di vetro, nessuna luce che segue la mano, lente, goccia della barra laterale fotogramma per fotogramma, perle della password |
+| `pc_real` | PC Analyzer col motore vero: programmi all'avvio di una casa finta, prova di velocità, salute, rapporto salvato senza indirizzi |
 | `clean_real` | System Cleaner, con una cartella finta: cestino, ritorno e cancellazione definitiva |
 | `switch` | quanto è fluido il cambio di strumento (misura, non passa e non fallisce) |
 | `engine` | il motore Rust, con l'esame di NEXUS AI (`science::tests::exam`: 202 domande, 11 campi più domande trabocchetto) |

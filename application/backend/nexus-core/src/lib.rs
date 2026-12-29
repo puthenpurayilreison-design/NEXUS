@@ -2016,8 +2016,8 @@ impl NexusEngine {
 
             // QR Studio
             "qr_generate" => {
-                let req: QrGenerateRequest = serde_json::from_value(args)?;
-                Ok(serde_json::to_value(self.qr.generate(req)?)?)
+                let (qr, req) = (self.qr.clone(), serde_json::from_value::<QrGenerateRequest>(args)?);
+                Ok(serde_json::to_value(tokio::task::spawn_blocking(move || qr.generate(req)).await.map_err(|e| NexusError::Internal(e.to_string()))??)?)
             }
             "qr_export" => {
                 let format = args
@@ -2042,7 +2042,9 @@ impl NexusEngine {
                     std::fs::create_dir_all(&dir)?;
                     free_path(&dir, &QrStudioManager::file_stem(&req)?, &format)
                 };
-                let (saved, verification) = self.qr.export_to_file(req, &format, &out_path)?;
+                // A large one is drawn, written and read back: that is a second or more, and the rest of the engine goes on meanwhile.
+                let (qr, kind) = (self.qr.clone(), format.clone());
+                let (saved, verification) = tokio::task::spawn_blocking(move || qr.export_to_file(req, &kind, &out_path)).await.map_err(|e| NexusError::Internal(e.to_string()))??;
                 Ok(json!({
                     "output_path": saved,
                     "format": format,
@@ -2079,9 +2081,7 @@ impl NexusEngine {
                 let bytes = B64
                     .decode(raw.trim())
                     .map_err(|e| NexusError::Validation(format!("Invalid base64 image: {}", e)))?;
-                Ok(serde_json::to_value(QrStudioManager::scan_image_bytes(
-                    &bytes,
-                )?)?)
+                Ok(serde_json::to_value(tokio::task::spawn_blocking(move || QrStudioManager::scan_image_bytes(&bytes)).await.map_err(|e| NexusError::Internal(e.to_string()))??)?)
             }
             "qr_evaluate_safety" => {
                 let payload = args.get("payload").and_then(|v| v.as_str()).unwrap_or("");

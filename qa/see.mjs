@@ -46,10 +46,13 @@ export const look = () => {
     for (const q of cuts.flatMap((x) => [...x.getClientRects()])) {
       const b = { x: q.x, y: q.y, w: q.width, h: q.height };
       if (q.width < 3 || q.left < clip.l - 1 || q.right > clip.r + 1 || q.top < clip.t - 1 || q.bottom > clip.b + 1) continue;
-      const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+      // Words that do not answer the hand (a row that is off) are never found on top: for this one question they do, or they seem to be read through the bar they have rolled under.
+      const deaf = c.pointerEvents === 'none', had = el.style.pointerEvents; if (deaf) el.style.pointerEvents = 'auto';
+      const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); if (deaf) el.style.pointerEvents = had;
       // Rolled under the bar at the top, where the page fades out: not there to be read.
       if (main.scrollTop > 2 && main.contains(el) && q.top < 72) continue;
-      const covered = top && !el.contains(top) && !top.contains(el) && getComputedStyle(el).pointerEvents !== 'none';
+      const lid = (t) => { for (let k = t; k && !k.contains(el); k = k.parentElement) if (whole(k)) return true; return false; };
+      const covered = top && !el.contains(top) && !top.contains(el) && (!deaf || lid(top));
       texts.push({ n: node, s: s.slice(0, 40), ...b, px, bold: +c.fontWeight >= 700, off: !!off, el: name(el), covered: covered ? name(top) : null });
     }
   }

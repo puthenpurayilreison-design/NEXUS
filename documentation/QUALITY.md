@@ -37,6 +37,13 @@ Asked by Reison on 28 December: Muse in the credits, then the whole application 
 | Windows: the setup stopped when NEXUS was open, also only beside the clock; its start with Windows stayed after uninstalling | VERIFIED in Wine with the real script and a program that stands for NEXUS: asked to close, waited for, replaced, removed. The forced end of one that does not answer needs PowerShell: NOT TESTED |
 | Windows: `http://127.0.0.1:4173@other.site` opened inside the window | VERIFIED, engine test `only_nexus_stays_in_its_window` |
 | Windows: every click in Settings started `reg` and waited for it | VERIFIED in code, only when the start with Windows changes |
+| PC Analyzer: a program that could not be looked at left a window with two dead buttons and no word | VERIFIED, found by `monkey` (every button of every page), says why now |
+| PC Analyzer, Start-up: a variable that names itself (`PATH=%PATH%;…`) was opened again and again for ever, and the memory grew | VERIFIED in code, engine test `a_program_is_found_in_its_command_line`: each name is opened once |
+| NEXUS AI: a long row of open brackets was read from each of them to the end of the question | VERIFIED, 120000 brackets in no time; `a_very_long_question_keeps_no_tool_busy` gives every tool 325 questions of 20000 letters, tried once with half a million: two seconds at most |
+| Switches nobody used: the engine sent the cleaner's files to the folder named by `NEXUS_TRASH_DIR`, and `NEXUS_OMNIBRAIN_POLICY_OFF` turned off how long an answer may be | Taken out, with nine tests that changed the environment of all the others |
+| QR codes: a large one was drawn, written and read back on the thread that answers everybody (16 s for the largest in a build for tests) | VERIFIED in code, `spawn_blocking` for making, saving and reading |
+| Tests that waited for a time instead of a fact were red on the slow computers of GitHub: `glass`, `moves`, `next`; `ui` took a row that is off for one read through the bar | VERIFIED: with the processor taken by other work the old ones fail in the same way and the new ones pass; `glass` still finds a broken theme change made on purpose |
+| `pc_real` (PC Analyzer on the real engine) was run by nobody since 1.0.0.42 | 36 checks, runs again with `computer` |
 | Temp Mail: two frames around the mail that is open; addresses with a different glass by their height | VERIFIED in pictures, four themes, and looked for on every page |
 
 ### Open

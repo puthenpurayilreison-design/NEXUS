@@ -1,5 +1,4 @@
 #![cfg(target_os = "windows")]
-#![allow(dead_code)]
 #![allow(unsafe_op_in_unsafe_fn)] // Rust 2024: the Win32 calls inside these unsafe fns are the reason they are unsafe.
 
 //! Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11.
@@ -2863,37 +2862,37 @@ mod tests {
                 (p.show_cmd, [r.left, r.top, r.right, r.bottom])
             };
             let vtbl = *((*raw).webview as *mut *const ICoreWebView2Vtbl);
-            let run = |what: &str| {
-                let asked = format!(r#"{{"expression":"{what}","userGesture":true}}"#);
-                ((*vtbl).call_devtools_protocol_method)(
-                    (*raw).webview,
-                    to_wide("Runtime.evaluate").as_ptr(),
-                    to_wide(&asked).as_ptr(),
-                    null_mut(),
-                )
+            let devtools = |method: &str, asked: String| {
+                ((*vtbl).call_devtools_protocol_method)((*raw).webview, to_wide(method).as_ptr(), to_wide(&asked).as_ptr(), null_mut())
             };
+            let run = |what: &str| devtools("Runtime.evaluate", format!(r#"{{"expression":"{what}"}}"#));
+            // The end of the address is what the page says of itself.
+            let says = || {
+                let (mut at, mut whole): (LPWSTR, BOOL) = (null_mut(), -1);
+                ((*vtbl).source)((*raw).webview, &mut at);
+                ((*vtbl).contains_full_screen_element)((*raw).webview, &mut whole);
+                format!("{} whole {whole}, before {}", pwstr_to_string_and_free(at).unwrap_or_default(), (*raw).before_full.is_some())
+            };
+            assert!(run("document.onclick=()=>document.documentElement.requestFullscreen().then(()=>location.hash='yes',(e)=>location.hash='no:'+e.message)") >= 0);
             for show in [SW_SHOWNORMAL, SW_SHOWMAXIMIZED] {
                 ShowWindow(hwnd, show);
                 until(1, || false);
                 let before = place();
                 let all = screen_of(hwnd).expect("a screen").all;
-                assert!(run("document.documentElement.requestFullscreen()") >= 0);
                 let whole = [all.left, all.top, all.right, all.bottom];
-                assert!(
-                    until(20, || place().1 == whole),
-                    "not the whole screen: {:?} of {whole:?}",
-                    place()
-                );
+                assert!(run("location.hash='asked:'+document.visibilityState+':'+document.hasFocus()") >= 0);
+                // A real click, as of a person: a page may not do it by itself.
+                for kind in ["mousePressed", "mouseReleased"] {
+                    assert!(devtools("Input.dispatchMouseEvent", format!(r#"{{"type":"{kind}","x":120,"y":90,"button":"left","clickCount":1}}"#)) >= 0);
+                }
+                assert!(until(20, || place().1 == whole), "not the whole screen: {:?} of {whole:?}; the page: {}", place(), says());
                 (*raw).remember_place();
                 assert_eq!((*raw).kept.maximized, show == SW_SHOWMAXIMIZED, "closed now, it opens as before");
                 assert!(run("document.exitFullscreen()") >= 0);
-                assert!(
-                    until(20, || (*raw).before_full.is_none() && place() == before),
-                    "not as before: {:?}, was {before:?}",
-                    place()
-                );
+                assert!(until(20, || (*raw).before_full.is_none() && place() == before), "not as before: {:?}, was {before:?}; the page: {}", place(), says());
                 println!("whole screen and back: {before:?}");
             }
+            assert!(run("location.hash=''") >= 0);
 
             // The page dies; it is opened again and works.
             until(3, || false);
@@ -2913,10 +2912,7 @@ mod tests {
             assert_eq!((*raw).lost.1, 1, "it stays alive after that");
             let mut source: LPWSTR = null_mut();
             assert!(((*vtbl).source)((*raw).webview, &mut source) >= 0);
-            assert_eq!(
-                pwstr_to_string_and_free(source).as_deref(),
-                Some("about:blank")
-            );
+            assert_eq!(pwstr_to_string_and_free(source).unwrap_or_default().trim_end_matches('#'), "about:blank");
 
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             (*raw).shutdown_webview();

@@ -93,8 +93,8 @@ const Code: React.FC<{ language: string; code: string; incomplete: boolean } & T
         <span className="am-many ai-code-lines">{lines.length} {lines.length === 1 ? 'line' : 'lines'}</span>
         {incomplete && <StatusBadge label="Writing…" tone="accent" pulse />}
         <span className="am-do">
-          <button type="button" data-testid="ai-code-copy-btn" onClick={() => void copy(code).then((ok) => { if (!ok) onNotify('The clipboard cannot be used now.', 'error'); })}>{copied ? <Check data-done /> : <Copy />}<span>{copied ? 'Copied' : 'Copy'}</span></button>
-          <button type="button" data-testid="ai-code-save-btn" disabled={saving || incomplete} onClick={() => void save()}><Download /><span>Save</span></button>
+          <button type="button" data-testid="ai-code-copy-btn" title="Copy the code" onClick={() => void copy(code).then((ok) => { if (!ok) onNotify('The clipboard cannot be used now.', 'error'); })}>{copied ? <Check data-done /> : <Copy />}<span>{copied ? 'Copied' : 'Copy'}</span></button>
+          <button type="button" data-testid="ai-code-save-btn" title="Save the code in Downloads" disabled={saving || incomplete} onClick={() => void save()}><Download /><span>Save</span></button>
           {runs && !incomplete && <button type="button" data-testid="ai-code-run-btn" title="Try it in a closed page, without network" onClick={() => setAsking(true)}><Play /><span>Try it</span></button>}
         </span>
       </div>
@@ -164,7 +164,7 @@ const Grid: React.FC<{ head: string[]; align: (string | null)[]; rows: string[][
       <div className="am-bar">
         <span className="am-many">{rows.length} {rows.length === 1 ? 'row' : 'rows'}</span>
         <span className="am-do">
-          {drawn && <button type="button" data-testid="ai-table-chart-toggle" aria-pressed={chart} onClick={() => setChart(!chart)}>{chart ? <TableIcon /> : <BarChart3 />}<span>{chart ? 'Table' : 'Chart'}</span></button>}
+          {drawn && <button type="button" data-testid="ai-table-chart-toggle" aria-pressed={chart} title={chart ? 'Show the table' : 'Show a chart'} onClick={() => setChart(!chart)}>{chart ? <TableIcon /> : <BarChart3 />}<span>{chart ? 'Table' : 'Chart'}</span></button>}
           <button type="button" title="Copy the table for a spreadsheet" onClick={() => void copy(csv())}>{copied ? <Check data-done /> : <Copy />}<span>{copied ? 'Copied' : 'CSV'}</span></button>
         </span>
       </div>

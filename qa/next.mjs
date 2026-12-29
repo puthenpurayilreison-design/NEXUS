@@ -37,8 +37,8 @@ await p.evaluate(() => { location.hash = 'converter'; }); await t('conversion-jo
 
 // --- from Home to every tool that takes a file
 const home = async (f, id) => { await p.evaluate(() => { location.hash = 'home'; }); await t('home-intake').waitFor(); await p.waitForTimeout(700); await p.locator('[data-testid="home-intake"] input[type=file]').setInputFiles(f); await p.locator(`[data-testid^="home-intake-${id}-"]`).first().click(); await p.waitForTimeout(1600); };
-await home('s44/film.mp4', 'converter'); ok(/mp3/i.test(await t('converter-target-select').innerText()), 'a film: take out the sound'); await p.getByRole('button', { name: /^Remove (film|all)/ }).first().click();
-await home('s44/a.png', 'imgworkshop'); ok((await p.locator('.iw-view:not([hidden]) img, .iw-view:not([hidden]) canvas').count()) > 0, 'a picture: to the background remover');
+await home('s44/film.mp4', 'converter'); ok(await soon(async () => /mp3/i.test(await t('converter-target-select').innerText())), 'a film: take out the sound'); await p.getByRole('button', { name: /^Remove (film|all)/ }).first().click();
+await home('s44/a.png', 'imgworkshop'); ok(await soon(async () => (await p.locator('.iw-view:not([hidden]) img, .iw-view:not([hidden]) canvas').count()) > 0), 'a picture: to the background remover');
 await p.evaluate(() => { location.hash = 'settings'; }); await t('settings-sea').waitFor(); await t('settings-sea').locator('xpath=..').click(); await p.waitForTimeout(200); ok(await soon(async () => (await p.evaluate(() => document.documentElement.dataset.sea)) === 'off'), 'the sea can be turned off'); await t('settings-sea').locator('xpath=..').click();
 
 // --- the day has come, and the living map

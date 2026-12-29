@@ -47,13 +47,15 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 - **Risposte in ritardo:** scegliendo in fretta un altro paese in Temp Number, un'altra ricerca in NEXUS LIVE o un'altra mail, a volte restava la risposta di prima. Ora vale sempre l'ultima cosa chiesta.
 - **NEXUS LIVE:** un comando interno, che nessuna pagina usava, poteva dare l'indirizzo del canale con dentro nome e password. Tolto.
 - Un vecchio documento RTF pieno di accenti poteva fermare il lavoro del motore.
+- **PC Analyzer:** un programma che in quel momento non si può guardare adesso dice perché, invece di mostrare solo due bottoni spenti. E la scheda Start-up non si blocca più se una variabile di Windows nomina sé stessa (come `PATH=%PATH%;…` scritto a mano).
+- **Codici QR:** disegnare, salvare o leggere un codice grande non rallenta più il resto di NEXUS.
 - Con «meno movimento» anche lo scorrimento delle pagine è immediato.
 
 ### Sotto il cofano
 
 - **Componenti aggiornati** alle ultime versioni stabili uscite da almeno tre giorni, tra cui three.js 0.188, Vite 8.4.6, Lucide 1.96 e decine di librerie del motore. Lasciato indietro apposta quello uscito da meno di tre giorni.
-- **Tolti** la vecchia finestra Tauri che non si usava più, dodici comandi del motore, e le funzioni, le regole di stile e le prove che nessuno usava.
-- Prove nuove: domande a trabocchetto per NEXUS AI, vetro di ogni bottone in ogni tema, risposte in ritardo, volo dei crediti.
+- **Tolti** la vecchia finestra Tauri che non si usava più, dodici comandi del motore, due interruttori nascosti di vecchi esperimenti, e le funzioni, le regole di stile e le prove che nessuno usava.
+- Prove nuove: domande a trabocchetto per NEXUS AI, domande lunghe mezzo milione di lettere, vetro di ogni bottone in ogni tema, risposte in ritardo, volo dei crediti. E di nuovo al lavoro quella di PC Analyzer col motore vero, che nessuno lanciava più.
 
 ### Limiti noti
 

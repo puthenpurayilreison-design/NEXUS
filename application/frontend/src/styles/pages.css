@@ -257,8 +257,7 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-filters button[aria-checked='true'] { color: var(--text-primary); background: var(--mat-active-pill-bg); }
 .tm-filters em { font-style: normal; font-weight: 500; color: var(--text-muted); }
 /* A mail and the code found in it are one pane: the row is as tall as both, and the code lies on it. */
-.tm-work .vt-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); border-radius: var(--r-md); }
-.tm-work .vt-list li > button { grid-area: 1 / 1; }
+.tm-work .vt-list li { position: relative; border-radius: var(--r-md); }
 .tm-work .vt-list li button:not(.tm-code) { align-items: flex-start; padding: 10px 9px; background: none; content-visibility: visible; }
 .tm-work .vt-list li:has(> .tm-code) button:not(.tm-code) { padding-bottom: 50px; }
 .tm-work .vt-list li:has(> [aria-pressed='true']) .tm-code { background: var(--solid-card-bg); }
@@ -274,7 +273,7 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-work .vt-list [data-unread]::before { content: ''; position: absolute; left: -3px; top: 26px; width: 8px; height: 8px; border-radius: 50%; background: #2f84ff; }
 [data-nexus-theme='gold'] .tm-work .vt-list [data-unread]::before { background: var(--nexus-accent); }
 .tm-work .vt-list > ul { padding-left: 14px; }
-.tm-work .vt-list .tm-code { place-self: end start; display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0 0 8px 59px; padding: 5px 12px; border-radius: var(--r-sm); font-size: var(--t-5); font-weight: 600; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
+.tm-work .vt-list .tm-code { position: absolute; bottom: 8px; left: 59px; display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 5px 12px; border-radius: var(--r-sm); font-size: var(--t-5); font-weight: 600; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
 .tm-wait { display: grid; justify-items: center; gap: 6px; margin: auto; padding: 30px 26px; text-align: center; }
 .tm-wait i { position: relative; display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 12px; border-radius: 50%; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
 .tm-wait i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--nexus-accent); animation: tm-ring 2.6s ease-out infinite; }

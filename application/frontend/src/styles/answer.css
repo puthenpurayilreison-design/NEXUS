@@ -59,10 +59,17 @@
 .am-do { display: flex; gap: 4px; margin-left: auto; }
 .am-do button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: var(--r-full); font-size: var(--t-2); font-weight: 550; color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 .am-do button:disabled { opacity: 0.45; }
-.am-do svg { width: 13px; height: 13px; } .am-do svg[data-done] { color: var(--status-success-text); }
+.am-do svg { flex: none; width: 13px; height: 13px; } .am-do svg[data-done] { color: var(--status-success-text); }
+/* On a phone there is room for the signs only: the words stay for who listens. */
+.am-code, .am-table { container-type: inline-size; }
+@container (max-width: 360px) {
+  .am-many { display: none; }
+  .am-do button { justify-content: center; width: 34px; padding: 0; }
+  .am-do button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 
 .am-code { margin: 12px 0; overflow: hidden; border-radius: var(--r-md); }
-.am-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: var(--r-full); color: var(--text-secondary); }
+.am-fold { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: var(--r-full); color: var(--text-secondary); }
 .am-fold svg { width: 14px; height: 14px; color: var(--text-muted); } .am-fold svg:last-of-type { color: var(--nexus-accent-ink); }
 .am-fold b { font-size: var(--t-1); font-weight: 650; letter-spacing: 0.05em; }
 .am-code pre { margin: 0; padding: 13px 14px 14px 4px; overflow-x: auto; font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 1.62; tab-size: 4; user-select: text; }

@@ -3928,20 +3928,6 @@ fn resolve_platform_trash_info(_nexus_data_dir: &Path) -> (bool, String, Option<
     {
         return (true, "Isolated Recovery Trash".into(), Some(own));
     }
-    if let Ok(custom_trash) = std::env::var("NEXUS_TRASH_DIR") {
-        let trimmed = custom_trash.trim();
-        if trimmed == "DISABLED_FOR_TEST" {
-            return (false, "Trash Unavailable".into(), None);
-        }
-        if !trimmed.is_empty() {
-            let pb = PathBuf::from(trimmed);
-            if fs::create_dir_all(pb.join("files")).is_ok()
-                && fs::create_dir_all(pb.join("info")).is_ok()
-            {
-                return (true, "Isolated Recovery Trash".into(), Some(pb));
-            }
-        }
-    }
 
     #[cfg(target_os = "windows")]
     {
@@ -5662,7 +5648,8 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
-    fn make_test_cleaner() -> (TempDir, CleanerManager, PathBuf) {
+    /// A cleaner with its folder, and a bin of its own beside it (`resolve_platform_trash_info`).
+    fn make_test_cleaner() -> (TempDir, CleanerManager) {
         let tmp = TempDir::new().expect("tempdir");
         let data_dir = tmp.path().join("nexus_data");
         fs::create_dir_all(&data_dir).unwrap();
@@ -5671,7 +5658,7 @@ mod tests {
         let trash_dir = tmp.path().join("isolated_trash");
         fs::create_dir_all(trash_dir.join("files")).unwrap();
         fs::create_dir_all(trash_dir.join("info")).unwrap();
-        (tmp, CleanerManager::new(db, logger, data_dir), trash_dir)
+        (tmp, CleanerManager::new(db, logger, data_dir))
     }
 
     #[test]
@@ -5682,9 +5669,7 @@ mod tests {
         assert!(is_critical_os_root(Path::new("C:\\Windows\\System32")));
         assert!(is_critical_os_root(Path::new("C:\\Program Files\\App")));
 
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
 
         let ws = tmp.path().join("user_workspace");
         fs::create_dir_all(ws.join(".git").join("objects")).unwrap();
@@ -5751,9 +5736,7 @@ mod tests {
 
     #[test]
     fn test_symlink_guard_zero_double_counting_duplicates_toctou_and_trash_restore() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
 
         let (kept, pruned) = prune_nested_descendant_paths(&[
             "/home/u/cache".into(),
@@ -5909,9 +5892,7 @@ mod tests {
 
     #[test]
     fn test_open_in_use_file_blocking_path_traversal_and_cancel() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
 
         let cache_dir = tmp.path().join("app_box/.cache/thumbnails");
         fs::create_dir_all(&cache_dir).unwrap();
@@ -5969,9 +5950,7 @@ mod tests {
 
     #[test]
     fn test_large_1499_item_batch_scan_reconcile_idempotency_and_partial_failure() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
 
         let batch_root = tmp.path().join("massive_cache_scope");
         let chrome_cache = batch_root.join("Google/Chrome/User Data/Default/Cache/Cache_Data");
@@ -6117,9 +6096,7 @@ mod tests {
 
     #[test]
     fn test_5000_firefox_cache_cleanup_speed_progress_and_live_green_drift() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
 
         let ff_cache = tmp
             .path()
@@ -6180,9 +6157,7 @@ mod tests {
     /// "resurrect" after every scan and get re-trashed in an endless loop.
     #[test]
     fn test_scan_never_resurrects_trash_or_recycle_staging_internals() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
 
         let scan_root = tmp.path().join("resurrect_box");
         let real_cache = scan_root.join(".npm/_cacache/content-v2");
@@ -6250,9 +6225,7 @@ mod tests {
 
     #[test]
     fn what_is_safe_goes_for_good_and_the_rest_to_the_bin() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // SAFETY: the tests of the cleaner run one after the other.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
         let root = tmp.path().join("box");
         let cache = root.join(".npm/_cacache/content-v2");
         fs::create_dir_all(&cache).unwrap();
@@ -6453,9 +6426,7 @@ mod tests {
 
     #[test]
     fn fresh_temporary_files_wait_and_a_wrong_folder_is_told() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
         let ask = |dir: &Path| {
             mgr.run_scan_blocking(CleanerScanRequest {
                 custom_roots: vec![dir.to_string_lossy().to_string()],
@@ -6508,9 +6479,7 @@ mod tests {
 
     #[test]
     fn a_whole_clean_up_can_be_undone_and_the_bin_emptied() {
-        let (tmp, mgr, trash_dir) = make_test_cleaner();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let (tmp, mgr) = make_test_cleaner();
         let dir = tmp.path().join("lavoro");
         fs::create_dir_all(&dir).unwrap();
         let item = |name: &str| {
