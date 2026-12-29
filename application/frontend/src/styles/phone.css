@@ -29,7 +29,7 @@
   html.nexus-touch .nexus-tabbar-track { width: 100%; padding: 0 max(6px, env(safe-area-inset-left, 0px)) 0 max(6px, env(safe-area-inset-right, 0px)); gap: 0; }
   html.nexus-touch .nexus-tab-item { flex: 1 1 0; min-width: 0; padding: 0; }
   html.nexus-touch .nexus-tab-item > span:first-child { padding: 4px; }
-  html.nexus-touch .nexus-tab-label { font-size: var(--t-1); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  html.nexus-touch .nexus-tab-label { padding: 0; font-size: var(--t-1); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   html.nexus-touch .nexus-tab-item[aria-current='page'] svg { transform: scale(1.06); }
   html.nexus-touch:not([data-user-motion-off='true']) .nexus-tab-item svg { transition: transform var(--d-3) var(--e-spring); }
 }
@@ -43,3 +43,10 @@
 /* iPhone: no menu when a picture or button is held, smooth text */
 html[data-platform='ios'] :is(img, button, a) { -webkit-touch-callout: none; }
 html[data-platform='ios'] body { -webkit-text-size-adjust: 100%; }
+
+/* The narrowest phones (320 wide): the same things, a little closer together. */
+@media (max-width: 345px) {
+  html.nexus-touch .nexus-tab-item { flex: 1 1 auto; min-width: 42px; }
+  html.nexus-touch .nx-btn { padding-inline: 10px !important; }
+  html.nexus-touch .lv-stage .lv-bar > button, html.nexus-touch .lv-bar .lv-menu { width: 33px; height: 33px; }
+}

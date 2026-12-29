@@ -521,7 +521,7 @@ impl NexusEngine {
 
     pub fn validate_permitted_path(&self, raw_path: &Path) -> NexusResult<PathBuf> {
         let canon = std::fs::canonicalize(raw_path).map_err(|_| {
-            NexusError::NotFound(format!("Path does not exist: {}", raw_path.display()))
+            NexusError::NotFound(format!("There is nothing at {}.", raw_path.display()))
         })?;
         let fname = canon
             .file_name()
@@ -2080,7 +2080,7 @@ impl NexusEngine {
                 let raw = data.split_once(";base64,").map(|(_, b)| b).unwrap_or(data);
                 let bytes = B64
                     .decode(raw.trim())
-                    .map_err(|e| NexusError::Validation(format!("Invalid base64 image: {}", e)))?;
+                    .map_err(|e| NexusError::Validation(format!("This picture cannot be read: {}", e)))?;
                 Ok(serde_json::to_value(tokio::task::spawn_blocking(move || QrStudioManager::scan_image_bytes(&bytes)).await.map_err(|e| NexusError::Internal(e.to_string()))??)?)
             }
             "qr_evaluate_safety" => {
@@ -3095,7 +3095,7 @@ impl NexusEngine {
                 let mut first_err = None;
                 for target in targets {
                     let req = serde_json::from_value(args.clone())
-                        .map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
+                        .map_err(|_| NexusError::Validation("NEXUS did not understand this choice. Try again.".into()))?;
                     match self.humanizer.run(cfg.clone(), target, req).await {
                         Err(NexusError::Validation(m))
                             if m.contains("out of service")
@@ -3112,7 +3112,7 @@ impl NexusEngine {
             }
             "humanize_progress" | "humanize_cancel" => {
                 let id = uuid::Uuid::parse_str(required_id(&args)?)
-                    .map_err(|_| NexusError::Validation("Invalid edit ID.".into()))?;
+                    .map_err(|_| NexusError::Validation("NEXUS did not understand this choice. Try again.".into()))?;
                 Ok(if cmd == "humanize_cancel" {
                     json!(self.humanizer.cancel(id))
                 } else {
@@ -3124,7 +3124,7 @@ impl NexusEngine {
                 let choice = if cmd == "media_sponsor_set" {
                     let choice: sponsorblock::Choice =
                         serde_json::from_value(args).map_err(|_| {
-                            NexusError::Validation("Invalid SponsorBlock choice.".into())
+                            NexusError::Validation("NEXUS did not understand this choice. Try again.".into())
                         })?;
                     choice.save(&self.db, ffmpeg)?;
                     choice
@@ -3136,7 +3136,7 @@ impl NexusEngine {
             "transfers_send" => {
                 let opt = |k: &str, fallback: &str| match args.get(k) {
                     None | Some(Value::Null) => Ok(fallback.to_string()),
-                    Some(v) => v.as_str().map(str::to_string).ok_or_else(|| NexusError::Validation("Invalid transfer option.".into())),
+                    Some(v) => v.as_str().map(str::to_string).ok_or_else(|| NexusError::Validation("NEXUS did not understand this choice. Try again.".into())),
                 };
                 let ask = transfers::jobs::Ask { items: self.given_files(&args)?, name: opt("name", "")?, service: opt("service", "auto")?, expiry: opt("expiry", "24h")? };
                 Ok(json!({"id": self.transfers.send(ask, secret_arg(&args, "password")).await?}))

@@ -105,7 +105,7 @@ const WeatherForm: React.FC<FormProps> = ({ w, set }) => {
 /* ---------------------------------------------------------------- numbers */
 
 const Number_: React.FC<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; test?: string }> = ({ label, value, min, max, step = 1, unit = '', onChange, test }) => (
-  <Row label={label}><div className="hs-num" role="group" aria-label={label}><button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}><Minus size={14} /></button><b data-testid={test}>{value}{unit}</b><button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}><Plus size={14} /></button></div></Row>
+  <Row label={label}><div className="hs-num" role="group" aria-label={label}><button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}><Minus size={16} strokeWidth={2.25} /></button><b data-testid={test}>{value}{unit}</b><button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}><Plus size={16} strokeWidth={2.25} /></button></div></Row>
 );
 export { Number_ as Stepper };
 const FocusForm: React.FC<FormProps> = ({ w, set }) => {

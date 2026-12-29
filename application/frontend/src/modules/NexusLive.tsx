@@ -19,6 +19,7 @@ import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar, isMotionDisa
 import { ActionMenu } from '../components/ActionMenu';
 import { PageHead } from '../components/PageHead';
 import { Pick, Row, SwitchRow } from '../components/Rows';
+import { LANG } from '../utils/lang';
 import { nexusRpc } from '../api/client';
 import { stageWorkspaceFile } from '../api/client';
 import type { ModuleId } from '../types/nexus';
@@ -62,11 +63,10 @@ interface GroupRow {
   hidden: boolean;
 }
 
-interface ImportReport {
-  imported?: number;
-  skipped?: number;
-  total_lines?: number;
-  reasons?: { line: number; reason: string }[];
+/** What a new list brought: how many channels, and how many of its lines could not be read. */
+interface Brought {
+  playlist?: { id: string; channel_count?: number };
+  report?: { skipped?: number };
 }
 
 interface Props {
@@ -80,12 +80,11 @@ interface Props {
 
 const STRINGS = {
   en: {
-    title: 'NEXUS LIVE',
     subtitle: 'Your own TV playlists',
     addPlaylist: 'Add playlist',
     allPlaylists: 'All playlists',
     viewAll: 'All',
-    viewFavorites: 'Favorites',
+    viewFavorites: 'Favourites',
     viewRecent: 'Recent',
     search: 'Search a channel',
     category: 'Category',
@@ -93,11 +92,8 @@ const STRINGS = {
     language: 'Language',
     sortNameAsc: 'Name A→Z',
     sortNameDesc: 'Name Z→A',
-    sortGroup: 'Category',
-    sortRecent: 'Recently played',
     manageGroups: 'Hide categories',
     checkVisible: 'Check if they work',
-    healthReport: 'Health report',
     readingPlaylists: 'Reading your playlists',
     emptyNoPlaylists: 'Watch your own TV playlists',
     emptyNoPlaylistsHint:
@@ -107,15 +103,13 @@ const STRINGS = {
       'The public list comes from the iptv-org community. NEXUS contains no channels.',
     emptyFilters: 'No channel matches.',
     play: 'Play',
-    favorites: 'Favorites',
-    recent: 'Recent',
-    countryUnspecified: 'Country not specified',
+    favorites: 'Favourite',
     states: {
       untested: 'Not checked',
       reachable: 'Works',
-      unavailable: 'Unavailable',
+      unavailable: 'Does not work',
       temporary_error: 'Not answering now',
-      unsupported: 'Unsupported',
+      unsupported: 'NEXUS cannot show it',
     } as Record<ChannelState, string>,
     import: {
       xtream: 'Provider',
@@ -140,50 +134,25 @@ const STRINGS = {
       rename: 'Name',
       refreshEvery: 'Read it again',
       off: 'Only when I ask',
-      minutes: 'min',
       epg: 'TV guide',
       remove: 'Remove playlist',
-      removeWarn: 'Its channels, favorites, guide and saved password go away. This cannot be undone.',
-      disable: 'Disabled — excluded from catalog and refresh',
+      removeWarn: 'Its channels, favourites, guide and saved password go away. This cannot be undone.',
+      disable: 'Switched off: its channels are not shown, and it is not read again',
       save: 'Save',
     },
-    player: {
-      now: 'Now',
-      next: 'Next',
-      noEpg: 'No programme known',
-      buffering: 'Loading',
-      connecting: 'Connecting',
-      failed: 'This channel does not play',
-      retry: 'Retry',
-      pip: 'Picture-in-Picture',
-      fullscreen: 'Fullscreen',
-      mute: 'Mute',
-      stopped: 'Select a channel to start watching',
-      unsupported: 'This stream uses a protocol the in-app player cannot play (e.g. rtmp/rtp).',
-    },
     health: {
-      checking: 'Probing',
+      checking: 'Checking',
       checked: 'checked',
-      reportTitle: 'Availability',
-      lastCheck: 'Last check',
     },
     groups: {
       title: 'Categories',
-      hide: 'Hide',
-      show: 'Unhide',
-      hidden: 'hidden',
     },
-    epg: { import: 'Import EPG (XMLTV)', imported: 'programmes added' },
+    epg: { imported: 'programmes added' },
     refreshed: 'Playlist refreshed',
     removed: 'Playlist removed',
-    favAdded: 'Added to favorites',
-    favRemoved: 'Removed from favorites',
-    loadMore: 'Load more channels',
     ofChannels: 'channels',
-    errorPrefix: 'NEXUS LIVE',
   },
   it: {
-    title: 'NEXUS LIVE',
     subtitle: 'Le tue playlist TV',
     addPlaylist: 'Aggiungi playlist',
     allPlaylists: 'Tutte le playlist',
@@ -196,11 +165,8 @@ const STRINGS = {
     language: 'Lingua',
     sortNameAsc: 'Nome A→Z',
     sortNameDesc: 'Nome Z→A',
-    sortGroup: 'Categoria',
-    sortRecent: 'Riproduzione recente',
     manageGroups: 'Nascondi categorie',
     checkVisible: 'Controlla se funzionano',
-    healthReport: 'Report disponibilità',
     readingPlaylists: 'Leggo le tue playlist',
     emptyNoPlaylists: 'Guarda le tue playlist TV',
     emptyNoPlaylistsHint:
@@ -210,15 +176,13 @@ const STRINGS = {
       'La lista pubblica è della comunità iptv-org. NEXUS non contiene canali.',
     emptyFilters: 'Nessun canale trovato.',
     play: 'Riproduci',
-    favorites: 'Preferiti',
-    recent: 'Recenti',
-    countryUnspecified: 'Paese non specificato',
+    favorites: 'Preferito',
     states: {
       untested: 'Non controllato',
       reachable: 'Funziona',
-      unavailable: 'Non disponibile',
+      unavailable: 'Non funziona',
       temporary_error: 'Ora non risponde',
-      unsupported: 'Non supportato',
+      unsupported: 'NEXUS non sa mostrarlo',
     } as Record<ChannelState, string>,
     import: {
       xtream: 'Fornitore',
@@ -243,47 +207,23 @@ const STRINGS = {
       rename: 'Nome',
       refreshEvery: 'Rileggila',
       off: 'Solo quando chiedo',
-      minutes: 'min',
       epg: 'Guida TV',
       remove: 'Rimuovi playlist',
       removeWarn: 'Spariscono canali, preferiti, guida e password salvata. Non si può annullare.',
-      disable: 'Disabilitata — esclusa da catalogo e aggiornamenti',
+      disable: 'Spenta: i suoi canali non si vedono, e non viene riletta',
       save: 'Salva',
-    },
-    player: {
-      now: 'Adesso',
-      next: 'Dopo',
-      noEpg: 'Programma non disponibile',
-      buffering: 'Caricamento',
-      connecting: 'Connessione',
-      failed: 'Questo canale non parte',
-      retry: 'Riprova',
-      pip: 'Picture-in-Picture',
-      fullscreen: 'Schermo intero',
-      mute: 'Muto',
-      stopped: 'Seleziona un canale per iniziare',
-      unsupported: 'Questo stream usa un protocollo non riproducibile nel player (es. rtmp/rtp).',
     },
     health: {
       checking: 'Verifica',
       checked: 'verificati',
-      reportTitle: 'Disponibilità',
-      lastCheck: 'Ultima verifica',
     },
     groups: {
       title: 'Categorie',
-      hide: 'Nascondi',
-      show: 'Mostra',
-      hidden: 'nascoste',
     },
-    epg: { import: 'Importa EPG (XMLTV)', imported: 'programmi aggiunti' },
+    epg: { imported: 'programmi aggiunti' },
     refreshed: 'Playlist aggiornata',
     removed: 'Playlist rimossa',
-    favAdded: 'Aggiunto ai preferiti',
-    favRemoved: 'Rimosso dai preferiti',
-    loadMore: 'Carica altri canali',
     ofChannels: 'canali',
-    errorPrefix: 'NEXUS LIVE',
   },
 };
 
@@ -371,7 +311,6 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   const [importOpen, setImportOpen] = useState(false);
   const [importTab, setImportTab] = useState<'xtream' | 'm3uUrl' | 'm3uFile'>('xtream');
   const [importBusy, setImportBusy] = useState(false);
-  const [importReport, setImportReport] = useState<ImportReport | null>(null);
   const [impName, setImpName] = useState('');
   const [impHost, setImpHost] = useState('');
   const [impUser, setImpUser] = useState('');
@@ -641,7 +580,10 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     }
   }, [rpc, playlists]);
 
+  /** A long list takes a while to come: the button says so and waits. */
+  const [rereading, setRereading] = useState(false);
   const refreshPlaylist = async (id: string) => {
+    setRereading(true);
     try {
       const res = await rpc<{ channel_count: number }>('live_playlist_refresh', { id });
       notify(`${t.refreshed} (${res.channel_count})`, 'success');
@@ -649,6 +591,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       again();
     } catch (e) {
       notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
+    } finally {
+      setRereading(false);
     }
   };
 
@@ -669,7 +613,6 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
 
   const openImport = (tab: 'xtream' | 'm3uUrl' | 'm3uFile') => {
     setImportTab(tab);
-    setImportReport(null);
     setImpName('');
     setImpHost('');
     setImpUser('');
@@ -691,11 +634,14 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     }
   };
 
+  const came = (r: Brought) => {
+    const n = (r.playlist?.channel_count ?? 0).toLocaleString(LANG), lost = r.report?.skipped ?? 0;
+    return it ? `${n} canali aggiunti.${lost ? ` ${lost === 1 ? 'Una riga non si poteva' : `${lost.toLocaleString(LANG)} righe non si potevano`} leggere.` : ''}` : `${n} channels added.${lost ? ` ${lost === 1 ? 'One line' : `${lost.toLocaleString(LANG)} lines`} could not be read.` : ''}`;
+  };
   const runImport = async () => {
     setImportBusy(true);
-    setImportReport(null);
     try {
-      let res: { playlist?: { id: string; channel_count?: number }; report?: ImportReport };
+      let res: Brought;
       if (importTab === 'xtream') {
         res = await rpc('live_playlist_import_xtream', {
           name: impName,
@@ -715,11 +661,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
           file_path: impFilePath,
         });
       }
-      setImportReport(res.report ?? null);
-      notify(
-        `${res.playlist?.channel_count ?? 0} ${t.ofChannels}`,
-        'success'
-      );
+      notify(came(res), 'success');
       setImportOpen(false);
       openList(res.playlist?.id ?? 'all');
       await loadPlaylists();
@@ -733,11 +675,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   const importPublicTest = async () => {
     setImportBusy(true);
     try {
-      const res = await rpc<{ playlist?: { id: string } }>('live_playlist_import_m3u', {
+      const res = await rpc<Brought>('live_playlist_import_m3u', {
         name: 'iptv-org (public test)',
         url: 'https://iptv-org.github.io/iptv/index.m3u',
       });
-      notify('iptv-org', 'success');
+      notify(came(res), 'success');
       setImportOpen(false);
       openList(res.playlist?.id ?? 'all');
       await loadPlaylists();
@@ -1050,7 +992,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
               </Row>
             </div>
             <div className="lv-manage">
-              <button type="button" className="rw-btn" data-testid="live-manage-refresh" onClick={() => void refreshPlaylist(managePlaylist.id)}><RefreshCw size={15} /> {it ? 'Rileggi ora' : 'Read again now'}</button>
+              <button type="button" className="rw-btn" data-testid="live-manage-refresh" disabled={rereading} aria-busy={rereading} onClick={() => void refreshPlaylist(managePlaylist.id)}>{rereading ? <Busy size={15} /> : <RefreshCw size={15} />} {rereading ? (it ? 'La rileggo' : 'Reading it again') : it ? 'Rileggi ora' : 'Read again now'}</button>
               <button type="button" className="rw-btn tm-red" data-testid="live-manage-remove" onClick={() => setRemoveConfirm(true)}><Trash2 size={15} /> {t.manage.remove}</button>
             </div>
             <footer>
@@ -1069,7 +1011,6 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       </GlassModal>
 
       <ConfirmDialog open={removeConfirm} title={t.manage.remove} message={t.manage.removeWarn} danger confirmLabel={t.manage.remove} onConfirm={() => { setRemoveConfirm(false); void doRemove(); }} onCancel={() => setRemoveConfirm(false)} />
-      <span className="hidden" data-testid="nexus-live-report-dump">{importReport ? JSON.stringify(importReport.reasons?.slice(0, 3) ?? []) : ''}</span>
     </div>
   );
 };

@@ -1268,7 +1268,8 @@ ${htmlPayload}
                       <span className="vt-avatar" data-tint={tint(mail.summary.from_name || mail.summary.from_address || '?')} aria-hidden="true">{(mail.summary.from_name || mail.summary.from_address || '?').trim().charAt(0).toUpperCase()}</span>
                       <div>
                         <h3>{mail.summary.subject || 'No subject'}</h3>
-                        <p>{mail.summary.from_name ? `${mail.summary.from_name}, ${mail.summary.from_address}` : mail.summary.from_address || 'Unknown sender'}</p>
+                        {/* Where there is no room for it on one line, an address goes on after its @ and not in the middle of "com". */}
+                        <p>{mail.summary.from_name ? `${mail.summary.from_name}, ` : ''}{(mail.summary.from_address || 'Unknown sender').split(/(?<=@)/).map((t, i) => <React.Fragment key={i}>{i > 0 && <wbr />}{t}</React.Fragment>)}</p>
                         <p>{new Date(mail.summary.received_at).toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                       </div>
                       <button type="button" className="nx-icon-btn" title="Copy the text" aria-label="Copy the text" data-testid="tempmail-copy-body-btn" onClick={() => void markCopied('msg-body', mail.text_body || '', 'Text')}>{copyIcon('msg-body', 17)}</button>

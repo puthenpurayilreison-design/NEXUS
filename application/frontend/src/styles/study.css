@@ -1,6 +1,7 @@
 /* NEXUS AI › Study (modules/study/). One question in the middle of the page; everything else keeps quiet. */
 .ai-parts { flex-shrink: 0; margin: 0 4px; isolation: isolate; }
 .ai-work.ai-solo { grid-template-columns: minmax(0, 1fr); }
+.ai-work.ai-solo > .ai-main { grid-column: 1; } /* there is no list beside it: in a narrow window it stood on the right, with an empty half */
 .sy-top > div:first-child { flex: 1; min-width: 0; padding-left: 12px; }
 .sy-top h2 { font-size: var(--t-5); font-weight: 600; letter-spacing: -0.01em; }
 .sy-back { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 34px; margin-left: -8px; padding: 0 10px 0 4px; border-radius: var(--r-sm); font-size: var(--t-4); font-weight: 600; color: var(--nexus-accent-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

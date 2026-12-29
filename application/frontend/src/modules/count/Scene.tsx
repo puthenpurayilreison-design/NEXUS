@@ -49,10 +49,11 @@ const Birthday: React.FC<{ id: string }> = ({ id }) => (
   </g>
 );
 
-const Movie: React.FC = () => (
+const Movie: React.FC<{ id: string }> = ({ id }) => (
   <>
-    <path d="M400 66 L96 -40 V260 L400 100z" className="nc-beam" />
-    <path d="M400 74 L190 14 V206 L400 94z" className="nc-beam" />
+    {/* The light of the projector goes out little by little: it ended on a straight edge in the middle of the card. */}
+    <path d="M400 66 L40 -60 V280 L400 100z" fill={`url(#${id}b)`} />
+    <path d="M400 74 L120 -6 V226 L400 94z" fill={`url(#${id}b)`} />
     <g className="nc-obj"><g className="nc-reel">
       <circle cx="318" cy="120" r="62" className="nc-tone-b" />
       <circle cx="318" cy="120" r="62" className="nc-rim" />
@@ -76,16 +77,17 @@ const Travel: React.FC<{ at: number; id: string }> = ({ at, id }) => {
   const turn = (Math.atan2((1 - t) * (44 - 158) + t * (56 - 44), (1 - t) * (262 - 212) + t * (388 - 262)) * 180) / Math.PI;
   return (
     <>
-      {night && <rect x="-400" y="-300" width="900" height="900" fill="#071228" opacity="0.62" />}
       {night && <g className="nc-far">{STARS.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 0.9 : 1.5} fill="#fff" className="nc-spark" style={{ '--n': i % 5 } as React.CSSProperties} />)}</g>}
       <g className="nc-far">{night ? <><circle cx="322" cy="112" r="25" fill="#eef2ff" /><circle cx="314" cy="106" r="5" fill="#cdd6ee" /><circle cx="329" cy="119" r="7" fill="#d5dcf1" /><circle cx="330" cy="102" r="3" fill="#cdd6ee" /></> : <circle cx="322" cy="120" r="34" className="nc-sun" />}</g>
       <circle cx="322" cy="120" r="138" fill={`url(#${id}o)`} />
       <g className="nc-cloud" style={{ '--n': 1 } as React.CSSProperties}><path d="M214 92 h54 a11 11 0 0 0 0 -22 a16 16 0 0 0 -30 -5 a13 13 0 0 0 -22 7 a10 10 0 0 0 -2 20z" className="nc-cream" opacity="0.22" /></g>
       <path d="M-400 260 L20 226 L90 190 L120 200 l60 -44 l34 24 l50 -52 l46 44 l28 -22 l62 50 V460 H-400z" className="nc-tone-b" opacity="0.55" />
       <path d="M-400 262 Q40 250 150 226 q60 -40 120 -20 t140 -24 V460 H-400z" className="nc-tone-a" opacity="0.7" />
-      <path d="M212 158 Q262 44 388 56" className="nc-route" />
-      <g transform={`translate(${x} ${y}) rotate(${turn})`}>
-        <g className="nc-plane"><path d="M17 0 c0 -2.200 -3 -3.400 -6 -3.400 h-6 l-8 -12 h-4 l3.500 12 h-7 l-3.500 -4.600 h-3 l2 8 l-2 8 h3 l3.500 -4.600 h7 l-3.500 12 h4 l8 -12 h6 c3 0 6 -1.200 6 -3.400z" fill="#fff" /></g>
+      <g className="nc-way">
+        <path d="M212 158 Q262 44 388 56" className="nc-route" />
+        <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+          <g className="nc-plane"><path d="M17 0 c0 -2.200 -3 -3.400 -6 -3.400 h-6 l-8 -12 h-4 l3.500 12 h-7 l-3.500 -4.600 h-3 l2 8 l-2 8 h3 l3.500 -4.600 h7 l-3.500 12 h4 l8 -12 h6 c3 0 6 -1.200 6 -3.400z" fill="#fff" /></g>
+        </g>
       </g>
       <g className="nc-cloud" style={{ '--n': 2 } as React.CSSProperties}><path d="M306 212 h70 a14 14 0 0 0 0 -28 a20 20 0 0 0 -38 -6 a16 16 0 0 0 -28 9 a12 12 0 0 0 -4 25z" className="nc-cream" opacity="0.34" /></g>
     </>
@@ -121,8 +123,9 @@ const Personal: React.FC<{ at: number; id: string }> = ({ at, id }) => {
       <g transform={`translate(${318 + 118 * Math.cos(a)} ${214 - 118 * Math.sin(a)})`}>
         <circle r="46" fill={`url(#${id}h)`} className="nc-pulse" /><circle r="12" className="nc-sun" />
       </g>
-      <rect x="-400" y="214" width="800" height="200" className="nc-tone-b" opacity="0.72" />
-      <path d="M-400 214 h800" className="nc-orbit" opacity="0.4" />
+      {/* The ground comes in from the left, where the words are: its line went through the hours. */}
+      <rect x="120" y="214" width="300" height="280" fill={`url(#${id}e)`} />
+      <rect x="120" y="213.300" width="300" height="1.400" fill={`url(#${id}l)`} />
     </g>
   );
 };
@@ -157,7 +160,7 @@ const Voyage: React.FC<{ at: number; id: string }> = ({ at, id }) => (
 export const worldOf = (c: Pick<Count, 'look' | 'category' | 'image'>): Extract<ToolId, 'voyage' | 'hourglass'> | null => (c.image ? null : c.look === 'voyage' ? 'voyage' : c.category === 'school' ? 'hourglass' : null);
 
 /** A card in the list: one picture of the 3D scene, made when the card is first seen. */
-const Shot: React.FC<{ id: 'voyage' | 'hourglass'; at: number; children: React.ReactNode }> = ({ id, at, children }) => {
+const Shot: React.FC<{ id: 'voyage' | 'hourglass'; at: number; mid?: boolean; children: React.ReactNode }> = ({ id, at, mid, children }) => {
   const box = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const part = Math.round(at * 25) / 25;
@@ -168,15 +171,16 @@ const Shot: React.FC<{ id: 'voyage' | 'hourglass'; at: number; children: React.R
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      const w = Math.max(240, Math.round(el.clientWidth / 40) * 40), h = Math.max(100, Math.round(el.clientHeight / 20) * 20);
-      shotOf(id, { part, here: at >= 1 }, w, h, `${part}:${id === 'voyage' ? new Date().getHours() : ''}`).then((u) => !gone && setUrl(u), () => undefined);
+      // A small one is drawn larger, in its own proportions: at another shape its sides were cut.
+      const k = Math.max(1, 240 / el.clientWidth), w = Math.max(240, Math.round((el.clientWidth * k) / 40) * 40), h = Math.max(100, Math.round((el.clientHeight * k) / 20) * 20);
+      shotOf(id, { part, here: at >= 1, mid }, w, h, `${part}:${id === 'voyage' ? new Date().getHours() : ''}${mid ? ':mid' : ''}`).then((u) => !gone && setUrl(u), () => undefined);
     });
     io.observe(el);
     return () => {
       gone = true;
       io.disconnect();
     };
-  }, [id, part, at >= 1]);
+  }, [id, part, at >= 1, mid]);
   return <div ref={box} className="nc-shot">{url ? <img className="nc-back" src={url} alt="" draggable={false} /> : children}</div>;
 };
 
@@ -190,9 +194,9 @@ const Custom: React.FC = () => (
 
 /**
  * `live`: a scene in 3D moves; `near`, only while the pointer is on its card. Otherwise it is one picture of it, which
- * costs nothing. It looks for the pointer by itself: told by the page, every card was drawn again.
+ * costs nothing. It looks for the pointer by itself: told by the page, every card was drawn again. `mid`: words above and below it (a widget).
  */
-export const Scene: React.FC<{ c: Look; dir: string; large?: boolean; live?: boolean | 'near' }> = ({ c, dir, large, live: when }) => {
+export const Scene: React.FC<{ c: Look; dir: string; large?: boolean; live?: boolean | 'near'; mid?: boolean }> = ({ c, dir, large, live: when, mid }) => {
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const watch = when === 'near' && worldOf(c) !== null;
@@ -218,18 +222,21 @@ export const Scene: React.FC<{ c: Look; dir: string; large?: boolean; live?: boo
   const world = worldOf(c);
   const here = at >= 1, part = Math.round(at * 500) / 500;
   const wait = useMemo(() => ({ part, here }), [part, here]);
-  const flat = (svg: React.ReactNode) => (!world ? svg : large && live ? <Tool3D id={world} data={wait} className="nc-world"><Shot id={world} at={at}>{svg}</Shot></Tool3D> : <Shot id={world} at={at}>{svg}</Shot>);
+  const flat = (svg: React.ReactNode) => (!world ? svg : large && live ? <Tool3D id={world} data={wait} className="nc-world"><Shot id={world} at={at} mid={mid}>{svg}</Shot></Tool3D> : <Shot id={world} at={at} mid={mid}>{svg}</Shot>);
   const gone = (e: React.SyntheticEvent<HTMLImageElement>) => (e.currentTarget.style.display = 'none');
   return (
-    <div ref={box} className="nc-scene" data-photo={Boolean(back)} data-large={large} data-world={(!back && world) || undefined} aria-hidden="true">
+    <div ref={box} className="nc-scene" data-photo={Boolean(back)} data-large={large} data-world={(!back && world) || undefined} data-night={(!back && !world && c.category === 'travel' && isNight()) || undefined} aria-hidden="true">
       {!back && flat(
         <svg viewBox="0 0 400 240" preserveAspectRatio="xMaxYMax slice">
           <defs>
             <radialGradient id={`${id}h`}><stop offset="0" stopColor="var(--sun)" stopOpacity="0.62" /><stop offset="0.45" stopColor="var(--sun)" stopOpacity="0.2" /><stop offset="1" stopColor="var(--sun)" stopOpacity="0" /></radialGradient>
             <radialGradient id={`${id}o`}><stop offset="0" stopColor="var(--glow)" /><stop offset="0.5" stopColor="var(--glow)" stopOpacity="0.5" /><stop offset="1" stopColor="var(--glow)" stopOpacity="0" /></radialGradient>
+            <linearGradient id={`${id}b`} x1="1" x2="0"><stop offset="0" stopColor="#e2e8ff" stopOpacity="0.13" /><stop offset="1" stopColor="#e2e8ff" stopOpacity="0" /></linearGradient>
+            <linearGradient id={`${id}e`}><stop offset="0" stopColor="var(--tb)" stopOpacity="0" /><stop offset="0.42" stopColor="var(--tb)" stopOpacity="0.72" /></linearGradient>
+            <linearGradient id={`${id}l`}><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="0.42" stopColor="#fff" stopOpacity="0.4" /></linearGradient>
             <linearGradient id={`${id}s`}><stop offset="0" stopColor="#fff" stopOpacity="0.12" /><stop offset="0.4" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#1a0512" stopOpacity="0.3" /></linearGradient>
           </defs>
-          {c.look === 'voyage' ? <Voyage at={at} id={id} /> : c.category === 'school' ? <School /> : c.category === 'birthday' ? <Birthday id={id} /> : c.category === 'movie' ? <Movie /> : c.category === 'travel' ? <Travel at={at} id={id} /> : c.category === 'anniversary' ? <Anniversary id={id} /> : c.category === 'personal' ? <Personal at={at} id={id} /> : <Custom />}
+          {c.look === 'voyage' ? <Voyage at={at} id={id} /> : c.category === 'school' ? <School /> : c.category === 'birthday' ? <Birthday id={id} /> : c.category === 'movie' ? <Movie id={id} /> : c.category === 'travel' ? <Travel at={at} id={id} /> : c.category === 'anniversary' ? <Anniversary id={id} /> : c.category === 'personal' ? <Personal at={at} id={id} /> : <Custom />}
         </svg>
       )}
       {back && <img className="nc-back" src={back} alt="" draggable={false} onError={gone} />}

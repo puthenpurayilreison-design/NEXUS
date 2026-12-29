@@ -16,6 +16,8 @@
 .tr-progress small { grid-area: 2 / 1 / auto / -1; font-size: var(--t-3); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .tr-progress .tr-cancel { min-height: 30px; padding: 0 12px; font-size: var(--t-3); }
 .tr-bar-note { padding-right: 6px; font-size: var(--t-2); color: var(--text-muted); white-space: nowrap; }
+/* On a narrow phone it pushed the choice beside it onto two lines; the form says how long a link lives all the same. */
+@media (max-width: 385px) { .tr-bar-note { display: none; } }
 .tr-show { margin-top: 16px; } .tr-show .sc { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .tr-alert { margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-md); font-size: var(--t-3); line-height: 1.5; color: var(--status-danger-text); background: var(--status-danger-bg); }
 /* ---- what was chosen ---- */

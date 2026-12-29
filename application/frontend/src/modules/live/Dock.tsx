@@ -48,7 +48,7 @@ const Dock: React.FC<{ go: () => void }> = ({ go }) => {
     });
   };
   return (
-    <motion.div ref={box} className="ld" data-corner={place.corner} data-wide={place.wide || undefined} data-testid="live-dock" role="group" aria-label={`TV: ${s.channel.name}`} style={{ x, y }} drag dragMomentum={false} onDragEnd={(_, i) => land(i.velocity)} onDoubleClick={() => keep({ wide: !place.wide })} initial={isMotionDisabled() ? false : { opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', ...SPRING.move }}>
+    <motion.div ref={box} className="ld nx-night" data-corner={place.corner} data-wide={place.wide || undefined} data-testid="live-dock" role="group" aria-label={`TV: ${s.channel.name}`} style={{ x, y }} drag dragMomentum={false} onDragEnd={(_, i) => land(i.velocity)} onDoubleClick={() => keep({ wide: !place.wide })} initial={isMotionDisabled() ? false : { opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', ...SPRING.move }}>
       <Film id={s.id} />
       {s.status !== 'playing' && !s.paused && <span className="ld-mid">{s.status === 'error' ? <button type="button" onClick={() => retry(s.id)}><CircleAlert size={18} /> Try again</button> : <Busy size={24} />}</span>}
       <div className="ld-top"><b>{s.channel.name}</b><button type="button" aria-label="Close the TV" title="Close" data-testid="live-dock-close" onClick={closeAll}><X size={16} /></button></div>

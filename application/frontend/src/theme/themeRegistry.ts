@@ -20,7 +20,6 @@ export const THEME_BOOT_STORAGE_KEY = 'nexus.theme.boot.v1';
 
 export interface StatusToneSpec {
   hex: string;
-  rgb: string;
   bg: string;
   text: string;
   border: string;
@@ -39,14 +38,11 @@ export interface StatusToneSpec {
 export interface MaterialRoleSet {
   ambient: {
     canvasBase: string;
-    canvasSecondary: string;
-    canvasElevated: string;
     gradient: string;
   };
   subtle: {
     bg: string;
     border: string;
-    blur: string;
     shadow: string;
   };
   standard: {
@@ -74,9 +70,7 @@ export interface MaterialRoleSet {
   interactive: {
     bg: string;
     hoverBg: string;
-    activeBg: string;
     border: string;
-    blur: string;
     activePillBg: string;
     activePillBorder: string;
     activePillShadow: string;
@@ -90,7 +84,6 @@ export interface MaterialRoleSet {
     codeHeaderBg: string;
     border: string;
     hoverBorder: string;
-    shadow: string;
     elevatedShadow: string;
   };
 }
@@ -99,14 +92,11 @@ export interface ThemeSemanticPalette {
   textPrimary: string;
   textSecondary: string;
   textMuted: string;
-  textSubtle: string;
-  textOnPrimary: string;
   textCode: string;
 
   royalHex: string;
   royalRgb: string;
   defaultAccentHex: string;
-  defaultAccentRgb: string;
   useThemeNativeAccentByDefault: boolean;
 
   ctaGradient: string;
@@ -147,7 +137,6 @@ export interface ThemeDefinition {
   label: string;
   shortLabel: string;
   materialBadge: string;
-  description: string;
   appearances: Record<AppearanceMode, ThemeAppearanceSpec>;
 }
 
@@ -280,8 +269,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     label: 'NEXUS Signature',
     shortLabel: 'NEXUS',
     materialBadge: 'Clean and precise',
-    description:
-      'Selective translucent shell paired with opaque high-contrast data surfaces and royal-blue identity.',
     appearances: {
       dark: {
         themeId: 'nexus',
@@ -290,15 +277,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#040814',
-            canvasSecondary: '#081022',
-            canvasElevated: '#0D172E',
             gradient:
               'radial-gradient(64% 52% at 12% 6%, rgba(var(--nexus-royal-rgb), 0.18), transparent 68%), radial-gradient(52% 46% at 88% 10%, rgba(var(--nexus-accent-rgb), 0.14), transparent 68%), radial-gradient(48% 48% at 50% 98%, rgba(79, 70, 229, 0.10), transparent 72%), linear-gradient(160deg, #040814 0%, #081022 100%)',
           },
           subtle: {
             bg: '#081020',
             border: 'rgba(148, 163, 184, 0.14)',
-            blur: 'none',
             shadow: 'inset 0 1px 2px rgba(2, 6, 23, 0.34)',
           },
           standard: {
@@ -330,9 +314,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: 'rgba(7, 14, 29, 0.72)',
             hoverBg: 'rgba(148, 163, 184, 0.14)',
-            activeBg: 'rgba(148, 163, 184, 0.20)',
             border: 'rgba(148, 163, 184, 0.16)',
-            blur: 'blur(16px) saturate(165%)',
             activePillBg:
               'linear-gradient(135deg, rgba(var(--nexus-royal-rgb), 0.30) 0%, rgba(var(--nexus-accent-rgb), 0.22) 100%)',
             activePillBorder: 'rgba(var(--nexus-accent-rgb), 0.44)',
@@ -348,8 +330,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#0E182E',
             border: 'rgba(148, 163, 184, 0.16)',
             hoverBorder: 'rgba(var(--nexus-accent-rgb), 0.44)',
-            shadow:
-              '0 12px 28px -10px rgba(2, 6, 23, 0.62), inset 0 1px 0 0 rgba(255, 255, 255, 0.05)',
             elevatedShadow:
               '0 20px 40px -12px rgba(2, 6, 23, 0.76), inset 0 1px 0 0 rgba(255, 255, 255, 0.08)',
           },
@@ -358,14 +338,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#F8FAFC',
           textSecondary: '#CBD5E1',
           textMuted: '#94A3B8',
-          textSubtle: '#64748B',
-          textOnPrimary: '#FFFFFF',
           textCode: '#E2E8F0',
 
           royalHex: '#2563EB',
           royalRgb: '37, 99, 235',
           defaultAccentHex: '#38BDF8',
-          defaultAccentRgb: '56, 189, 248',
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
@@ -385,28 +362,24 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
 
           statusSuccess: {
             hex: '#34D399',
-            rgb: '52, 211, 153',
             bg: 'rgba(16, 185, 129, 0.14)',
             text: '#34D399',
             border: 'rgba(16, 185, 129, 0.34)',
           },
           statusWarning: {
             hex: '#FBBF24',
-            rgb: '251, 191, 36',
             bg: 'rgba(245, 158, 11, 0.14)',
             text: '#FBBF24',
             border: 'rgba(245, 158, 11, 0.34)',
           },
           statusDanger: {
             hex: '#FB7185',
-            rgb: '251, 113, 133',
             bg: 'rgba(244, 63, 94, 0.14)',
             text: '#FB7185',
             border: 'rgba(244, 63, 94, 0.34)',
           },
           statusInfo: {
             hex: '#60A5FA',
-            rgb: '96, 165, 250',
             bg: 'rgba(59, 130, 246, 0.15)',
             text: '#93C5FD',
             border: 'rgba(59, 130, 246, 0.34)',
@@ -426,15 +399,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#EEF3F9',
-            canvasSecondary: '#E3EBF6',
-            canvasElevated: '#FFFFFF',
             gradient:
               'radial-gradient(60% 50% at 10% 6%, rgba(37, 99, 235, 0.09), transparent 68%), radial-gradient(50% 44% at 90% 10%, rgba(var(--nexus-accent-rgb), 0.10), transparent 68%), linear-gradient(160deg, #EEF3F9 0%, #E3EBF6 100%)',
           },
           subtle: {
             bg: '#EDF2F8',
             border: 'rgba(15, 23, 42, 0.09)',
-            blur: 'none',
             shadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.04)',
           },
           standard: {
@@ -466,9 +436,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: 'rgba(232, 239, 248, 0.92)',
             hoverBg: 'rgba(15, 23, 42, 0.07)',
-            activeBg: 'rgba(15, 23, 42, 0.12)',
             border: 'rgba(15, 23, 42, 0.10)',
-            blur: 'blur(14px) saturate(160%)',
             activePillBg:
               'linear-gradient(135deg, rgba(37, 99, 235, 0.14) 0%, rgba(var(--nexus-accent-rgb), 0.16) 100%)',
             activePillBorder: 'rgba(37, 99, 235, 0.32)',
@@ -484,8 +452,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#EEF2F7',
             border: 'rgba(15, 23, 42, 0.12)',
             hoverBorder: 'rgba(37, 99, 235, 0.40)',
-            shadow:
-              '0 8px 24px -8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)',
             elevatedShadow:
               '0 16px 36px -10px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05)',
           },
@@ -494,14 +460,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#0F172A',
           textSecondary: '#334155',
           textMuted: '#404E63',
-          textSubtle: '#64748B',
-          textOnPrimary: '#FFFFFF',
           textCode: '#0F172A',
 
           royalHex: '#2563EB',
           royalRgb: '37, 99, 235',
           defaultAccentHex: '#38BDF8',
-          defaultAccentRgb: '56, 189, 248',
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
@@ -521,28 +484,24 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
 
           statusSuccess: {
             hex: '#059669',
-            rgb: '5, 150, 105',
             bg: 'rgba(16, 185, 129, 0.13)',
             text: '#064E3B',
             border: 'rgba(5, 150, 105, 0.34)',
           },
           statusWarning: {
             hex: '#D97706',
-            rgb: '217, 119, 6',
             bg: 'rgba(245, 158, 11, 0.14)',
             text: '#78350F',
             border: 'rgba(217, 119, 6, 0.36)',
           },
           statusDanger: {
             hex: '#E11D48',
-            rgb: '225, 29, 72',
             bg: 'rgba(244, 63, 94, 0.12)',
             text: '#881337',
             border: 'rgba(225, 29, 72, 0.34)',
           },
           statusInfo: {
             hex: '#2563EB',
-            rgb: '37, 99, 235',
             bg: 'rgba(37, 99, 235, 0.10)',
             text: '#1E40AF',
             border: 'rgba(37, 99, 235, 0.28)',
@@ -563,8 +522,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     label: 'Glassmorphism',
     shortLabel: 'Glassmorphism',
     materialBadge: 'Frosted glass and light',
-    description:
-      'Disciplined translucent glass hierarchy with calibrated frost, fine specular edge hairlines, soft depth, and crisp solid telemetry fallbacks.',
     appearances: {
       dark: {
         themeId: 'glassmorphism',
@@ -573,15 +530,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#050B1A',
-            canvasSecondary: '#07142E',
-            canvasElevated: '#0E2044',
             gradient:
               'radial-gradient(46% 36% at 14% 3%, rgba(218, 168, 92, 0.13) 0%, rgba(218, 168, 92, 0) 68%), radial-gradient(64% 56% at 88% 48%, rgba(29, 92, 238, 0.42) 0%, rgba(9, 34, 112, 0.22) 48%, rgba(5, 11, 26, 0) 76%), radial-gradient(56% 48% at 56% 12%, rgba(37, 99, 235, 0.28) 0%, rgba(5, 11, 26, 0) 70%), radial-gradient(60% 52% at 90% 94%, rgba(14, 116, 204, 0.26) 0%, rgba(5, 11, 26, 0) 72%), linear-gradient(132deg, #050B1A 0%, #06122C 42%, #081D52 72%, #051636 100%)',
           },
           subtle: {
             bg: 'rgba(7, 16, 36, 0.56)',
             border: 'rgba(154, 194, 250, 0.16)',
-            blur: 'none',
             shadow:
               'inset 0 1px 2px rgba(2, 6, 23, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.04)',
           },
@@ -614,9 +568,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: 'rgba(7, 15, 34, 0.62)',
             hoverBg: 'rgba(186, 214, 255, 0.15)',
-            activeBg: 'rgba(186, 214, 255, 0.23)',
             border: 'rgba(165, 198, 245, 0.18)',
-            blur: 'none',
             activePillBg:
               'linear-gradient(135deg, rgba(37, 99, 235, 0.46) 0%, rgba(var(--nexus-accent-rgb), 0.28) 74%, rgba(217, 169, 91, 0.18) 100%)',
             activePillBorder: 'rgba(var(--nexus-accent-rgb), 0.56)',
@@ -632,8 +584,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#0D1B36',
             border: 'rgba(182, 214, 255, 0.20)',
             hoverBorder: 'rgba(var(--nexus-accent-rgb), 0.48)',
-            shadow:
-              '0 14px 30px -10px rgba(2, 6, 23, 0.62), inset 0 1px 0 0 rgba(232, 244, 255, 0.10)',
             elevatedShadow:
               '0 18px 38px -10px rgba(2, 6, 23, 0.74), inset 0 1px 0 0 rgba(232, 244, 255, 0.14)',
           },
@@ -642,14 +592,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#F8FAFC',
           textSecondary: '#D8E3F2',
           textMuted: '#B7C6DD',
-          textSubtle: '#92A5C2',
-          textOnPrimary: '#FFFFFF',
           textCode: '#E6EFFB',
 
           royalHex: '#2563EB',
           royalRgb: '37, 99, 235',
           defaultAccentHex: '#38BDF8',
-          defaultAccentRgb: '56, 189, 248',
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
@@ -669,28 +616,24 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
 
           statusSuccess: {
             hex: '#34D399',
-            rgb: '52, 211, 153',
             bg: 'rgba(16, 185, 129, 0.16)',
             text: '#34D399',
             border: 'rgba(52, 211, 153, 0.36)',
           },
           statusWarning: {
             hex: '#FBBF24',
-            rgb: '251, 191, 36',
             bg: 'rgba(245, 158, 11, 0.16)',
             text: '#FBBF24',
             border: 'rgba(251, 191, 36, 0.36)',
           },
           statusDanger: {
             hex: '#FB7185',
-            rgb: '251, 113, 133',
             bg: 'rgba(244, 63, 94, 0.16)',
             text: '#FB7185',
             border: 'rgba(251, 113, 133, 0.36)',
           },
           statusInfo: {
             hex: '#60A5FA',
-            rgb: '96, 165, 250',
             bg: 'rgba(59, 130, 246, 0.16)',
             text: '#93C5FD',
             border: 'rgba(96, 165, 250, 0.36)',
@@ -710,15 +653,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#E4EDF8',
-            canvasSecondary: '#D8E5F5',
-            canvasElevated: '#F6FAFF',
             gradient:
               'radial-gradient(56% 46% at 12% 8%, rgba(37, 99, 235, 0.14), transparent 66%), radial-gradient(48% 42% at 88% 12%, rgba(14, 165, 233, 0.13), transparent 64%), radial-gradient(50% 44% at 50% 96%, rgba(99, 102, 241, 0.09), transparent 70%), linear-gradient(155deg, #E8F0FA 0%, #DCE8F7 52%, #E5EEF9 100%)',
           },
           subtle: {
             bg: 'rgba(225, 236, 249, 0.64)',
             border: 'rgba(15, 23, 42, 0.09)',
-            blur: 'none',
             shadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.05)',
           },
           standard: {
@@ -750,9 +690,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: 'rgba(220, 232, 247, 0.76)',
             hoverBg: 'rgba(15, 23, 42, 0.07)',
-            activeBg: 'rgba(15, 23, 42, 0.12)',
             border: 'rgba(15, 23, 42, 0.10)',
-            blur: 'none',
             activePillBg: 'color-mix(in srgb, var(--nexus-accent) 15%, #ffffff)',
             activePillBorder: 'rgba(37, 99, 235, 0.30)',
             activePillShadow:
@@ -767,8 +705,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#E7EFFA',
             border: 'rgba(15, 23, 42, 0.12)',
             hoverBorder: 'rgba(37, 99, 235, 0.40)',
-            shadow:
-              '0 8px 22px -8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)',
             elevatedShadow:
               '0 14px 32px -10px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05)',
           },
@@ -777,14 +713,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#0B1324',
           textSecondary: '#28364D',
           textMuted: '#3E4F69',
-          textSubtle: '#64748B',
-          textOnPrimary: '#FFFFFF',
           textCode: '#0F172A',
 
           royalHex: '#2563EB',
           royalRgb: '37, 99, 235',
           defaultAccentHex: '#38BDF8',
-          defaultAccentRgb: '56, 189, 248',
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
@@ -804,28 +737,24 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
 
           statusSuccess: {
             hex: '#059669',
-            rgb: '5, 150, 105',
             bg: 'rgba(16, 185, 129, 0.14)',
             text: '#064E3B',
             border: 'rgba(5, 150, 105, 0.34)',
           },
           statusWarning: {
             hex: '#D97706',
-            rgb: '217, 119, 6',
             bg: 'rgba(245, 158, 11, 0.15)',
             text: '#78350F',
             border: 'rgba(217, 119, 6, 0.36)',
           },
           statusDanger: {
             hex: '#E11D48',
-            rgb: '225, 29, 72',
             bg: 'rgba(244, 63, 94, 0.13)',
             text: '#881337',
             border: 'rgba(225, 29, 72, 0.34)',
           },
           statusInfo: {
             hex: '#2563EB',
-            rgb: '37, 99, 235',
             bg: 'rgba(37, 99, 235, 0.11)',
             text: '#1E40AF',
             border: 'rgba(37, 99, 235, 0.28)',
@@ -846,8 +775,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     label: 'Gold Sovereign',
     shortLabel: 'Gold',
     materialBadge: 'Warm and matte',
-    description:
-      'Non-glass architectural matte surfaces with brushed champagne-aurum accents in Dark and warm parchment-bronze precision in Light.',
     appearances: {
       dark: {
         themeId: 'gold',
@@ -856,15 +783,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#0C0A08',
-            canvasSecondary: '#14100C',
-            canvasElevated: '#1C1711',
             gradient:
               'radial-gradient(60% 48% at 14% 8%, rgba(212, 168, 83, 0.13), transparent 66%), radial-gradient(50% 44% at 88% 12%, rgba(180, 130, 46, 0.10), transparent 66%), linear-gradient(160deg, #0C0A08 0%, #14100C 100%)',
           },
           subtle: {
             bg: '#110E09',
             border: 'rgba(218, 182, 110, 0.14)',
-            blur: 'none',
             shadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.42)',
           },
           standard: {
@@ -896,9 +820,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: '#100D09',
             hoverBg: 'rgba(218, 182, 110, 0.13)',
-            activeBg: 'rgba(218, 182, 110, 0.20)',
             border: 'rgba(218, 182, 110, 0.18)',
-            blur: 'none',
             activePillBg:
               'linear-gradient(135deg, rgba(184, 134, 45, 0.30) 0%, rgba(212, 168, 83, 0.20) 100%)',
             activePillBorder: 'rgba(212, 168, 83, 0.48)',
@@ -914,8 +836,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#1A150F',
             border: 'rgba(218, 182, 110, 0.17)',
             hoverBorder: 'rgba(212, 168, 83, 0.46)',
-            shadow:
-              '0 12px 28px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 236, 195, 0.05)',
             elevatedShadow:
               '0 20px 40px -12px rgba(0, 0, 0, 0.82), inset 0 1px 0 0 rgba(255, 236, 195, 0.09)',
           },
@@ -924,14 +844,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#FAF7F0',
           textSecondary: '#D8D0C3',
           textMuted: '#B3A897',
-          textSubtle: '#786E5F',
-          textOnPrimary: '#140F08',
           textCode: '#F3EDE2',
 
           royalHex: '#B8862D',
           royalRgb: '184, 134, 45',
           defaultAccentHex: '#D4A853',
-          defaultAccentRgb: '212, 168, 83',
           useThemeNativeAccentByDefault: true,
 
           ctaGradient:
@@ -951,28 +868,24 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
 
           statusSuccess: {
             hex: '#34D399',
-            rgb: '52, 211, 153',
             bg: 'rgba(16, 185, 129, 0.14)',
             text: '#4ADE80',
             border: 'rgba(52, 211, 153, 0.34)',
           },
           statusWarning: {
             hex: '#FBBF24',
-            rgb: '251, 191, 36',
             bg: 'rgba(245, 158, 11, 0.15)',
             text: '#FCD34D',
             border: 'rgba(251, 191, 36, 0.36)',
           },
           statusDanger: {
             hex: '#FB7185',
-            rgb: '251, 113, 133',
             bg: 'rgba(244, 63, 94, 0.15)',
             text: '#FDA4AF',
             border: 'rgba(251, 113, 133, 0.36)',
           },
           statusInfo: {
             hex: '#D4A853',
-            rgb: '212, 168, 83',
             bg: 'rgba(212, 168, 83, 0.15)',
             text: '#E7C173',
             border: 'rgba(212, 168, 83, 0.34)',
@@ -992,15 +905,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#F5F0E6',
-            canvasSecondary: '#ECE4D4',
-            canvasElevated: '#FDFBF7',
             gradient:
               'radial-gradient(60% 48% at 12% 8%, rgba(180, 128, 34, 0.09), transparent 66%), radial-gradient(48% 42% at 88% 10%, rgba(154, 107, 18, 0.07), transparent 66%), linear-gradient(160deg, #F6F2E9 0%, #EDE5D6 100%)',
           },
           subtle: {
             bg: '#EDE6D7',
             border: 'rgba(68, 50, 20, 0.12)',
-            blur: 'none',
             shadow: 'inset 0 1px 2px rgba(56, 40, 14, 0.05)',
           },
           standard: {
@@ -1031,9 +941,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: '#EFE9DC',
             hoverBg: 'rgba(68, 50, 20, 0.07)',
-            activeBg: 'rgba(68, 50, 20, 0.12)',
             border: 'rgba(68, 50, 20, 0.13)',
-            blur: 'none',
             activePillBg:
               'linear-gradient(135deg, rgba(154, 107, 18, 0.15) 0%, rgba(184, 134, 45, 0.14) 100%)',
             activePillBorder: 'rgba(146, 98, 14, 0.36)',
@@ -1049,8 +957,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#EAE2D2',
             border: 'rgba(68, 50, 20, 0.14)',
             hoverBorder: 'rgba(154, 107, 18, 0.42)',
-            shadow:
-              '0 8px 22px -8px rgba(56, 40, 14, 0.08), 0 1px 2px rgba(56, 40, 14, 0.05)',
             elevatedShadow:
               '0 16px 34px -10px rgba(56, 40, 14, 0.13), 0 2px 6px rgba(56, 40, 14, 0.06)',
           },
@@ -1059,14 +965,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#1B1712',
           textSecondary: '#433B30',
           textMuted: '#665A4A',
-          textSubtle: '#7D705E',
-          textOnPrimary: '#FFFFFF',
           textCode: '#1F1A14',
 
           royalHex: '#8C5E0E',
           royalRgb: '140, 94, 14',
           defaultAccentHex: '#9A6B12',
-          defaultAccentRgb: '154, 107, 18',
           useThemeNativeAccentByDefault: true,
 
           ctaGradient:
@@ -1086,28 +989,24 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
 
           statusSuccess: {
             hex: '#047857',
-            rgb: '4, 120, 87',
             bg: 'rgba(5, 150, 105, 0.12)',
             text: '#064E3B',
             border: 'rgba(5, 150, 105, 0.32)',
           },
           statusWarning: {
             hex: '#B45309',
-            rgb: '180, 83, 9',
             bg: 'rgba(217, 119, 6, 0.13)',
             text: '#78350F',
             border: 'rgba(180, 83, 9, 0.34)',
           },
           statusDanger: {
             hex: '#BE123C',
-            rgb: '190, 18, 60',
             bg: 'rgba(225, 29, 72, 0.11)',
             text: '#881337',
             border: 'rgba(190, 18, 60, 0.32)',
           },
           statusInfo: {
             hex: '#8C5E0E',
-            rgb: '140, 94, 14',
             bg: 'rgba(154, 107, 18, 0.11)',
             text: '#6E4808',
             border: 'rgba(154, 107, 18, 0.28)',
@@ -1127,8 +1026,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     label: 'Apple Classic',
     shortLabel: 'Apple Classic',
     materialBadge: 'Like a Mac app',
-    description:
-      'The look of a Mac app: system greys, the blue of macOS, line icons in the sidebar, the three window buttons, flat cards with hairline borders.',
     appearances: {
       dark: {
         themeId: 'classic',
@@ -1137,11 +1034,9 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#1C1C1E',
-            canvasSecondary: '#161618',
-            canvasElevated: '#232325',
             gradient: 'linear-gradient(180deg, #1C1C1E 0%, #161618 100%)',
           },
-          subtle: { bg: '#202022', border: 'rgba(255, 255, 255, 0.09)', blur: 'none', shadow: 'none' },
+          subtle: { bg: '#202022', border: 'rgba(255, 255, 255, 0.09)', shadow: 'none' },
           standard: {
             bg: '#2A2A2C',
             hoverBg: '#313133',
@@ -1162,9 +1057,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: 'rgba(255, 255, 255, 0.1)',
             hoverBg: 'rgba(255, 255, 255, 0.07)',
-            activeBg: 'rgba(255, 255, 255, 0.12)',
             border: 'rgba(255, 255, 255, 0.08)',
-            blur: 'none',
             activePillBg: '#3A3A3C',
             activePillBorder: 'rgba(255, 255, 255, 0.08)',
             activePillShadow: '0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.09)',
@@ -1178,7 +1071,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#222224',
             border: 'rgba(255, 255, 255, 0.09)',
             hoverBorder: 'rgba(10, 132, 255, 0.55)',
-            shadow: '0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px -12px rgba(0, 0, 0, 0.55)',
             elevatedShadow: '0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 30px -12px rgba(0, 0, 0, 0.6)',
           },
         },
@@ -1186,14 +1078,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#F5F5F7',
           textSecondary: '#C7C7CC',
           textMuted: '#B4B4BA',
-          textSubtle: '#636366',
-          textOnPrimary: '#FFFFFF',
           textCode: '#F2F2F7',
 
           royalHex: '#0A84FF',
           royalRgb: '10, 132, 255',
           defaultAccentHex: '#0A84FF',
-          defaultAccentRgb: '10, 132, 255',
           useThemeNativeAccentByDefault: true,
 
           ctaGradient: 'linear-gradient(180deg, #0974DF 0%, #0872DB 100%)',
@@ -1209,10 +1098,10 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           accentPillText: '#409CFF',
           accentPillBorder: 'rgba(10, 132, 255, 0)',
 
-          statusSuccess: { hex: '#30D158', rgb: '48, 209, 88', bg: 'rgba(48, 209, 88, 0.14)', text: '#30D158', border: 'rgba(48, 209, 88, 0.34)' },
-          statusWarning: { hex: '#FF9F0A', rgb: '255, 159, 10', bg: 'rgba(255, 159, 10, 0.14)', text: '#FFB340', border: 'rgba(255, 159, 10, 0.34)' },
-          statusDanger: { hex: '#FF453A', rgb: '255, 69, 58', bg: 'rgba(255, 69, 58, 0.14)', text: '#FF6961', border: 'rgba(255, 69, 58, 0.34)' },
-          statusInfo: { hex: '#0A84FF', rgb: '10, 132, 255', bg: 'rgba(10, 132, 255, 0.14)', text: '#409CFF', border: 'rgba(10, 132, 255, 0.34)' },
+          statusSuccess: { hex: '#30D158', bg: 'rgba(48, 209, 88, 0.14)', text: '#30D158', border: 'rgba(48, 209, 88, 0.34)' },
+          statusWarning: { hex: '#FF9F0A', bg: 'rgba(255, 159, 10, 0.14)', text: '#FFB340', border: 'rgba(255, 159, 10, 0.34)' },
+          statusDanger: { hex: '#FF453A', bg: 'rgba(255, 69, 58, 0.14)', text: '#FF6961', border: 'rgba(255, 69, 58, 0.34)' },
+          statusInfo: { hex: '#0A84FF', bg: 'rgba(10, 132, 255, 0.14)', text: '#409CFF', border: 'rgba(10, 132, 255, 0.34)' },
 
           chartGrid: 'rgba(255, 255, 255, 0.07)',
           chartAxis: '#8E8E93',
@@ -1228,11 +1117,9 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         materials: {
           ambient: {
             canvasBase: '#F5F5F7',
-            canvasSecondary: '#EFEFF2',
-            canvasElevated: '#FFFFFF',
             gradient: 'linear-gradient(180deg, #F5F5F7 0%, #EFEFF2 100%)',
           },
-          subtle: { bg: '#F0F0F3', border: 'rgba(0, 0, 0, 0.08)', blur: 'none', shadow: 'none' },
+          subtle: { bg: '#F0F0F3', border: 'rgba(0, 0, 0, 0.08)', shadow: 'none' },
           standard: {
             bg: '#FFFFFF',
             hoverBg: '#FAFAFC',
@@ -1253,9 +1140,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           interactive: {
             bg: 'rgba(0, 0, 0, 0.07)',
             hoverBg: 'rgba(0, 0, 0, 0.045)',
-            activeBg: 'rgba(0, 0, 0, 0.08)',
             border: 'rgba(0, 0, 0, 0.05)',
-            blur: 'none',
             activePillBg: '#E5E5EA', // on white cards; the pill of a bar is white by itself (shell.css)
             activePillBorder: 'rgba(0, 0, 0, 0.05)',
             activePillShadow: '0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08)',
@@ -1269,7 +1154,6 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             codeHeaderBg: '#EBEBEF',
             border: 'rgba(0, 0, 0, 0.08)',
             hoverBorder: 'rgba(0, 122, 255, 0.45)',
-            shadow: '0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.12)',
             elevatedShadow: '0 2px 4px rgba(0, 0, 0, 0.06), 0 10px 26px -10px rgba(0, 0, 0, 0.16)',
           },
         },
@@ -1277,14 +1161,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           textPrimary: '#1D1D1F',
           textSecondary: '#3A3A3C',
           textMuted: '#5C5C61',
-          textSubtle: '#AEAEB2',
-          textOnPrimary: '#FFFFFF',
           textCode: '#1D1D1F',
 
           royalHex: '#007AFF',
           royalRgb: '0, 122, 255',
           defaultAccentHex: '#007AFF',
-          defaultAccentRgb: '0, 122, 255',
           useThemeNativeAccentByDefault: true,
 
           // White text on it reads at 4.6:1 (the blue of the accent gives 4.0).
@@ -1301,10 +1182,10 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           accentPillText: '#0062CC',
           accentPillBorder: 'rgba(0, 122, 255, 0)',
 
-          statusSuccess: { hex: '#28A745', rgb: '40, 167, 69', bg: 'rgba(40, 167, 69, 0.1)', text: '#177032', border: 'rgba(40, 167, 69, 0.28)' },
-          statusWarning: { hex: '#FF9500', rgb: '255, 149, 0', bg: 'rgba(255, 149, 0, 0.1)', text: '#8F5400', border: 'rgba(255, 149, 0, 0.28)' },
-          statusDanger: { hex: '#FF3B30', rgb: '255, 59, 48', bg: 'rgba(255, 59, 48, 0.1)', text: '#D70015', border: 'rgba(255, 59, 48, 0.28)' },
-          statusInfo: { hex: '#007AFF', rgb: '0, 122, 255', bg: 'rgba(0, 122, 255, 0.1)', text: '#0062CC', border: 'rgba(0, 122, 255, 0.28)' },
+          statusSuccess: { hex: '#28A745', bg: 'rgba(40, 167, 69, 0.1)', text: '#177032', border: 'rgba(40, 167, 69, 0.28)' },
+          statusWarning: { hex: '#FF9500', bg: 'rgba(255, 149, 0, 0.1)', text: '#8F5400', border: 'rgba(255, 149, 0, 0.28)' },
+          statusDanger: { hex: '#FF3B30', bg: 'rgba(255, 59, 48, 0.1)', text: '#D70015', border: 'rgba(255, 59, 48, 0.28)' },
+          statusInfo: { hex: '#007AFF', bg: 'rgba(0, 122, 255, 0.1)', text: '#0062CC', border: 'rgba(0, 122, 255, 0.28)' },
 
           chartGrid: 'rgba(0, 0, 0, 0.07)',
           chartAxis: '#6E6E73',
@@ -1412,16 +1293,11 @@ export function resolveThemeVariables(
 
     // Role 1: Ambient Canvas
     '--bg-base': m.ambient.canvasBase,
-    '--bg-secondary': m.ambient.canvasSecondary,
-    '--bg-elevated': m.ambient.canvasElevated,
-    '--canvas-bg': m.ambient.canvasBase,
-    '--canvas-secondary': m.ambient.canvasSecondary,
     '--mat-ambient-gradient': m.ambient.gradient,
 
     // Role 2: Subtle Surface
     '--mat-subtle-bg': m.subtle.bg,
     '--mat-subtle-border': m.subtle.border,
-    '--mat-subtle-blur': m.subtle.blur,
     '--mat-subtle-shadow': m.subtle.shadow,
 
     // Role 3: Standard Card Surface
@@ -1449,9 +1325,7 @@ export function resolveThemeVariables(
     // Role 6: Interactive Controls & Segmented Strips
     '--mat-interactive-bg': m.interactive.bg,
     '--mat-interactive-hover-bg': m.interactive.hoverBg,
-    '--mat-interactive-active-bg': m.interactive.activeBg,
     '--mat-interactive-border': m.interactive.border,
-    '--mat-interactive-blur': m.interactive.blur,
     '--mat-active-pill-bg': m.interactive.activePillBg,
     '--mat-active-pill-border': m.interactive.activePillBorder,
     '--mat-active-pill-shadow': m.interactive.activePillShadow,
@@ -1465,25 +1339,17 @@ export function resolveThemeVariables(
     '--surface-code-header': m.solidFallback.codeHeaderBg,
     '--solid-card-border': m.solidFallback.border,
     '--solid-card-hover-border': m.solidFallback.hoverBorder,
-    '--solid-shadow': m.solidFallback.shadow,
     '--solid-shadow-elevated': m.solidFallback.elevatedShadow,
 
     // Legacy & Shared Token Aliases (Zero Stale Token Leakage)
-    '--glass-surface': m.elevated.bg,
-    '--glass-surface-hover': m.standard.hoverBg,
-    '--glass-subtle': m.interactive.bg,
-    '--glass-track': m.interactive.hoverBg,
     '--glass-border': m.elevated.border,
     '--glass-border-strong': m.floating.border,
-    '--glass-shadow': m.elevated.shadow,
     '--border-subtle': m.subtle.border,
 
     // Typography Hierarchy
     '--text-primary': s.textPrimary,
     '--text-secondary': s.textSecondary,
     '--text-muted': s.textMuted,
-    '--text-subtle': s.textSubtle,
-    '--text-on-primary': s.textOnPrimary,
     '--text-code': s.textCode,
 
     // Primary & Tinted Actions
@@ -1519,28 +1385,21 @@ export function resolveThemeVariables(
 
     // Semantic Status Tokens
     '--tone-emerald': s.statusSuccess.hex,
-    '--tone-emerald-rgb': s.statusSuccess.rgb,
     '--status-success-bg': s.statusSuccess.bg,
     '--status-success-text': s.statusSuccess.text,
     '--status-success-border': s.statusSuccess.border,
 
     '--tone-amber': s.statusWarning.hex,
-    '--tone-amber-rgb': s.statusWarning.rgb,
     '--status-warning-bg': s.statusWarning.bg,
     '--status-warning-text': s.statusWarning.text,
     '--status-warning-border': s.statusWarning.border,
 
     '--tone-rose': s.statusDanger.hex,
-    '--tone-rose-rgb': s.statusDanger.rgb,
     '--status-danger-bg': s.statusDanger.bg,
     '--status-danger-text': s.statusDanger.text,
     '--status-danger-border': s.statusDanger.border,
 
     '--tone-indigo': s.statusInfo.hex,
-    '--tone-indigo-rgb': s.statusInfo.rgb,
-    '--status-info-bg': s.statusInfo.bg,
-    '--status-info-text': s.statusInfo.text,
-    '--status-info-border': s.statusInfo.border,
 
     // Charts & Scrollbars
     '--viz-cpu': viz.cpu,

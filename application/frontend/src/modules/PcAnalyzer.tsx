@@ -79,12 +79,15 @@ export const PcAnalyzer: React.FC<{
   const save = async (format: 'html' | 'json') => {
     if (saving.current) return;
     saving.current = true;
+    // Asking Windows about every part can take some seconds, and the menu has gone.
+    const slow = window.setTimeout(() => notify('Writing down what is inside', 'info'), 600);
     try {
       const r = await nexusRpc<DnaReportExportResult>('analyzer_export_dna_report', { format, show: true });
       notify(`Saved as ${r.filename}`, 'success');
     } catch (e: unknown) {
       notify(said(e, 'The report could not be saved.'), 'error');
     } finally {
+      window.clearTimeout(slow);
       saving.current = false;
     }
   };

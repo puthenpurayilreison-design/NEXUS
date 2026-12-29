@@ -410,9 +410,6 @@ pub struct PhotoDesk {
     job: Arc<Mutex<Job>>,
     stop: Arc<AtomicBool>,
 }
-fn poisoned<T>(_: T) -> NexusError {
-    NexusError::Internal("The photo desk is stuck.".into())
-}
 /// What is shown while one works: larger than most windows, small enough to move at once.
 const SHOWN: u32 = 2048;
 /// A copy only to look at: written at once, without the search for the smallest file.
@@ -483,7 +480,7 @@ impl PhotoDesk {
             return Err(NexusError::Validation("Choose JPG, PNG, WebP, AVIF or TIFF.".into()));
         }
         {
-            let mut j = self.job.lock().map_err(poisoned)?;
+            let mut j = self.job.lock().unwrap_or_else(|p| p.into_inner());
             if j.running {
                 return Err(NexusError::Validation("NEXUS is still saving the photos before.".into()));
             }

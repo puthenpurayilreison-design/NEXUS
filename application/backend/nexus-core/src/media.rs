@@ -726,7 +726,7 @@ async fn ytdlp_json(
         let stderr = String::from_utf8_lossy(&out.stderr);
         if stderr.to_lowercase().contains("drm") {
             return Err(NexusError::MediaRestricted(
-                "This media is DRM-protected. NEXUS strictly respects DRM and never bypasses content protection.".into(),
+                "This video is protected against copying (DRM), and NEXUS never goes around that.".into(),
             ));
         }
         return Err(NexusError::Network(jobs::short_extractor_error(&stderr)));
@@ -853,7 +853,7 @@ async fn inspect_tiktok_public_api(
         .await?;
     if !resp.status().is_success() {
         return Err(NexusError::Network(format!(
-            "TikTok public endpoint returned HTTP {}",
+            "TikTok answered HTTP {}.",
             resp.status()
         )));
     }
@@ -867,7 +867,7 @@ async fn inspect_tiktok_public_api(
     }
     let data = val
         .get("data")
-        .ok_or_else(|| NexusError::Network("Missing TikTok media payload.".into()))?;
+        .ok_or_else(|| NexusError::Network("TikTok sent no video for this link.".into()))?;
 
     let title = data
         .get("title")
@@ -1029,7 +1029,7 @@ async fn inspect_x_public_api(
     }
 
     let status_id = extract_x_status_id(&resolved_url)
-        .ok_or_else(|| NexusError::Validation("Could not parse X status ID.".into()))?;
+        .ok_or_else(|| NexusError::Validation("This is not the link of a post on X.".into()))?;
 
     let fx_url = format!("https://api.fxtwitter.com/i/status/{}", status_id);
     let resp = client
@@ -1040,7 +1040,7 @@ async fn inspect_x_public_api(
 
     if !resp.status().is_success() {
         return Err(NexusError::Network(format!(
-            "X syndication endpoint returned HTTP {}",
+            "X answered HTTP {}.",
             resp.status()
         )));
     }
@@ -1739,7 +1739,7 @@ async fn inspect_opengraph_platform(
         let text = resp.text().await.unwrap_or_default();
         if contains_drm_signature(&text) {
             return Err(NexusError::MediaRestricted(
-                "Detected DRM-protected DASH manifest (<ContentProtection>). NEXUS never bypasses DRM.".into(),
+                "This video is protected against copying (DRM), and NEXUS never goes around that.".into(),
             ));
         }
     }
@@ -1922,7 +1922,7 @@ async fn inspect_opengraph_platform(
     }
     if page_has_drm {
         return Err(NexusError::MediaRestricted(
-            "Page declares DRM content protection. NEXUS does not bypass DRM.".into(),
+            "This video is protected against copying (DRM), and NEXUS never goes around that.".into(),
         ));
     }
 
@@ -2494,7 +2494,7 @@ pub(crate) fn probe_media_file(path: &Path) -> Result<Option<String>, String> {
             }
         }
         Ok(_) => Err("ffprobe reported the file is not valid media".into()),
-        Err(e) => Err(format!("ffprobe failed to run: {}", e)),
+        Err(e) => Err(format!("FFprobe could not be started: {}", e)),
     }
 }
 

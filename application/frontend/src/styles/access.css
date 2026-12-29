@@ -6,9 +6,8 @@
 /* Less transparency: the same places, in one full colour. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --mat-subtle-blur: none !important; --mat-standard-blur: none !important; --mat-elevated-blur: none !important; --mat-floating-blur: none !important; --mat-interactive-blur: none !important;
+    --mat-standard-blur: none !important; --mat-elevated-blur: none !important; --mat-floating-blur: none !important;
     --mat-elevated-bg: var(--solid-card-elevated) !important; --mat-floating-bg: var(--solid-card-elevated) !important; --mat-standard-bg: var(--solid-card-bg) !important;
-    --glass-surface: var(--solid-card-elevated) !important; --glass-surface-hover: var(--solid-card-elevated) !important;
   }
   *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   /* The hero lens is said with !important in buttons.css, so it is taken
@@ -32,7 +31,7 @@
 /* More contrast: quiet text becomes text, hairlines become lines. */
 @media (prefers-contrast: more) {
   :root {
-    --text-muted: var(--text-primary) !important; --text-secondary: var(--text-primary) !important; --text-subtle: var(--text-primary) !important;
+    --text-muted: var(--text-primary) !important; --text-secondary: var(--text-primary) !important;
     --border-subtle: color-mix(in srgb, var(--text-primary) 55%, transparent) !important; --glass-border: color-mix(in srgb, var(--text-primary) 55%, transparent) !important; --solid-card-border: color-mix(in srgb, var(--text-primary) 60%, transparent) !important;
   }
   :is(button, a, input, select, textarea, [role='button']):focus-visible { outline-width: 3px !important; }
@@ -42,5 +41,17 @@
 @media (forced-colors: active) {
   :is(.nx-card, .hw-card, .nx-menu, [role='dialog']) { border: 1px solid CanvasText; }
   html :is([data-g='full'], [data-g='thin'])[data-g][data-g] { border: 1px solid ButtonText !important; }
-  :is([aria-pressed='true'], [aria-current], [aria-checked='true'], [aria-selected='true']) { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is([aria-pressed='true'], [aria-current]:not([aria-current='false']), [aria-checked='true'], [aria-selected='true']) { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* In a bar the glass drop lies over that edge: the drop itself is in the colour of Windows for what is chosen. */
+  html .liquid-segmented-strip.liquid-segmented-strip > .liquid-active-pill { forced-color-adjust: none; background: Highlight !important; box-shadow: none !important; }
+  html .liquid-segmented-strip [role='tab'][aria-selected='true'] { forced-color-adjust: none; color: HighlightText !important; outline: none; }
+  /* What is only a colour keeps it: a swatch, the sign of a state, the part of a bar that is full, a slider. */
+  :is(i, em, b, u):empty, :is(.st-dots > *, .st-mini, .hs-tints button, .hs-backs button, .iw-swatches button, .iw-backdrops button, .pw-inks button, input[type='color'], input[type='range'], .sea-tide) { forced-color-adjust: none; }
+  /* A switch: an empty road with a dark knob, or a full one. */
+  :is(.nx-switch, .rw-switch > i, .hs-switch > i) { forced-color-adjust: none; background: Canvas !important; outline: 1px solid ButtonText; outline-offset: -1px; box-shadow: none !important; }
+  .nx-switch > span, .rw-switch > i::after, .hs-switch > i::after { background: ButtonText !important; box-shadow: none !important; }
+  :is(.nx-switch[aria-checked='true'], .rw-switch > input:checked + i, .hs-switch[aria-checked='true'] > i) { background: Highlight !important; }
+  .nx-switch[aria-checked='true'] > span, .rw-switch > input:checked + i::after, .hs-switch[aria-checked='true'] > i::after { background: HighlightText !important; }
+  /* The lights behind the page are a decoration: there the page is one plain colour. */
+  .gl-lights { display: none; }
 }

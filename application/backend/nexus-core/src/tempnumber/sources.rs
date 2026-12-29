@@ -315,11 +315,11 @@ impl PublicSmsSource for SmstomeSource {
             let url = format!("{base}/api/countries");
             let body = get_text(http, &url).await?;
             let parsed: serde_json::Value = serde_json::from_str(&body)
-                .map_err(|e| SourceFailure::parse(format!("countries JSON malformed: {e}")))?;
+                .map_err(|e| SourceFailure::parse(format!("its list of countries cannot be read: {e}")))?;
             let rows = parsed
                 .get("data")
                 .and_then(|v| v.as_array())
-                .ok_or_else(|| SourceFailure::parse("countries JSON missing data[]"))?;
+                .ok_or_else(|| SourceFailure::parse("its list of countries cannot be read"))?;
             let mut out = Vec::new();
             for row in rows {
                 let code = row
@@ -361,7 +361,7 @@ impl PublicSmsSource for SmstomeSource {
             }
             if out.is_empty() {
                 return Err(SourceFailure::parse(
-                    "countries JSON contained zero usable rows",
+                    "its list of countries is empty",
                 ));
             }
             Ok(out)

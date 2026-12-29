@@ -118,7 +118,7 @@ class Machine {
     v.onerror = () => {
       if (turn !== this.turn) return;
       v.onerror = null;
-      void fetch(url).then(async (r) => { const said = r.ok ? '' : await r.text(); void r.body?.cancel(); if (turn === this.turn) { this.empty(); this.say({ status: 'error', failure: { kind: 'unsupported', transient: false, detail: said.slice(0, 200) || undefined } }); } }).catch(() => this.say({ status: 'error', failure: { kind: 'network', transient: true } }));
+      void fetch(url).then(async (r) => { const said = r.ok ? '' : await r.text(); void r.body?.cancel(); if (turn === this.turn) { this.empty(); this.say({ status: 'error', failure: { kind: 'unsupported', transient: false, said: said.slice(0, 200) || undefined } }); } }).catch(() => this.say({ status: 'error', failure: { kind: 'network', transient: true } }));
     };
     v.src = url;
     void v.play().catch(() => undefined);
@@ -176,7 +176,6 @@ class Machine {
         return;
       }
       const f = classifyHlsError(String(d.details), (d as { response?: { code?: number } }).response?.code);
-      f.detail = String(d.details);
       this.broke(f, attempt);
     });
   }

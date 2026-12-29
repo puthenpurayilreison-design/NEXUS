@@ -921,7 +921,7 @@ impl ProviderRegistry {
         }
 
         Err(NexusError::Network(format!(
-            "All temporary email providers failed to provision a verified mailbox ({})",
+            "No service gives an address now. Try again in a moment. ({})",
             errors.join("; ")
         )))
     }
@@ -1198,7 +1198,7 @@ impl ProviderRegistry {
                 .decode(&cleaned)
                 .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(&cleaned))
                 .map_err(|e| {
-                    NexusError::Validation(format!("Invalid attachment encoding: {}", e))
+                    NexusError::Validation(format!("This attachment arrived damaged: {}", e))
                 })?;
             if decoded.len() > MAX_ATTACHMENT_DOWNLOAD_BYTES {
                 return Err(NexusError::Validation(
@@ -1209,7 +1209,7 @@ impl ProviderRegistry {
         }
         let Some(dl_url) = &desc.download_url else {
             return Err(NexusError::NotFound(
-                "Attachment has no downloadable source URL.".into(),
+                "This attachment cannot be fetched any more.".into(),
             ));
         };
 
@@ -1253,7 +1253,7 @@ impl ProviderRegistry {
                         })?;
                     if !retry.status().is_success() {
                         return Err(NexusError::Network(format!(
-                            "Attachment download returned HTTP {}",
+                            "The attachment did not arrive (HTTP {}).",
                             retry.status()
                         )));
                     }
@@ -1261,7 +1261,7 @@ impl ProviderRegistry {
                 }
                 if !resp.status().is_success() {
                     return Err(NexusError::Network(format!(
-                        "Attachment download returned HTTP {}",
+                        "The attachment did not arrive (HTTP {}).",
                         resp.status()
                     )));
                 }
@@ -1979,14 +1979,14 @@ impl ProviderRegistry {
             .await
             .map_err(|e| {
                 NexusError::Network(format!(
-                    "DropMail token endpoint failed: {}",
+                    "DropMail did not answer: {}",
                     crate::error::net(&e)
                 ))
             })?;
 
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
-                "DropMail token endpoint returned HTTP {}",
+                "DropMail answered HTTP {}.",
                 resp.status()
             )));
         }
@@ -2214,7 +2214,7 @@ impl ProviderRegistry {
 
         let (local, dom) = address
             .split_once('@')
-            .ok_or_else(|| NexusError::Network("Malformed DropMail address".into()))?;
+            .ok_or_else(|| NexusError::Network("DropMail sent an address that is not one.".into()))?;
 
         Ok(ProvisionedMailbox {
             address: address.clone(),
@@ -2254,7 +2254,7 @@ impl ProviderRegistry {
         let new_sid = new_sess
             .pointer("/data/introduceSession/id")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| NexusError::Network("Failed to open recovery DropMail session".into()))?
+            .ok_or_else(|| NexusError::Network("DropMail did not open this address again.".into()))?
             .to_string();
 
         let restored = self
@@ -2634,7 +2634,7 @@ impl ProviderRegistry {
             .to_ascii_lowercase();
         let (local, dom) = verified_address
             .split_once('@')
-            .ok_or_else(|| NexusError::Network("Malformed Guerrilla email_addr".into()))?;
+            .ok_or_else(|| NexusError::Network("Guerrilla Mail sent an address that is not one.".into()))?;
 
         Ok(ProvisionedMailbox {
             address: verified_address.clone(),
@@ -3202,7 +3202,7 @@ impl ProviderRegistry {
             )));
         }
         let data: Value = resp.json().await.map_err(|e| {
-            NexusError::Network(format!("Temp-Mail.io malformed create JSON: {}", e))
+            NexusError::Network(format!("Temp-Mail.io gave no address: {}.", crate::error::net(&e)))
         })?;
         let address = data
             .get("email")
@@ -3217,7 +3217,7 @@ impl ProviderRegistry {
             .to_string();
         let (local, dom) = address
             .split_once('@')
-            .ok_or_else(|| NexusError::Network("Malformed Temp-Mail.io address".into()))?;
+            .ok_or_else(|| NexusError::Network("Temp-Mail.io sent an address that is not one.".into()))?;
 
         Ok(ProvisionedMailbox {
             address: address.clone(),
@@ -3445,7 +3445,7 @@ impl ProviderRegistry {
         let data: Value = resp.json().await?;
         if data.get("result").and_then(|v| v.as_bool()) != Some(true) {
             return Err(NexusError::Network(
-                "TempMail.plus listing endpoint returned an unexpected envelope".into(),
+                "TempMail.plus sent a list NEXUS cannot read.".into(),
             ));
         }
 
@@ -3682,7 +3682,7 @@ impl ProviderRegistry {
             )));
         }
         let data: Value = resp.json().await.map_err(|e| {
-            NexusError::Network(format!("TempMail.lol malformed create JSON: {}", e))
+            NexusError::Network(format!("TempMail.lol gave no address: {}.", crate::error::net(&e)))
         })?;
         let address = data
             .get("address")
@@ -3697,7 +3697,7 @@ impl ProviderRegistry {
             .to_string();
         let (local, dom) = address
             .split_once('@')
-            .ok_or_else(|| NexusError::Network("Malformed TempMail.lol address".into()))?;
+            .ok_or_else(|| NexusError::Network("TempMail.lol sent an address that is not one.".into()))?;
 
         Ok(ProvisionedMailbox {
             address: address.clone(),
@@ -3836,10 +3836,10 @@ pub fn resolve_pinned_provider_url(
     let resolved =
         if raw_download_url.starts_with("http://") || raw_download_url.starts_with("https://") {
             Url::parse(raw_download_url)
-                .map_err(|_| NexusError::Validation("Malformed attachment download URL.".into()))?
+                .map_err(|_| NexusError::Validation("This attachment has no address to fetch it from.".into()))?
         } else {
             base.join(raw_download_url)
-                .map_err(|_| NexusError::Validation("Malformed relative attachment path.".into()))?
+                .map_err(|_| NexusError::Validation("This attachment has no address to fetch it from.".into()))?
         };
 
     if resolved.scheme() != base.scheme()

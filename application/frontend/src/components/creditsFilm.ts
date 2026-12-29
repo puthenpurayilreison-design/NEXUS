@@ -5,7 +5,8 @@
  *
  * A passage is never cut: asking for another part mid-flight keeps every part that is still leaving on the stage
  * (they hand over in a stack, oldest first), and asking again for a part that is still leaving brings that very
- * section back instead of mounting a fresh one. Closing only holds the clock while the picture fades; opening
+ * section back instead of mounting a fresh one. A part goes when its section says that its fade is over (`gone`),
+ * not when the clock says so: on a slow computer the fade begins later than the clock. Closing only holds the clock while the picture fades; opening
  * again before the fade is done goes on from the same moment, opening after it starts the film anew.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,12 +16,12 @@ export const ACTS = ['name', 'pair', 'assistants', 'cast'] as const;
 export type Act = (typeof ACTS)[number];
 /** How long each part stays, in milliseconds; the last one stays for good. */
 export const LASTS: Record<Act, number> = { name: 6200, pair: 8500, assistants: 9000, cast: 0 };
-/** What leaves is gone after this (its fading takes 900 of it, see credits.css). */
-export const LEAVING = 950;
+/** What leaves says when it is gone (its fading takes 900 ms, see credits.css); after this it goes even if it never said it. */
+const LOST = 4000;
 /** The opening waits for the 3D this long at most, then begins with the standing picture. */
 const PATIENCE = 2600;
 
-/** A part on its way out. `age` is how far its leaving has got, in film time; `skip` where in its fade it began. */
+/** A part on its way out. `age` is for how long, in film time. */
 export interface Leaving {
   act: Act;
   /** the part it was reached from: when its words light up depends on that */
@@ -28,7 +29,6 @@ export interface Leaving {
   /** the key its section was mounted with, so it can be brought back as itself */
   key: number;
   age: number;
-  skip: number;
   /** the way it arrived, kept so its entrances never flip mid-flight */
   dir: number;
   /** the way it is leaving */
@@ -48,8 +48,8 @@ interface At {
   key: number;
   /** which way the film is travelling: 1 forwards, -1 back, 0 a part asked for again where it stands */
   way: 1 | -1 | 0;
-  /** how far the present part had got on its way out when it was called back, or null if it never left */
-  back: number | null;
+  /** the present part was called back while it was still leaving */
+  back: boolean;
   /** the way the present part arrived */
   dir: number;
   /** the way it was leaving when it was called back */
@@ -64,9 +64,11 @@ export interface Film {
   round: number;
   key: number;
   way: 1 | -1 | 0;
-  back: number | null;
+  back: boolean;
   dir: number;
   out: number;
+  /** the fade of a part is over: it leaves the stage */
+  gone: (key: number) => void;
   /** nothing moves now */
   held: boolean;
   /** the user pressed pause */
@@ -84,7 +86,7 @@ export interface Film {
 }
 
 export function useFilm(open: boolean, still: boolean): Film {
-  const [at, setAt] = useState<At>({ act: 'name', from: 'name', came: 'name', leaving: [], round: 0, key: 0, way: 1, back: null, dir: 1, out: 1 });
+  const [at, setAt] = useState<At>({ act: 'name', from: 'name', came: 'name', leaving: [], round: 0, key: 0, way: 1, back: false, dir: 1, out: 1 });
   const [holds, setHolds] = useState<readonly string[]>([]);
   const clock = useRef({ began: 0, stopped: 0 as number | null });
   /** shut, showing, or fading out: opening during the fade resumes, opening after it restarts */
@@ -110,23 +112,17 @@ export function useFilm(open: boolean, still: boolean): Film {
     const way = (act === x.act ? 0 : x.act === 'cast' && act === 'name' ? 1 : Math.sign(to - from)) as 1 | -1 | 0;
     // Everything still leaving is that much older; nothing is thrown off the stage early.
     let leaving = x.leaving.map((e) => ({ ...e, age: e.age + gone }));
-    // A part called back while it is still leaving returns as itself, from as far out as it had got.
+    // A part called back while it is still leaving returns as itself; its section goes on from as far out as it had got.
     const back = leaving.find((e) => e.act === act);
     if (back) leaving = leaving.filter((e) => e !== back);
-    if (act !== x.act) {
-      // A part that was on its way back in leaves from where it had got to, not from the start of its fade.
-      const skip = x.back === null ? 0 : Math.max(0, Math.min(x.back, LEAVING - 50) - gone);
-      leaving = [...leaving, { act: x.act, came: x.came, key: x.key, age: skip, skip, dir: x.dir, out: way }].slice(-3);
-    }
-    setAt({ act, from: x.act, came: back ? back.came : x.act, leaving, round: x.round + 1, key: back ? back.key : x.round + 1, way, back: back ? Math.min(back.age, LEAVING - 50) : null, dir: back ? back.dir : way, out: back ? back.out : way });
+    if (act !== x.act) leaving = [...leaving, { act: x.act, came: x.came, key: x.key, age: 0, dir: x.dir, out: way }].slice(-3);
+    setAt({ act, from: x.act, came: back ? back.came : x.act, leaving, round: x.round + 1, key: back ? back.key : x.round + 1, way, back: Boolean(back), dir: back ? back.dir : way, out: back ? back.out : way });
     // Asking for another part means wanting to see it move.
     setHolds((h) => h.filter((y) => y !== 'paused'));
   }, [time]);
   // A new part and its second zero arrive together: with the clock set back a picture earlier, the old part jumped to its start.
   useLayoutEffect(() => {
-    const c = clock.current, t = performance.now();
-    c.began = t;
-    if (c.stopped !== null) c.stopped = t;
+    clock.current.began = clock.current.stopped = performance.now();
   }, [at.round]);
   const step = useCallback((by: number) => {
     const i = ACTS.indexOf(now.current.act), to = Math.min(ACTS.length - 1, Math.max(0, i + by));
@@ -138,13 +134,20 @@ export function useFilm(open: boolean, still: boolean): Film {
   // and this would never run to start the clock again: time() would stand at zero for the whole film, the leaving
   // parts would never grow old enough to go, and they would pile up to four. The round changes on every fresh
   // start (and every part asked for), so it asks again here too.
-  useEffect(() => {
+  // It goes on with the next picture, as the animations of the words do: on a slow computer that is half a second
+  // later, and the flight began with a jump.
+  useLayoutEffect(() => {
     const c = clock.current;
-    if (held && c.stopped === null) c.stopped = performance.now();
-    else if (!held && c.stopped !== null) {
-      c.began += performance.now() - c.stopped;
-      c.stopped = null;
+    if (held) {
+      if (c.stopped === null) c.stopped = performance.now();
+      return undefined;
     }
+    const frame = requestAnimationFrame((t) => {
+      if (c.stopped === null) return;
+      c.began += t - c.stopped;
+      c.stopped = null;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [held, at.round]);
 
   useEffect(() => {
@@ -162,7 +165,7 @@ export function useFilm(open: boolean, still: boolean): Film {
     if (fresh) {
       const t = performance.now();
       clock.current = { began: t, stopped: t };
-      setAt((x) => ({ act: still ? 'cast' : 'name', from: still ? 'cast' : 'name', came: still ? 'cast' : 'name', leaving: [], round: x.round + 1, key: x.round + 1, way: 1, back: null, dir: 1, out: 1 }));
+      setAt((x) => ({ act: still ? 'cast' : 'name', from: still ? 'cast' : 'name', came: still ? 'cast' : 'name', leaving: [], round: x.round + 1, key: x.round + 1, way: 1, back: false, dir: 1, out: 1 }));
       setHolds(still ? [] : document.hidden ? ['loading', 'hidden'] : ['loading']);
     } else {
       // Opened again while it was fading out: the same part, the same moment, the fade turned around.
@@ -182,20 +185,23 @@ export function useFilm(open: boolean, still: boolean): Film {
   useEffect(() => {
     const ms = LASTS[at.act];
     if (!open || still || held || !ms) return undefined;
-    const t = window.setTimeout(() => {
-      const next = ACTS[ACTS.indexOf(at.act) + 1];
-      if (next) show(next);
-    }, Math.max(0, ms - time() * 1000));
+    let t = 0;
+    const look = () => {
+      const left = ms - time() * 1000, next = ACTS[ACTS.indexOf(at.act) + 1];
+      if (left > 4) t = window.setTimeout(look, left);
+      else if (next) show(next);
+    };
+    look();
     return () => window.clearTimeout(t);
   }, [open, still, held, at.act, at.round, show, time]);
-  // What has finished leaving goes, by the film's clock: held, it waits; going on, only what is left of its fade.
+  const gone = useCallback((key: number) => setAt((x) => (x.leaving.some((e) => e.key === key) ? { ...x, leaving: x.leaving.filter((e) => e.key !== key) } : x)), []);
+  // One that never says that it is gone (its section could not be drawn) does not stay for ever.
   useEffect(() => {
     if (!open || held || !at.leaving.length) return undefined;
-    const wait = Math.min(...at.leaving.map((e) => LEAVING - e.age)) - time() * 1000;
     const t = window.setTimeout(() => {
-      const gone = time() * 1000;
-      setAt((x) => ({ ...x, leaving: x.leaving.filter((e) => e.age + gone < LEAVING) }));
-    }, Math.max(0, wait));
+      const past = time() * 1000;
+      setAt((x) => ({ ...x, leaving: x.leaving.filter((e) => e.age + past < LOST) }));
+    }, Math.max(0, Math.min(...at.leaving.map((e) => LOST - e.age)) - time() * 1000));
     return () => window.clearTimeout(t);
   }, [open, held, at.leaving, time]);
 
@@ -207,6 +213,7 @@ export function useFilm(open: boolean, still: boolean): Film {
   }, []);
   return useMemo(() => ({
     ...at,
+    gone,
     held,
     paused,
     time,
@@ -216,5 +223,5 @@ export function useFilm(open: boolean, still: boolean): Film {
     toggle: () => { if (phase.current === 'showing') hold('paused', !paused); },
     ready: () => hold('loading', false),
     closed,
-  }), [at, held, paused, time, show, step, hold, closed]);
+  }), [at, gone, held, paused, time, show, step, hold, closed]);
 }

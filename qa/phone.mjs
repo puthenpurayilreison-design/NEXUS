@@ -28,6 +28,13 @@ ok(url.startsWith(`${door}/pair?code=`) && s.pair.svg.startsWith('<svg'), 'a cod
 const b = await launch();
 const phone = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: IPHONE });
 const p = await phone.newPage();
+
+// Before the code: a page that says who it is and what to do, in the light or the dark of that phone, also on a small one.
+for (const colorScheme of ['light', 'dark']) {
+  const c = await b.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, colorScheme, userAgent: IPHONE }), q = await c.newPage(); await q.goto(`${door}/`);
+  const r = await q.evaluate(() => { const words = document.querySelector('p').getBoundingClientRect(); return { dark: Number(getComputedStyle(document.body).backgroundColor.match(/\d+/)[0]) < 60, mark: document.querySelector('svg path').getBoundingClientRect().width > 10, says: document.body.innerText, inside: words.left >= 16 && words.right <= innerWidth - 16 && document.documentElement.scrollWidth <= innerWidth }; });
+  ok(r.dark === (colorScheme === 'dark') && r.mark && r.inside && /Pair this phone first/.test(r.says), `not paired yet, ${colorScheme}: the page says so, with the mark, nothing at the edge`, JSON.stringify(r)); await c.close();
+}
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(url); await p.waitForURL(`${door}/`, { timeout: 8000 }).catch(() => {});
 await p.getByTestId('nexus-mobile-tabbar').waitFor({ timeout: 15000 }).catch(() => {});

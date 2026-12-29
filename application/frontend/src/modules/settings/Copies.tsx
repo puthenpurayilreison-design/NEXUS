@@ -156,10 +156,10 @@ const OnComputer: React.FC<{ change: (p: Partial<AppSettings>) => void; notify: 
         ) : (
           <div className="cy-ready" data-testid="copies-ready">
             <p>Made {when(ready.about.made)} on {ready.about.computer}, with NEXUS {ready.about.version}.</p>
-            <table>
+            <div className="cy-list" tabIndex={-1}><table>
               <thead><tr><th scope="col"><span className="sr-only">What</span></th><th scope="col">In the copy</th><th scope="col">Here now</th></tr></thead>
               <tbody>{NAMES.filter(([k]) => ready.holds[k] || ready.here[k]).map(([k, n]) => <tr key={k} data-differs={(ready.holds[k] ?? 0) !== (ready.here[k] ?? 0) || undefined}><th scope="row">{n}</th><td>{ready.holds[k] ?? 0}</td><td>{ready.here[k] ?? 0}</td></tr>)}</tbody>
-            </table>
+            </table></div>
             <p className="cy-warn"><RotateCcw size={16} /><span>NEXUS closes and opens again. What is here now is not lost: it is kept aside, and you can go back to it.</span></p>
             <footer><GlassButton variant="ghost" onClick={leave} disabled={going}>Leave it</GlassButton><GlassButton variant="primary" testId="copies-put-back" disabled={going} onClick={() => void back('copies_put_back', {})}>{going ? <Busy size={16} /> : <ArchiveRestore size={16} />} Put it back</GlassButton></footer>
           </div>

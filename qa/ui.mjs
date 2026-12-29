@@ -2,7 +2,7 @@
 //   node ui.mjs [sizes] [themes] [pages]     then: python3 ui_contrast.py
 // Finds: things outside the edge, cut text, texts one over the other, buttons without a
 // name, buttons too small, letters too small. ui_contrast.py reads the pictures and finds
-// text and signs of buttons that are hard to read.
+// text and signs of buttons that are hard to read, and what is chosen but looks like the rest.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
@@ -41,7 +41,11 @@ const POWER = async (p, power) => { p.nxPower = power; if (!p.nxPowerRoute) { p.
 const SMOOTH = [[165, 82, 1, 96, 0.58, 38], [165, 165, 0, 141, 0.86, 22]].map(([hz, given, d, fps, kept, longest]) => ({ at: Date.now() - d * 864e5 - 36e5, hz, given, parts: ['scroll', 'glass', 'depth', 'pages'].map((id, i) => ({ id, fps: Math.min(hz, fps + (3 - i) * 20), kept: Math.min(1, kept + (3 - i) * 0.13), longest: longest - (3 - i) * 5 })), card: 'NVIDIA GeForce RTX 5050 Laptop GPU', byProcessor: false, battery: d === 1, theme: 'Glassmorphism', size: '1440 × 900, 125%' })).reverse();
 const PARTS = {
   home: {
-    link: async (p) => { await PASTE(p, 'https://www.example.org/guida/porto-di-ravenna.pdf'); await p.getByTestId('drop-choices').waitFor(); },
+    // What opens over a page: in the glass theme one read the page through it.
+    theme: async (p) => { await p.getByTestId('topbar-theme-picker-btn').click(); await p.getByTestId('topbar-theme-popover').waitFor(); },
+    bell: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('notification-center-btn').click(); await p.getByTestId('notification-panel').waitFor(); },
+    find: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.keyboard.press('Control+k'); await p.getByTestId('global-search-input').waitFor(); },
+    link: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await PASTE(p, 'https://www.example.org/guida/porto-di-ravenna.pdf'); await p.getByTestId('drop-choices').waitFor(); },
     given: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); let told = false; await p.route('**/api/rpc', async (r) => (!told && r.request().postDataJSON()?.cmd === 'given_take' ? (told = true, r).fulfill({ json: { ok: true, data: { things: [{ path: 'C:\\Users\\anna\\Pictures\\Vacanze', name: 'Vacanze', size: 512e6, folder: true, files: 214, more: false }] } } }) : r.fallback())); await AROUND(p, { event: 'given' }); await p.getByTestId('drop-choices').waitFor(); },
     off: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await POWER(p, { then: 'off', phase: 'soon', left: 52000, span: 60000 }); await p.waitForTimeout(900); },
     menu: async (p) => { await POWER(p, { then: 'sleep', phase: 'working', left: null, span: 60000 }); await p.waitForTimeout(700); await p.getByTestId('when-done').click(); },
@@ -101,7 +105,9 @@ const PARTS = {
     program: async (p) => { await p.getByTestId('analyzer-tab-live').click(); await p.locator('.pc-live-list button').first().click(); await p.getByTestId('program-sheet').waitFor(); await p.waitForTimeout(500); },
   },
   imgworkshop: {
-    photo: async (p) => { await p.getByTestId('photo-input').setInputFiles(['fixtures/ocr-page.png', 'fixtures/photo.jpg']); await p.locator('[data-testid="photo-thumb"]').nth(1).click(); await p.waitForTimeout(700); await p.getByTestId('photo-auto').click(); },
+    empty: async (p) => { await p.getByTestId('imgw-tab-poster').click(); await p.getByTestId('iw-layers').waitFor(); },
+    erase: async (p) => p.getByTestId('imgw-tab-cut').click(),
+    photo: async (p) => { await p.getByTestId('imgw-tab-photo').click(); await p.waitForTimeout(500); await p.getByTestId('photo-input').setInputFiles(['fixtures/ocr-page.png', 'fixtures/photo.jpg']); await p.locator('[data-testid="photo-thumb"]').nth(1).click(); await p.waitForTimeout(700); await p.getByTestId('photo-auto').click(); },
     filters: async (p) => { await p.getByTestId('photo-tab-filter').click(); await p.waitForTimeout(700); await p.getByTestId('photo-filter-dawn').click(); },
     crop: async (p) => { await p.getByTestId('photo-tab-crop').click(); await p.getByTestId('photo-ratio-4:5').click(); },
     save: async (p) => p.getByTestId('photo-tab-save').click(),
@@ -129,7 +135,8 @@ const PARTS = {
     lock: async (p) => { await pdfTab(p, 'lock', 'pdf-lock-file-input'); await PDF('lock-password')(p).waitFor(); await PDF('lock-password')(p).fill('gatto verde'); await PDF('lock-copy')(p).click(); },
   },
   ai: { study: async (p) => p.getByTestId('ai-part-study').click(), new: async (p) => { await p.getByTestId('study-new-btn').click(); await p.getByTestId('study-text').fill('La logistica è l’insieme delle attività che organizzano il flusso delle merci.'); }, set: async (p) => { await p.getByRole('dialog').getByRole('button', { name: 'Close' }).click(); await p.getByTestId('study-open').first().click(); await p.getByTestId('study-row').first().locator('button').first().click(); }, question: async (p) => p.getByTestId('study-ask').click(), told: async (p) => p.getByTestId('study-unknown').click(), right: async (p) => { await p.getByTestId('study-next').click(); await p.waitForTimeout(400); await p.getByTestId('study-input').fill('una pedana di legno di ottocento per milleduecento'); await p.getByTestId('study-check').click(); }, flip: async (p) => { await p.getByTestId('study-back').click(); await p.getByTestId('study-ways').click(); await p.getByRole('menuitem', { name: 'As cards to turn over' }).click(); await p.getByTestId('study-flip-turn').click(); } },
-  live: { recorded: async (p) => p.getByTestId('live-view-recorded').click() },
+  media: { more: async (p) => { await p.locator('.md-more').click(); await p.locator('.md-more-panel').waitFor(); } },
+  live: { recorded: async (p) => p.getByTestId('live-view-recorded').click(), shut: async (p) => { await p.getByTestId('live-view-all').click(); await p.getByTestId('live-play-btn').first().click(); await p.locator('.lv-mid[data-bad]').waitFor(); }, dock: async (p) => { await p.evaluate(() => { location.hash = 'downloads'; }); await p.getByTestId('live-dock').hover(); } },
   security: { data: async (p) => p.locator('[data-testid="sf-row"][data-name="mare.jpg"] > button').first().click(), everything: async (p) => p.getByTestId('sx-all').click(), clean: async (p) => p.getByTestId('security-tab-clean').click(), take: async (p) => { await p.getByTestId('security-tab-take').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="tesina.docx"] > button').first().click(); }, web: async (p) => p.getByTestId('sx-from-web').click(), check: async (p) => { await p.getByTestId('security-tab-check').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="luna.png"] > button').first().click(); }, empty: async (p) => { await p.getByTestId('sf-more').click(); await p.getByRole('menuitem', { name: 'Take everything off' }).click(); }, hide: async (p) => p.getByTestId('security-tab-hide').click(), lock: async (p) => p.getByTestId('security-tab-lock').click() },
 };
 /** Until what comes in has come in (what moves for ever does not count). */
@@ -160,7 +167,7 @@ for (const tm of themes) {
         for (let k = 0; k <= (tall > 60 ? 1 : 0); k += 1) {
           if (k) { await p.evaluate(() => document.querySelector('main').scrollTo(0, 1e6)); await p.waitForTimeout(250); }
           const r = await p.evaluate(look); const f = `ui/${g}-${w}-${tm}-${k}.png`;
-          await p.screenshot({ path: f }); all.push({ f, g, w, tm, texts: r.texts });
+          await p.screenshot({ path: f }); all.push({ f, g, w, tm, texts: r.texts, picks: r.picks });
           for (const x of r.out) (found[`${g} ${x}`] ??= new Set()).add(`${w}/${tm}`);
         }
       };

@@ -122,18 +122,28 @@ html[data-wall] .gl-lights { display: none; }
 .hw-text p { display: flex; align-items: center; gap: 5px; font-size: var(--t-2); font-weight: 600; color: rgba(255, 255, 255, 0.84); }
 .hw-text h3 { max-width: 66%; margin-top: 3px; overflow: hidden; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 [data-size='small'] .hw-text h3 { max-width: 86%; }
-.hw-text > small { max-width: 74%; overflow: hidden; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); text-overflow: ellipsis; white-space: nowrap; }
+.hw-text > small { max-width: 74%; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); }
 .hw-text .nc-clock { margin-top: auto; }
 .hw-text .nc-clock [data-part='d'] b { font-size: 40px; }
 .hw-text .nc-clock [data-part='d'] small { color: rgba(255, 255, 255, 0.9); }
 [data-size='small'] .hw-text .nc-clock[data-last='true'] [data-part='t'] { font-size: 27px; }
 @container (max-height: 154px) { .hw-text h3 { -webkit-line-clamp: 1; } .hw-text { padding-top: 10px; padding-bottom: 9px; } .hw-text .nc-clock [data-part='d'] b { font-size: 32px; } } /* on a phone: the time stays whole */
+@container (max-width: 150px) { .hw-text .nc-clock [data-part='d'] b { font-size: 34px; } } /* three digits and "days" stay off the edge */
 [data-size='large'] .hw-text { padding: 20px 22px; }
 [data-size='large'] .hw-text h3 { font-size: var(--t-7); margin-top: 5px; }
 [data-size='large'] .hw-text .nc-clock [data-part='d'] b { font-size: 68px; }
 [data-size='large'] .hw-text .nc-clock [data-part='t'] { font-size: var(--t-6); }
 [data-size='large'] .hw-text .nc-clock[data-last='true'] [data-part='t'] { font-size: 54px; }
 .hw-face .nc-scene[data-large='true'] > svg { inset: auto 0 0 auto; width: 100%; height: 62%; aspect-ratio: auto; -webkit-mask-image: none; mask-image: none; }
+@container ncscene (min-aspect-ratio: 17 / 10) { .hw-face .nc-scene[data-large='true'] > :is(svg, .nc-shot) { inset: 0 0 0 auto; width: auto; height: 100%; aspect-ratio: 17 / 10; -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%); mask-image: linear-gradient(90deg, transparent, #000 26%); } }
+.hw-face .nc-scene[data-world='hourglass'] > .nc-shot { top: auto; height: 100%; max-height: 108cqw; } /* a narrow one: the hourglass low, beside the days */
+/* Taller than wide: between the name and the time. The sides of the drawing were cut, and the hourglass stood on the name. */
+@container ncscene (max-aspect-ratio: 9 / 10) and (min-height: 250px) {
+  .hw-face .nc-scene:not([data-photo='true']) > :is(svg, .nc-shot) { inset: auto 0 72px 0; width: 100%; height: min(115cqw, 100cqh - 138px); max-height: none; }
+  .hw-face .nc-scene .nc-obj { transform: none; }
+  .hw-face .nc-scene[data-large='true']:not([data-photo='true']) > :is(svg, .nc-shot) { inset: auto 0 112px 0; height: min(100cqw, 100cqh - 210px); }
+  .hw-face .nc-scene[data-world='voyage']:not([data-photo='true']) > .nc-shot { inset: 0; height: 100%; } /* the sea is the whole card */
+}
 .hw-face .nc-scene::after { background: linear-gradient(0deg, color-mix(in srgb, var(--c0) 66%, transparent), transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--c0) 70%, transparent), transparent 52%); }
 .hw-face .nc-scene[data-photo='true']::after { background: linear-gradient(0deg, rgba(5, 7, 14, 0.8), rgba(5, 7, 14, 0.12) 58%), linear-gradient(180deg, rgba(5, 7, 14, 0.62), transparent 54%); }
 [data-size='small'] .nc-poster { display: none; }
@@ -146,24 +156,37 @@ html[data-wall] .gl-lights { display: none; }
 /* The one column is the card, never the longest title: without it the implicit
    column took the title's whole width and pushed the days out of the card. */
 .hw-ring { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 7px; padding: 14px 12px 12px; color: #fff; background: linear-gradient(155deg, var(--c1), var(--c0)); }
-.hw-ring > div { position: relative; height: 100%; aspect-ratio: 1; }
+.hw-ring > div { container-type: size; position: relative; height: min(100%, 100cqw - 24px); aspect-ratio: 1; align-self: center; } /* never wider than the card */
 .hw-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .hw-ring > div circle { fill: none; stroke: rgba(255, 255, 255, 0.17); stroke-width: 9; stroke-linecap: round; }
 .hw-ring > div circle + circle { stroke: var(--sun); transition: stroke-dashoffset 900ms var(--e-out); }
 .hw-ring > div > span { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; }
-.hw-ring b { font-size: 29px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-.hw-ring span small { font-size: var(--t-2); font-weight: 600; color: rgba(255, 255, 255, 0.86); }
+.hw-ring b { font-size: clamp(20px, 27cqmin, 66px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.hw-ring span small { font-size: clamp(var(--t-1), 9.5cqmin, var(--t-4)); font-weight: 600; color: rgba(255, 255, 255, 0.86); }
 .hw-ring p { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; font-size: var(--t-3); }
 .hw-ring p svg { width: 14px; height: 14px; flex-shrink: 0; transform: none; }
 .hw-ring p strong { min-width: 0; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 [data-size='medium'] > .hw-body .hw-ring, [data-size='medium'] > .hw-card .hw-ring { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 17px 18px; }
+[data-size='medium'] .hw-ring > div { height: min(100cqh - 34px, 40cqw, 100cqw - 172px); } /* beside the words, it leaves them room */
+[data-size='medium'] .hw-ring p { justify-self: start; }
 [data-size='medium'] .hw-ring p, [data-size='large'] .hw-ring p { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 3px; }
 [data-size='large'] .hw-ring p { justify-items: center; text-align: center; }
 [data-size='medium'] .hw-ring p strong { font-size: var(--t-5); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
-.hw-ring p small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); }
+.hw-ring p small { max-width: 100%; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); }
+@container (max-height: 124px) { .hw-ring p small + small { display: none; } }
+@container (max-width: 262px) and (min-aspect-ratio: 1 / 1) { /* too narrow for words beside it: as in the smallest one */
+  [data-size='medium'] > :is(.hw-body, .hw-card) .hw-ring { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 7px; padding: 14px 12px 12px; }
+  [data-size='medium'] .hw-ring > div { height: 100%; }
+  [data-size='medium'] .hw-ring p { display: flex; justify-self: center; gap: 5px; }
+  [data-size='medium'] .hw-ring p strong { display: block; font-size: inherit; white-space: nowrap; }
+  .hw-ring p small { display: none; }
+}
+@container (max-aspect-ratio: 1 / 1) { /* taller than wide: the words go under it */
+  [data-size='medium'] > :is(.hw-body, .hw-card) .hw-ring { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; gap: 12px; }
+  [data-size='medium'] .hw-ring > div { height: min(100%, 100cqw - 36px); }
+  [data-size='medium'] .hw-ring p { justify-items: center; justify-self: center; text-align: center; }
+}
 [data-size='large'] .hw-ring { padding: 24px; gap: 14px; }
-[data-size='large'] .hw-ring b { font-size: 66px; }
-[data-size='large'] .hw-ring span small { font-size: var(--t-4); }
 [data-size='large'] .hw-ring p strong { font-size: var(--t-6); }
 
 /* ---- Coming up ---- */
@@ -214,7 +237,7 @@ button.hx { width: 100%; height: 100%; }
 .hx-top > button:hover { background: var(--mat-interactive-hover-bg); color: var(--text-primary); }
 .hx-big { display: block; margin-top: auto; font-size: clamp(27px, 25cqmin, 58px); font-weight: 600; line-height: 1.02; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
 .hx-note { font-size: var(--t-3); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hx-none { padding: 6px 2px; font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); }
+.hx-none { padding: 6px; font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); }
 .hx-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 14px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 600; color: var(--text-primary); background: var(--mat-interactive-hover-bg); transition: scale var(--d-1) var(--nx-bounce), background-color var(--d-1); white-space: nowrap; }
 .hx-pill:hover { background: color-mix(in srgb, var(--text-primary) 15%, transparent); }
 .hx-pill:active, .hx-round:active { scale: 0.95; }
@@ -228,11 +251,15 @@ button.hx { width: 100%; height: 100%; }
 .hx-blank { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 14px; text-align: center; color: var(--text-secondary); }
 .hx-blank > svg { color: var(--nexus-accent-ink); }
 .hx-blank strong { font-size: var(--t-4); font-weight: 600; color: var(--text-primary); }
-.hx-blank small { max-width: 30ch; font-size: var(--t-2); line-height: 1.4; }
+.hx-blank small { max-width: 30ch; font-size: var(--t-2); line-height: 1.4; text-wrap: balance; }
 .hx-blank .hx-pill { margin-top: 8px; }
 /* Low: first the picture goes, then the second line. What went wrong is always said. */
 @container (max-height: 176px) { .hx-blank > svg { display: none; } .hx-blank small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
 @container (max-height: 128px) { .hx-blank:has(.hx-pill) small { display: none; } }
+
+/* A list with as many lines as there is room for: one that does not fit whole goes beside the others, where nobody sees it. */
+.hx .hx-fit { flex: 1; display: flex; flex-flow: column wrap; justify-content: space-evenly; min-height: 0; overflow: clip; }
+.hx-fit > li { width: 100%; }
 
 /* a clock */
 .hx-dial { position: relative; flex-shrink: 0; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--text-primary) 9%, transparent), color-mix(in srgb, var(--text-primary) 4%, transparent)); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-primary); }
@@ -246,11 +273,22 @@ button.hx { width: 100%; height: 100%; }
 .hx-dial i[data-hand='s'] { width: 1.3%; height: 41%; margin-left: -0.65%; background: #ff7a3d; }
 .hx-dial b { position: absolute; left: 47%; top: 47%; width: 6%; height: 6%; border-radius: 50%; background: #ff7a3d; }
 html[data-user-motion-off='true'] .hx-dial i { transition: none; }
-.hx-clock[data-face='dial'] { align-items: center; justify-content: center; gap: 12px; padding: 12px; }
-.hx-clock[data-face='dial'] .hx-dial { height: 100%; max-width: 100%; }
-.hx-clock[data-wide] { flex-direction: row; gap: 20px; padding: 14px 20px; }
-.hx-clock[data-face='dial'] p { display: grid; gap: 2px; min-width: 0; }
-.hx-clock[data-face='dial']:not([data-wide]) p { display: none; }
+/* As large as its shorter side: with only the height given it became an egg in a high one, and the hands came out of the card. */
+.hx-clock[data-face='dial'] { align-items: center; justify-content: center; gap: 3px; padding: 12px; }
+.hx-clock[data-face='dial'] .hx-dial { width: min(100cqw - 24px, 100cqh - 24px); }
+/* Under the hands only which place it is, when it is not this one; where there is room beside them, the day too. */
+.hx-clock[data-face='dial'] .hx-dial:has(+ p > small) { width: min(100cqw - 24px, 100cqh - 44px); }
+.hx-clock[data-face='dial'] p { display: none; gap: 2px; min-width: 0; max-width: 100%; }
+.hx-clock[data-face='dial'] p:has(small) { display: grid; }
+.hx-clock[data-face='dial'] p > :is(strong, span) { display: none; }
+.hx-clock[data-face='dial'] p > small { font-weight: 600; line-height: 17px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (min-aspect-ratio: 17 / 10) and (min-width: 190px) {
+  .hx-clock[data-face='dial'] { flex-direction: row; gap: 20px; padding: 14px 20px; }
+  .hx-clock[data-face='dial'] .hx-dial:has(+ p), .hx-clock[data-face='dial'] .hx-dial:has(+ p > small) { width: min(100cqh - 28px, 100cqw - 146px); }
+  .hx-clock[data-face='dial'] p:is(p, :has(small)) { display: grid; }
+  .hx-clock[data-face='dial'] p > :is(strong, span) { display: block; }
+  .hx-clock[data-face='dial'] p > small { font-weight: 400; line-height: inherit; text-align: left; }
+}
 .hx-clock p strong { font-size: var(--t-6); font-weight: 600; letter-spacing: -0.02em; }
 .hx-clock p :is(span, small) { font-size: var(--t-3); color: var(--text-secondary); }
 .hx-digits { display: flex; align-items: baseline; gap: 6px; margin-top: auto; }
@@ -258,7 +296,8 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-digits small { font-size: clamp(14px, 9cqw, 30px); font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .hx-digits em { font-style: normal; font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }
 .hx-digits em:empty { display: none; }
-@container (max-width: 210px) { .hx-digits small { display: none; } }
+.hx-clock[data-long='true'] .hx-digits b { font-size: clamp(24px, min(23cqw, 46cqh), 118px); }
+@container (max-width: 210px) { .hx-digits small { display: none; } .hx-clock[data-long='true'] .hx-digits b { font-size: clamp(24px, min(21cqw, 46cqh), 40px); } }
 
 /* other places */
 .hx-world { padding: 12px 14px; }
@@ -270,24 +309,38 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-world li span { display: grid; min-width: 0; max-width: 100%; }
 .hx-world li strong { font-size: var(--t-3); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-world li small { font-size: var(--t-1); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-world em { font-style: normal; }
+/* Side by side there is room for one of the two: another day counts more than how many hours. */
+.hx-world em:first-child:not(:empty) + em { display: none; }
 .hx-world li b { font-size: var(--t-4); font-weight: 600; font-variant-numeric: tabular-nums; }
 @container (min-height: 220px) or (max-width: 300px) {
-  .hx-world ul { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  /* `--row`: how high a line may be. Eight of them are lower than two: the dial gets smaller, then the second line goes. */
+  .hx-world ul { --row: calc((100cqh - 24px) / var(--n) - 5px); grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 48px); align-content: space-evenly; gap: 0 32px; }
   .hx-world li { flex-direction: row; gap: 11px; text-align: left; }
-  .hx-world .hx-dial { width: 38px; }
+  .hx-world em:first-child:not(:empty) + em { display: inline; }
+  .hx-world em:first-child:not(:empty) + em::before { content: ', '; }
+  .hx-world .hx-dial { width: min(38px, var(--row)); }
   .hx-world li span { flex: 1; }
-  .hx-world li b { font-size: var(--t-6); }
+  .hx-world li :is(strong, small) { line-height: 1.25; }
+  .hx-world li small { display: flex; flex-wrap: wrap; max-height: min(1.25em, max(0px, (var(--row) - 30px) * 99)); } /* "Yesterday" alone, or with ", −4 h" */
+  .hx-world em { white-space: pre; }
+  .hx-world li b { font-size: min(var(--t-6), var(--row)); }
 }
+/* Wide as well: in two columns. */
+@container (min-height: 220px) and (min-width: 440px) { .hx-world:has(> ul > li:nth-child(4)) ul { --row: calc((100cqh - 24px) / var(--half) - 5px); grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Short and narrow (a phone): four rows of dial, city and time are taller than the card,
    so the places stay side by side, smaller, and nothing is cut above or below. */
 @container (max-height: 199px) {
   .hx-world { padding: 9px 12px; }
-  .hx-world ul { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-content: stretch; }
+  .hx-world ul { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-auto-rows: auto; align-content: stretch; gap: 8px; }
   .hx-world li { flex-direction: column; gap: 3px; text-align: center; }
+  .hx-world em:first-child:not(:empty) + em { display: none; }
   .hx-world .hx-dial { width: min(46px, 32cqh); }
   .hx-world li span { flex: none; }
+  .hx-world li small { display: block; max-height: none; }
   .hx-world li b { font-size: var(--t-4); }
 }
+@container (max-height: 199px) and (max-width: 300px) { .hx-world { padding-inline: 8px; } .hx-world ul { gap: 3px; } }
 @container (max-height: 199px) and (max-width: 220px) { .hx-world li b { font-size: var(--t-3); } }
 /* Five to eight places in a short card: eight columns are ~24px each and the time
    is cut, so they stand four by two, smaller, without the day line. */
@@ -300,6 +353,16 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
   .hx-world:has(> ul > li:nth-child(5)) li small { display: none; }
   .hx-world:has(> ul > li:nth-child(5)) li b { font-size: var(--t-3); line-height: 1.15; }
 }
+@container (max-height: 199px) and (max-width: 300px) { .hx-world:has(> ul > li:nth-child(5)) { padding-inline: 8px; } .hx-world:has(> ul > li:nth-child(5)) ul { gap: 4px 3px; } }
+@container (max-height: 150px) { .hx-world:has(> ul > li:nth-child(5)) .hx-dial { display: none; } }
+/* Narrow as well: two by two, or three by three, with the name and the time only. */
+@container (max-height: 199px) and (max-width: 240px) {
+  .hx-world:has(> ul > li:nth-child(3)) ul { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 2px 4px; }
+  .hx-world:has(> ul > li:nth-child(3)) li { gap: 0; }
+  .hx-world:has(> ul > li:nth-child(3)) .hx-dial { display: none; }
+  .hx-world:has(> ul > li:nth-child(5)) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-height: 120px) { .hx-world li small { display: none; } }
 
 /* the month */
 .hx-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-items: center; justify-items: center; margin: 7px -4px 3px; min-height: 0; }
@@ -312,13 +375,14 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-days [data-now] { font-weight: 700; color: #fff; background: #d63a2f; }
 
 /* how much is gone */
-.hx-gone ul { flex: 1; display: grid; align-content: space-evenly; gap: 5px; margin-top: 4px; min-height: 0; }
+.hx-gone ul { gap: 5px; margin-top: 4px; }
 .hx-gone li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 10px; }
 .hx-gone li span { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
 .hx-gone strong { min-width: 0; overflow: hidden; font-size: var(--t-3); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .hx-gone small { min-width: 0; font-size: var(--t-2); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-gone b { font-size: var(--t-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .hx-gone li > i { grid-column: 1 / -1; position: relative; height: 5px; border-radius: 3px; background: var(--nx-track); overflow: hidden; }
+@container (max-width: 230px) { .hx-gone small { display: none; } } /* what it is about is worth more than how much is left */
 .hx-gone em { position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(90deg, var(--nexus-accent), color-mix(in srgb, var(--nexus-accent) 55%, #9b7bff)); transform: scaleX(var(--p, 0)); transform-origin: left; }
 /* Short (a phone): the four spans share the height there is, so the last one is not cut. */
 @container (max-height: 199px) {
@@ -333,24 +397,32 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 /* the study timer */
 .hx-focus { flex-direction: row; align-items: center; gap: 18px; --f: #ff7a4d; }
 .hx-focus[data-phase='rest'] { --f: #35b98a; }
-.hx-ring { position: relative; height: 100%; max-height: 210px; aspect-ratio: 1; margin: auto; border-radius: 50%; transition: scale var(--d-2) var(--nx-bounce); }
+.hx-ring { container-type: size; position: relative; flex: none; width: min(210px, 100cqw - 32px, 100cqh - 27px); aspect-ratio: 1; /* its shorter side: with only the height it was an egg */ margin: auto; border-radius: 50%; transition: scale var(--d-2) var(--nx-bounce); }
 .hx-ring:active { scale: 0.96; }
 .hx-ring:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 .hx-ring > svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .hx-ring > svg circle { fill: none; stroke: var(--nx-track); stroke-width: 7; }
 .hx-ring > svg circle[data-arc] { stroke: var(--f); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 900ms linear; }
 .hx-ring > span { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 2px; }
-.hx-ring b { font-size: clamp(24px, 21cqmin, 46px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
+.hx-ring b { font-size: clamp(20px, 24cqmin, 46px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
 .hx-ring small { display: flex; align-items: center; gap: 4px; font-size: var(--t-2); font-weight: 600; color: var(--text-secondary); }
 .hx-focus-side { flex: 1 1 130px; display: none; gap: 3px; min-width: 0; }
 .hx-focus-side strong { font-size: var(--t-5); font-weight: 600; }
 .hx-focus-side small { font-size: var(--t-3); color: var(--text-secondary); }
 .hx-focus-side p { display: flex; gap: 7px; margin-top: 9px; }
-@container (min-width: 300px) { .hx-focus-side { display: grid; } .hx-ring { margin: 0; } }
+/* Beside the ring there is always room for the three buttons; where it is taller than wide they go under it. */
+@container (min-width: 300px) { .hx-focus-side { display: grid; } .hx-ring { margin: 0; width: min(210px, 100cqw - 212px, 100cqh - 27px); } }
+@container (min-width: 300px) and (max-width: 470px) and (min-height: 320px) {
+  .hx-focus { flex-direction: column; justify-content: center; }
+  .hx-ring { width: min(210px, 100cqw - 32px, 100cqh - 150px); }
+  .hx-focus-side { flex: none; justify-items: center; text-align: center; }
+}
 
 /* the timetable */
 .hx-lesson { flex-shrink: 0; display: grid; gap: 2px; margin-top: 7px; padding: 10px 13px 11px; border-radius: var(--r-md); color: #fff; background: linear-gradient(140deg, hsl(var(--hue) 52% 37%), hsl(calc(var(--hue) + 24) 56% 27%)); }
 .hx-lesson strong { font-size: var(--t-6); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 230px) { .hx-lesson small span { display: none; } }
+@container (max-height: 150px) { .hx-lessons > .hx-note { display: none; } }
 .hx-lesson small { font-size: var(--t-3); color: rgba(255, 255, 255, 0.92); font-variant-numeric: tabular-nums; }
 .hx-lesson > i { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
 .hx-lesson em { position: absolute; inset: 0; background: #fff; transform-origin: left; }
@@ -382,6 +454,7 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-hours li { display: grid; justify-items: center; gap: 4px; font-size: var(--t-2); font-variant-numeric: tabular-nums; }
 .hx-hours small { font-size: var(--t-1); color: rgba(255, 255, 255, 0.92); }
 .hx-hours strong { font-weight: 600; }
+@container (max-height: 150px) { .hx-sky { gap: 2px; padding-block: 9px; } .hx-now b { font-size: 32px; } .hx-is svg { width: 21px; height: 21px; } .hx-hours li { gap: 1px; } } /* low: the hours stay whole */
 .hx-facts { display: flex; flex-wrap: wrap; gap: 3px 13px; font-size: var(--t-2); }
 .hx-facts span { display: inline-flex; align-items: center; gap: 4px; }
 .hx-week { flex: 1; display: grid; align-content: space-evenly; min-height: 0; }
@@ -391,14 +464,25 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-week small:last-child { color: #fff; font-weight: 600; text-align: right; }
 .hx-week li > i { position: relative; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); }
 .hx-week em { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; background: linear-gradient(90deg, #8fd0ff, #ffd27a); }
-@container (max-width: 210px) { .hx-now { flex-direction: column; justify-content: space-between; height: 100%; } .hx-is { justify-items: start; text-align: left; } .hx-is svg { display: none; } }
+@container (max-width: 210px) {
+  .hx-now { flex-direction: column; justify-content: space-between; height: 100%; }
+  .hx-is { justify-items: start; text-align: left; }
+  .hx-is svg { display: none; }
+  /* With the days below it does not take the whole height: they were pushed out of the card. */
+  .hx-now:has(~ .hx-week) { gap: 2px; height: auto; }
+  .hx-facts { display: none; }
+  .hx-week li { grid-template-columns: minmax(29px, 1fr) 14px 20px 24px; gap: 4px; white-space: nowrap; }
+  .hx-week li > i { display: none; }
+  .hx-week small { text-align: right; }
+}
 
 /* one reading */
-.hx-gauge { position: relative; flex: 1; display: grid; place-items: center; min-height: 0; margin: 2px 0; }
+.hx-gauge { position: relative; flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; min-height: 0; margin: 2px 0; } /* the ring takes what is left, it does not lie on the words under it */
 .hx-gauge .nx-aring { width: auto; height: min(100%, 104px); aspect-ratio: 1; }
 .hx-gauge b { position: absolute; font-size: var(--t-7); font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .hx-gauge b small { font-size: var(--t-2); letter-spacing: 0; }
-.hx-metric:not([data-wide]) .hx-note { text-align: center; }
+@container (max-width: 150px) { .hx-gauge b { font-size: var(--t-5); } .hx-metric:not([data-wide]) .hx-note { font-size: var(--t-2); letter-spacing: -0.01em; } }
+.hx-metric:not([data-wide]) .hx-note { justify-content: center; }
 .hx-metric[data-wide] .hx-big { position: relative; z-index: 1; margin-top: 4px; font-size: clamp(28px, 21cqh, 46px); }
 .hx-metric .hx-bar { margin-top: auto; height: 9px; }
 .hx-spark { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 52%; pointer-events: none; }
@@ -407,20 +491,22 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hw-tile[data-skin='color'] .hx-spark { --c: #fff !important; }
 .hx-pair { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
 .hx-pair > span { display: inline-flex; align-items: center; gap: 5px; }
+.hx-net .hx-spark { height: min(52%, 100% - 64px); } /* never behind the numbers */
 .hx-pair svg { color: var(--viz-cpu); }
 .hx-pair > span + span svg { color: var(--viz-ram); }
 .hx-pair b { font-size: var(--t-6); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.hx-drives ul { flex: 1; display: grid; align-content: space-evenly; gap: 6px; min-height: 0; }
-.hx-drives li { display: grid; gap: 6px; }
+@container (max-width: 300px) { .hx-pair { flex-wrap: nowrap; gap: 10px; } .hx-pair > span { gap: 3px; min-width: 0; } .hx-pair b { font-size: var(--t-3); white-space: nowrap; } } /* one line: a second one stood on the waves */
+.hx-drives li { display: grid; gap: 6px; padding-block: 2px; }
 .hx-drives li > span { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .hx-drives strong { font-size: var(--t-4); font-weight: 600; white-space: nowrap; }
 .hx-drives small { font-size: var(--t-2); color: var(--text-secondary); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hx-drives li[data-full] em { background: var(--tone-amber, #e08a00); }
+.hx-drives li[data-full] em { background: var(--tone-rose); } /* as in PC Analyzer: in amber it looked calmer than the others */
+@container (max-width: 230px) { .hx-drives small span { display: none; } }
 .hx-cell { position: relative; height: 13px; margin: 7px 9px 7px 0; border-radius: 5px; background: var(--nx-track); }
 .hx-cell::after { content: ''; position: absolute; right: -6px; top: 4px; width: 3px; height: 5px; border-radius: 0 2px 2px 0; background: var(--nx-track); }
 .hx-cell i { position: absolute; inset: 2px; border-radius: 3px; background: #2fae62; transform-origin: left; transition: transform 900ms var(--e-out); }
 .hx-battery[data-low] .hx-cell i { background: #e0483b; }
-.hx-apps ul { flex: 1; display: grid; align-content: space-evenly; gap: 2px; margin: 4px -6px 0; min-height: 0; overflow: hidden; }
+.hx-apps ul { margin: 4px -6px 0; }
 .hx-apps li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 9px; border-radius: var(--r-xs); overflow: hidden; }
 .hx-apps li > i { position: absolute; inset: 0; background: color-mix(in srgb, var(--viz-cpu) 17%, transparent); border-radius: var(--r-xs); transform-origin: left; transition: transform 900ms var(--e-out); }
 .hx-apps strong { position: relative; flex: 1; min-width: 0; font-size: var(--t-3); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -429,6 +515,8 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 
 /* your things */
 .hx-note-card textarea { flex: 1; width: calc(100% + 8px); margin: 5px -4px -6px; padding: 2px 4px; resize: none; border: 0; outline: none; background: none; font: inherit; font-size: var(--t-4); line-height: 1.5; color: var(--text-primary); scrollbar-width: thin; user-select: text; -webkit-user-select: text; }
+/* Whole lines: the last one was cut in half by the edge. */
+@supports (height: round(down, 1px, 1px)) { .hx-note-card textarea { flex: none; height: calc(round(down, 100cqh - 50px, 1lh) + 4px); } }
 .hx-note-card textarea::placeholder, .hx-todo input::placeholder, .hx-ask input::placeholder { color: var(--text-muted); }
 .hx-todo ul { flex: 1; min-height: 0; margin: 4px -6px 0; overflow-y: auto; scrollbar-width: none; }
 .hx-todo li:not(.hx-none) { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 3px 6px; border-radius: var(--r-xs); }
@@ -449,38 +537,47 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-photo { padding: 0; cursor: pointer; }
 .hx-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 900ms ease; }
 .hx-photo img[data-on] { opacity: 1; }
-.hx-tools { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); align-content: space-evenly; align-items: center; gap: 8px 4px; padding: 10px 12px; }
-.hx-tools button { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 6px 2px; border-radius: var(--r-md); }
+/* All of them are always there: the signs are as large as their place allows, and where the words would be cut the signs stand alone. */
+.hx-tools {
+  --cell-w: calc((100cqw - 24px - (var(--cols) - 1) * 4px) / var(--cols)); --up: min(8px, 6cqh); --cell-h: calc((100cqh - var(--up) * 2 - (var(--rows) - 1) * 2px) / var(--rows));
+  --word: min(17px, max(0px, (var(--cell-w) - 60px) * 99), max(0px, (var(--cell-h) - 52px) * 99));
+  display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-items: center; gap: 2px 4px; padding: var(--up) 12px;
+}
+.hx-tools button { display: grid; justify-items: center; gap: calc(var(--word) * 0.24); min-width: 0; padding: 2px 0; border-radius: var(--r-md); }
 .hx-tools button:hover { background: var(--mat-interactive-hover-bg); }
 .hx-tools button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
-html[data-nexus-theme] .hx-tools button > i.nx-tile { position: relative; width: 46px; height: 46px; border-radius: 13px; transition: scale var(--d-2) var(--nx-bounce); }
-html[data-nexus-theme] .hx-tools .nx-tile > svg { width: 23px; height: 23px; }
+html[data-nexus-theme] .hx-tools button > i.nx-tile { --side: min(46px, var(--cell-w) - 6px, var(--cell-h) - 4px - var(--word) * 1.42); position: relative; width: var(--side); height: var(--side); border-radius: calc(var(--side) * 0.28); transition: scale var(--d-2) var(--nx-bounce); }
+html[data-nexus-theme] .hx-tools .nx-tile > svg { width: 50%; height: 50%; }
 .hx-tools .nx-tile b { position: absolute; top: -5px; right: -6px; min-width: 19px; padding: 0 5px; border-radius: 10px; font-size: var(--t-1); line-height: 19px; text-align: center; color: #fff; background: #d63a2f; }
 .hx-tools button:hover .nx-tile { scale: 1.07; }
 .hx-tools button:active .nx-tile { scale: 0.93; }
-.hx-tools span { max-width: 100%; font-size: var(--t-2); font-weight: 500; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-tools span { max-width: 100%; max-height: var(--word); font-size: var(--t-2); line-height: 17px; letter-spacing: -0.015em; font-weight: 500; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* As coloured here as on a phone, in every theme but Gold, which has its own metal. */
 html:not([data-nexus-theme='gold']) :is(.hx-tools, .hs-tools) button > i.nx-tile { color: #fff; background: linear-gradient(150deg, var(--tile-a), var(--tile-b)); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.4), 0 3px 8px -3px color-mix(in srgb, var(--tile-b) 70%, transparent); }
-html[data-nexus-theme] .hx-tools[data-one] button > i.nx-tile { width: min(84px, 46cqmin); height: min(84px, 46cqmin); border-radius: 22%; }
-html[data-nexus-theme] .hx-tools[data-one] .nx-tile > svg { width: 50%; height: 50%; }
-.hx-tools[data-one] span { font-size: var(--t-4); }
-@container (max-height: 104px) { .hx-tools { padding-block: 4px; } html[data-nexus-theme] .hx-tools button > i.nx-tile { width: 38px; height: 38px; border-radius: 11px; } .hx-tools button { gap: 3px; padding-block: 3px; } }
+html[data-nexus-theme] .hx-tools[data-one] button > i.nx-tile { --side: min(84px, 46cqmin); }
+.hx-tools[data-one] span { max-height: none; font-size: var(--t-4); line-height: 1.3; }
 .hx-ask { justify-content: center; gap: 8px; }
 .hx-ask form { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 5px 0 15px; border-radius: var(--r-full); background: var(--well); }
 .hx-ask input { font-size: var(--t-4); }
 .hx-study > button { display: grid; align-content: end; flex: 1; min-height: 0; text-align: left; }
 .hx-study > button small { margin-top: 3px; font-size: var(--t-3); line-height: 1.3; color: var(--text-secondary); }
+/* Low: the number and what it counts on one line, or it stood on the title. */
+@container (max-height: 150px) { .hx-study > button { display: flex; align-items: center; gap: 9px; } .hx-study > button :is(.hx-big, small) { margin: 0; } }
 .hx-study > button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; border-radius: var(--r-xs); }
 .hx-study ul { display: grid; gap: 3px; margin-top: 8px; }
 .hx-study li { display: flex; justify-content: space-between; gap: 10px; min-width: 0; font-size: var(--t-3); }
 .hx-study li span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 /* In a narrow card the day and the share alone are wider than the line: they end with dots, not cut by the card. */
-.hx-study li small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-3); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.hx-mail ul { flex: 1; min-height: 0; margin: 2px -6px 0; overflow: hidden; }
+/* In a narrow one the name counts more than the day: only how much of it is known stays beside it. */
+.hx-study li i { font-style: normal; white-space: pre; }
+@container (max-width: 250px) { .hx-study li i { display: none; } }
+.hx-study li small { flex: none; white-space: nowrap; font-size: var(--t-3); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.hx-mail ul { justify-content: flex-start; margin: 2px -6px 0; }
 .hx-address { display: flex; align-items: center; gap: 8px; margin: 5px -4px 0; padding: 6px 10px; border-radius: var(--r-sm); background: var(--well); color: var(--text-secondary); }
 .hx-address:hover { color: var(--text-primary); }
 .hx-address strong { flex: 1; min-width: 0; font-size: var(--t-3); font-weight: 600; text-align: left; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-mail li button { display: grid; width: 100%; padding: 5px 6px; border-radius: var(--r-xs); text-align: left; }
+@container (max-height: 130px) { .hx-mail li button { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; } }
 .hx-mail li button:hover { background: var(--mat-interactive-hover-bg); }
 .hx-mail li strong { font-size: var(--t-3); font-weight: 500; }
 .hx-mail li [data-new] strong { font-weight: 700; }

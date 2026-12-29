@@ -111,8 +111,8 @@ html:not([data-user-motion-off='true']) .iw-card { animation: fw-tile 320ms var(
 .iw-ai textarea:focus { outline: 0; border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
 .iw-ai form { display: grid; gap: 8px; }
 .iw-why { font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--nexus-accent) 10%, transparent); }
-.iw-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.iw-presets button { height: 38px; padding: 0 5px; border: 0; border-radius: var(--r-sm); font-size: var(--t-2); color: var(--text-primary); background: var(--mat-interactive-hover-bg); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: transform var(--d-2) var(--nexus-ease-spring), background var(--d-1); }
+.iw-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.iw-presets button { height: 38px; padding: 0 3px; border: 0; border-radius: var(--r-sm); font-size: var(--t-2); color: var(--text-primary); background: var(--mat-interactive-hover-bg); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: transform var(--d-2) var(--nexus-ease-spring), background var(--d-1); }
 .iw-presets button:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--nexus-accent) 16%, transparent); }
 .iw-presets button:active { transform: scale(0.96); }
 .iw-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

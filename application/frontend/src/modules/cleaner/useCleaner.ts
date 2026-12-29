@@ -46,6 +46,8 @@ export function useCleaner(notify: Notify) {
   const [moved, setMoved] = useState<Moved | null>(null);
   /** Why the bin could not be read, said on the page: it is the first thing asked, and silence looks like an empty bin. */
   const [binWrong, setBinWrong] = useState<string | null>(null);
+  /** The bin is being emptied, or a clean-up brought back: with thousands of files it takes a while, and the page says so. */
+  const [busy, setBusy] = useState<'empty' | 'undo' | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -119,6 +121,7 @@ export function useCleaner(notify: Notify) {
 
   const undo = useCallback(
     async (batch: string): Promise<boolean> => {
+      setBusy('undo');
       try {
         const r = await nexusRpc<{ restored: number; left: number }>('cleaner_restore_batch', { batch_id: batch });
         const files = (n: number) => (n === 1 ? '1 file is' : `${n} files are`);
@@ -129,11 +132,14 @@ export function useCleaner(notify: Notify) {
       } catch (e: unknown) {
         notify(said(e, 'It could not be brought back.'), 'error');
         return false;
+      } finally {
+        if (alive.current) setBusy(null);
       }
     },
     [notify, refreshBin]
   );
   const emptyBin = useCallback(async () => {
+    setBusy('empty');
     try {
       const r = await nexusRpc<{ freed_bytes: number }>('cleaner_empty_bin', { confirmed_by_user: true });
       await refreshBin();
@@ -142,8 +148,10 @@ export function useCleaner(notify: Notify) {
     } catch (e: unknown) {
       notify(said(e, 'The Recycle Bin could not be emptied.'), 'error');
       return null;
+    } finally {
+      if (alive.current) setBusy(null);
     }
   }, [notify, refreshBin]);
 
-  return { scan, move, bin, batches, binWrong, moved, setMoved, refreshBin, look, stopLook, toBin, stopMove, undo, emptyBin };
+  return { scan, move, bin, batches, binWrong, moved, busy, setMoved, refreshBin, look, stopLook, toBin, stopMove, undo, emptyBin };
 }

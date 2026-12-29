@@ -11,68 +11,46 @@ export type PlayerErrorKind =
   | 'unsupported'
   | 'auth'
   | 'expired'
+  | 'refused'
   | 'unknown';
 
 export interface PlayerFailure {
   kind: PlayerErrorKind;
   transient: boolean;
+  /** What the server of the channel answered (404, 503…). */
   code?: number;
-  /** Technical hls.js detail shown alongside the human message. */
-  detail?: string;
+  /** What the engine says about it: a whole sentence, better than ours. */
+  said?: string;
 }
 
 const FAILURE_TEXT: Record<PlayerErrorKind, { en: string; it: string }> = {
-  'manifest-load': {
-    en: 'Could not load the stream playlist (network error or provider blocking).',
-    it: 'Impossibile caricare la playlist del canale (errore di rete o blocco del provider).',
-  },
-  'manifest-parse': {
-    en: 'The server responded, but the playlist is not a valid HLS manifest.',
-    it: 'Il server ha risposto, ma la playlist non è un manifest HLS valido.',
-  },
-  'level-load': {
-    en: 'A variant playlist could not be reloaded.',
-    it: 'Ricaricamento di una playlist variante non riuscito.',
-  },
-  'frag-load': {
-    en: 'A media segment could not be loaded.',
-    it: 'Caricamento di un segmento multimediale non riuscito.',
-  },
-  network: {
-    en: 'The provider is temporarily unreachable — try again shortly.',
-    it: 'Il provider è momentaneamente irraggiungibile — riprova tra poco.',
-  },
-  media: {
-    en: 'The media could not be decoded (unsupported codec or corrupted stream).',
-    it: 'Flusso non decodificabile (codec non supportato o stream corrotto).',
-  },
-  unsupported: {
-    en: 'This stream format or container is not supported by the in-app engine.',
-    it: 'Questo formato o contenitore non è supportato dal player interno.',
-  },
-  auth: {
-    en: 'The stream server rejected access — credentials may be wrong or expired.',
-    it: 'Il server ha negato l’accesso — credenziali errate o scadute.',
-  },
-  expired: {
-    en: 'The stream URL no longer exists (the channel may have moved).',
-    it: 'L’URL del canale non esiste più (il canale potrebbe essere stato spostato).',
-  },
-  unknown: {
-    en: 'Playback failed.',
-    it: 'Riproduzione non riuscita.',
-  },
+  'manifest-load': { en: 'The channel does not answer. It may be off now, or its provider does not let it through.', it: 'Il canale non risponde. Forse adesso è spento, o chi lo trasmette non lo lascia passare.' },
+  'manifest-parse': { en: 'The address answers, but what it sends is not a channel.', it: 'L’indirizzo risponde, ma quello che manda non è un canale.' },
+  'level-load': { en: 'The channel stopped answering.', it: 'Il canale ha smesso di rispondere.' },
+  'frag-load': { en: 'The channel is there, but its pictures do not arrive.', it: 'Il canale c’è, ma le immagini non arrivano.' },
+  network: { en: 'The provider does not answer now. Try again in a moment.', it: 'Chi lo trasmette adesso non risponde. Riprova tra poco.' },
+  media: { en: 'What arrives is damaged, or in a format NEXUS cannot show.', it: 'Quello che arriva è rovinato, o in un formato che NEXUS non sa mostrare.' },
+  unsupported: { en: 'NEXUS cannot show the format of this channel.', it: 'NEXUS non sa mostrare il formato di questo canale.' },
+  auth: { en: 'The provider says no: the name or the password of the playlist may be wrong or out of date.', it: 'Chi lo trasmette dice di no: il nome o la password della playlist possono essere sbagliati o scaduti.' },
+  expired: { en: 'The channel is no longer at its address. Refresh the playlist: it may have moved.', it: 'Il canale non è più al suo indirizzo. Aggiorna la playlist: forse si è spostato.' },
+  refused: { en: 'NEXUS did not open this address.', it: 'NEXUS non ha aperto questo indirizzo.' },
+  unknown: { en: 'It stopped without saying why.', it: 'Si è fermato senza dire perché.' },
 };
 
-export function describeFailure(failure: PlayerFailure, lang: Lang): string {
-  const pack = FAILURE_TEXT[failure.kind] ?? FAILURE_TEXT.unknown;
-  const base = lang.startsWith('it') ? pack.it : pack.en;
-  let out = failure.code ? `${base} (HTTP ${failure.code})` : base;
-  if (failure.detail && failure.detail !== 'unknown') {
-    out += ` [${failure.detail}]`;
-  }
-  return out;
+export function describeFailure(f: PlayerFailure, lang: Lang): string {
+  const text = f.said || (FAILURE_TEXT[f.kind] ?? FAILURE_TEXT.unknown)[lang === 'it' ? 'it' : 'en'];
+  return f.code && !f.said ? `${text} (${f.code})` : text;
 }
+
+/** What the engine found when it looked at the channel step by step (`live_channel_diag`); nothing for what the message above says already. */
+const FOUND: Record<string, { en: string; it: string }> = {
+  gone: { en: 'The playlist does not have this channel any more.', it: 'La playlist non ha più questo canale.' },
+  private: { en: 'It is on a private network. NEXUS opens only public addresses.', it: 'È su una rete privata. NEXUS apre solo indirizzi pubblici.' },
+  empty: { en: 'Its list arrives, with nothing in it to show.', it: 'La sua lista arriva, ma dentro non c’è niente da mostrare.' },
+  half: { en: 'Its list arrives, the pictures do not.', it: 'La sua lista arriva, le immagini no.' },
+  answers: { en: 'It answers now: try again.', it: 'Adesso risponde: riprova.' },
+};
+export const found = (summary: string, lang: Lang): string => FOUND[summary]?.[lang === 'it' ? 'it' : 'en'] ?? '';
 
 /** hls.js fatal error details → honest class + recovery policy. */
 export function classifyHlsError(details: string, responseCode?: number): PlayerFailure {
@@ -111,9 +89,10 @@ export function classifyHlsError(details: string, responseCode?: number): Player
   }
 }
 
-/** Proxy probe HTTP status → honest class. */
+/** The answer of the engine to the first bytes. 400 is NEXUS itself that says no (a private network), 502 is nobody at that address. */
 export function classifyHttpFailure(code: number): PlayerFailure {
   if (code === 401 || code === 403) return { kind: 'auth', transient: false, code };
   if (code === 404 || code === 410) return { kind: 'expired', transient: false, code };
-  return { kind: 'network', transient: true, code };
+  if (code === 400) return { kind: 'refused', transient: false };
+  return { kind: 'network', transient: true, code: code === 502 ? undefined : code };
 }

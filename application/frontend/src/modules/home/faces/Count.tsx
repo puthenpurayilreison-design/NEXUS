@@ -1,7 +1,8 @@
 /** The three widgets of NX COUNT for Home, each in the sizes it can have. */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarHeart } from 'lucide-react';
+import { Bits } from '../../../components/Bits';
 import { handOff } from '../../../utils/handoff';
 import { isMotionDisabled } from '../../../utils/motion';
 import { Clock } from '../../count/Clock';
@@ -69,11 +70,11 @@ const Next: React.FC<Shown> = ({ counts, dir, size, pick }) => {
           exit={still ? undefined : 'out'}
           transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 31 }}
         >
-          <Scene c={c} dir={dir} large={size === 'large'} />
+          <Scene c={c} dir={dir} large={size === 'large'} mid />
           <div className="hw-text">
             <p><Icon size={13} /> {at === 0 && !pick ? 'Next up' : labelOf(c.category)}</p>
             <h3>{c.title}</h3>
-            {size !== 'small' && <small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small>}
+            {size !== 'small' && <Bits as="small" of={[...dayText(c).split(' · '), turnText(c), c.place]} />}
             <Clock c={c} />
           </div>
         </motion.div>
@@ -86,7 +87,7 @@ const Next: React.FC<Shown> = ({ counts, dir, size, pick }) => {
 const RING = 2 * Math.PI * 43;
 const Ring: React.FC<Shown> = ({ counts, size, pick }) => {
   const c = chosen(counts, pick), arc = useRef<SVGCircleElement>(null), text = useRef<HTMLElement>(null), unit = useRef<HTMLElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!c) return undefined;
     return everySecond((now) => {
       const l = left(c.target_ms, now), here = now >= c.target_ms;
@@ -106,7 +107,7 @@ const Ring: React.FC<Shown> = ({ counts, size, pick }) => {
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" /><circle ref={arc} cx="50" cy="50" r="43" style={{ strokeDasharray: RING, strokeDashoffset: RING }} /></svg>
         <span><b ref={text} /><small ref={unit} /></span>
       </div>
-      <p><Icon size={14} /><strong>{c.title}</strong>{size !== 'small' && <small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small>}</p>
+      <p><Icon size={14} /><strong>{c.title}</strong>{size !== 'small' && <Bits as="small" of={dayText(c).split(' · ')} />}{size !== 'small' && (turnText(c) || c.place) && <Bits as="small" extra of={[turnText(c), c.place]} />}</p>
     </div>
   );
 };

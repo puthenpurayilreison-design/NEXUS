@@ -115,29 +115,30 @@ pub fn validate_public_http_url(raw: &str) -> Result<String, NexusError> {
         return Ok(parsed.to_string());
     }
     if is_private_or_loopback_host(host) {
-        return Err(NexusError::Validation(
-            "Blocked: this address points to a private/loopback network.".into(),
-        ));
+        return Err(NexusError::Validation(PRIVATE.into()));
     }
     // Resolve every address; DNS rebinding is re-checked per redirect hop by
     // the redirect policy below.
     let host_port = format!("{}:{}", host, parsed.port_or_known_default().unwrap_or(80));
     let addrs: Vec<std::net::SocketAddr> = std::net::ToSocketAddrs::to_socket_addrs(&host_port)
-        .map_err(|e| NexusError::Network(format!("DNS resolution failed: {}", e)))?
-        .collect();
+        .map(Iterator::collect)
+        .unwrap_or_default();
     if addrs.is_empty() {
-        return Err(NexusError::Validation(
-            "Host did not resolve to any address.".into(),
-        ));
+        return Err(NexusError::Network(format!("No connection to {host}: {UNKNOWN}.")));
     }
-    for a in &addrs {
-        if is_private_or_loopback_host(&a.ip().to_string()) {
-            return Err(NexusError::Validation(
-                "Blocked: host resolves to a private/loopback address.".into(),
-            ));
-        }
+    if addrs.iter().any(|a| is_private_or_loopback_host(&a.ip().to_string())) {
+        return Err(NexusError::Validation(PRIVATE.into()));
     }
     Ok(parsed.to_string())
+}
+const PRIVATE: &str = "This address is inside a private network. NEXUS opens only public ones.";
+const UNKNOWN: &str = "its address cannot be looked up. Check the connection";
+
+/// The same, away from the threads that answer: the name of a site that is gone can take ten seconds to look up, and one page
+/// of channels asks for a hundred logos.
+async fn public_url(raw: &str) -> NexusResult<String> {
+    let raw = raw.to_string();
+    crate::apart(move || validate_public_http_url(&raw)).await
 }
 
 fn redirect_policy() -> reqwest::redirect::Policy {
@@ -169,7 +170,7 @@ async fn fetch_bytes_limited(
     raw_url: &str,
     max_bytes: u64,
 ) -> Result<Vec<u8>, NexusError> {
-    let url = validate_public_http_url(raw_url)?;
+    let url = public_url(raw_url).await?;
     let resp = http
         .get(&url)
         .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
@@ -538,40 +539,19 @@ impl HealthState {
     }
 }
 
-/// Map an HTTP probe result to a health state.
-pub fn classify_probe(status: Option<u16>, detail: &str) -> (HealthState, String) {
+/// What the answer of a channel says about it, and the words for it. Never the address: it may hold the password of the subscription.
+pub fn classify_probe(status: Option<u16>, why: &str) -> (HealthState, String) {
     match status {
         Some(200) | Some(206) => (HealthState::Reachable, String::new()),
-        Some(401) | Some(403) => (
-            HealthState::Unavailable,
-            "Rejected by server (401/403)".into(),
-        ),
-        Some(404) | Some(410) => (HealthState::Unavailable, "Stream not found (404)".into()),
-        Some(451) => (
-            HealthState::Unavailable,
-            "Blocked for legal/geo reasons (451)".into(),
-        ),
-        Some(c) if (500..600).contains(&c) => {
-            (HealthState::TemporaryError, format!("Server error ({})", c))
-        }
-        Some(c) => (
-            HealthState::TemporaryError,
-            format!("Unexpected HTTP status ({})", c),
-        ),
+        Some(c @ (401 | 403)) => (HealthState::Unavailable, format!("The provider says no ({c})")),
+        Some(c @ (404 | 410)) => (HealthState::Unavailable, format!("It is no longer at its address ({c})")),
+        Some(451) => (HealthState::Unavailable, "Not allowed by law in this country (451)".into()),
+        Some(c) if (500..600).contains(&c) => (HealthState::TemporaryError, format!("The provider has a problem ({c})")),
+        Some(c) => (HealthState::TemporaryError, format!("The provider answered {c}")),
+        None if why.contains("too long") => (HealthState::TemporaryError, "It took too long to answer".into()),
         None => {
-            let d = detail.to_ascii_lowercase();
-            if d.contains("unsupported")
-                || d.contains("not supported")
-                || d.contains("not playable")
-                || d.starts_with("rtp")
-                || d.starts_with("rtmp")
-            {
-                (HealthState::Unsupported, detail.to_string())
-            } else if d.contains("timed out") || d.contains("timeout") {
-                (HealthState::TemporaryError, "Connection timed out".into())
-            } else {
-                (HealthState::Unavailable, detail.to_string())
-            }
+            let mut c = why.chars();
+            (HealthState::Unavailable, c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default())
         }
     }
 }
@@ -618,6 +598,9 @@ impl LiveManager {
             .redirect(redirect_policy())
             .build()
             .map_err(|e| NexusError::Internal(format!("Live proxy HTTP init error: {}", e)))?;
+        // Until 1.0.0.80 a channel that did not answer kept the sentence of the network library, with the whole address in it: the name
+        // and the password of the subscription too. The page showed it under the red dot.
+        let _ = db.with_conn(|c| Ok(c.execute("UPDATE live_channels SET state_detail = NULL WHERE state_detail LIKE '%://%'", [])?));
         Ok(Self {
             keyring: CredentialVault::new(data_dir)?,
             http,
@@ -739,7 +722,8 @@ impl LiveManager {
                 "Username and password are required.".into(),
             ));
         }
-        let host = normalize_xtream_host(&req.host)?;
+        let raw = req.host.clone();
+        let host = crate::apart(move || normalize_xtream_host(&raw)).await?;
         let base = format!("{}/player_api.php", host.trim_end_matches('/'));
         let api = format!(
             "{}?username={}&password={}",
@@ -749,7 +733,7 @@ impl LiveManager {
         );
         let body = fetch_bytes_limited(&self.http, &api, 8 * 1024 * 1024).await?;
         let parsed: Value = serde_json::from_slice(&body)
-            .map_err(|_| NexusError::Validation("Portal did not return valid JSON.".into()))?;
+            .map_err(|_| NexusError::Validation("This provider does not answer as one with Xtream Codes does. Check its address.".into()))?;
         let auth_ok = parsed
             .get("user_info")
             .and_then(|u| u.get("auth"))
@@ -1064,7 +1048,7 @@ impl LiveManager {
                 );
                 let body = fetch_bytes_limited(&self.http, &api, 8 * 1024 * 1024).await?;
                 let parsed: Value = serde_json::from_slice(&body).map_err(|_| {
-                    NexusError::Validation("Portal did not return valid JSON.".into())
+                    NexusError::Validation("This provider does not answer as one with Xtream Codes does. Check its address.".into())
                 })?;
                 let auth_ok = parsed
                     .get("user_info")
@@ -1491,36 +1475,16 @@ impl LiveManager {
             .unwrap_or("http")
             .to_string();
         let (state, detail) = if scheme != "http" && scheme != "https" {
-            (
-                HealthState::Unsupported,
-                format!("Scheme '{}' not playable in-app", scheme),
-            )
+            (HealthState::Unsupported, format!("NEXUS cannot show {scheme} channels"))
         } else {
-            match validate_public_http_url(&url) {
-                Err(_) => (
-                    // A private host inside the user's own playlist is still a
-                    // real stream they own; mark it unsupported for the probe.
-                    HealthState::Unsupported,
-                    "Private/loopback address — not probed".into(),
-                ),
+            match public_url(&url).await {
+                Err(NexusError::Network(_)) => classify_probe(None, UNKNOWN),
+                Err(e) => (HealthState::Unsupported, e.said()),
                 Ok(safe_url) => {
-                    let attempt = self
-                        .http
-                        .get(&safe_url)
-                        .header("Range", "bytes=0-1")
-                        .timeout(Duration::from_secs(HEALTH_PROBE_TIMEOUT_SECS))
-                        .send()
-                        .await;
-                    match attempt {
-                        Ok(resp) => {
-                            let code = resp.status().as_u16();
-                            let (s, d) = classify_probe(Some(code), "");
-                            (s, d)
-                        }
-                        Err(e) => {
-                            let (s, d) = classify_probe(None, &e.to_string());
-                            (s, d)
-                        }
+                    let asked = self.http.get(&safe_url).header("Range", "bytes=0-1").timeout(Duration::from_secs(HEALTH_PROBE_TIMEOUT_SECS));
+                    match asked.send().await {
+                        Ok(resp) => classify_probe(Some(resp.status().as_u16()), ""),
+                        Err(e) => classify_probe(None, &crate::error::net(&e)),
                     }
                 }
             }
@@ -1818,6 +1782,8 @@ const PROXY_SNIFF_BYTES: usize = 512;
 const PROXY_LOGO_MAX_BYTES: usize = 8 * 1024 * 1024;
 /// How long a failed logo fetch stays cached (anti retry-storm).
 const LOGO_NEGATIVE_TTL_SECS: u64 = 300;
+/// And how long a site that does not answer is left alone: the line may be back soon.
+const LOGO_SILENT_TTL_SECS: u64 = 60;
 /// Bounded logo cache: entry count + total bytes.
 const LOGO_CACHE_MAX_ENTRIES: usize = 300;
 const LOGO_CACHE_MAX_BYTES: usize = 48 * 1024 * 1024;
@@ -1867,7 +1833,7 @@ impl LogoCacheState {
     fn negative_recent(&self, key: &str) -> bool {
         self.negatives
             .get(key)
-            .map(|t| t.elapsed() < Duration::from_secs(LOGO_NEGATIVE_TTL_SECS))
+            .map(|until| std::time::Instant::now() < *until)
             .unwrap_or(false)
     }
 
@@ -1890,11 +1856,11 @@ impl LogoCacheState {
         }
     }
 
-    fn mark_negative(&mut self, key: String) {
+    fn mark_negative(&mut self, key: String, secs: u64) {
         if self.negatives.len() >= 600 {
             self.negatives.clear();
         }
-        self.negatives.insert(key, std::time::Instant::now());
+        self.negatives.insert(key, std::time::Instant::now() + Duration::from_secs(secs));
     }
 }
 
@@ -1940,7 +1906,7 @@ impl LiveManager {
                 Ok(None) => break,
                 Err(_) => {
                     return Err(NexusError::Network(
-                        "Upstream connection dropped before any media data.".into(),
+                        "The provider closed the line before sending anything.".into(),
                     ));
                 }
             }
@@ -1977,7 +1943,7 @@ impl LiveManager {
     /// Proxy an arbitrary playlist-owned URL. Re-validated here on every call
     /// (including URLs produced by manifest rewriting).
     pub async fn proxy_fetch(&self, raw_url: &str) -> NexusResult<ProxyFetchResult> {
-        let safe = validate_public_http_url(raw_url)?;
+        let safe = public_url(raw_url).await?;
         self.proxy_fetch_validated(&safe).await
     }
 
@@ -1990,12 +1956,7 @@ impl LiveManager {
             .and_then(|v| v.as_str())
             .ok_or_else(|| NexusError::Internal("resolve returned no url".into()))?
             .to_string();
-        let safe = validate_public_http_url(&url).map_err(|_| {
-            NexusError::Validation(
-                "This channel points to a private or non-public network and cannot be played."
-                    .into(),
-            )
-        })?;
+        let safe = public_url(&url).await?;
         self.proxy_fetch_validated(&safe).await
     }
 
@@ -2005,7 +1966,7 @@ impl LiveManager {
     /// and a bounded positive+negative cache. Failures are cached briefly so
     /// a dead image host is never hammered on every catalog re-render.
     pub async fn logo_fetch(&self, raw_url: &str) -> NexusResult<(String, Vec<u8>, bool)> {
-        let safe = validate_public_http_url(raw_url)?;
+        let safe = url::Url::parse(raw_url.trim()).map_err(|_| NexusError::Validation("Not a valid URL.".into()))?.to_string();
         {
             let cache = self.logo_cache.lock().unwrap_or_else(|p| p.into_inner());
             if let Some(entry) = cache.get(&safe) {
@@ -2018,21 +1979,19 @@ impl LiveManager {
             }
         }
 
-        let mut resp = self
-            .proxy_http
-            .get(&safe)
-            .header("Accept", "image/*,*/*")
-            .timeout(Duration::from_secs(10))
-            .send()
-            .await
-            .map_err(sanitize_transport_error)?;
+        // A site that does not answer is not asked again for a while, like a picture that is not there.
+        let asked = match public_url(&safe).await {
+            Ok(u) => self.proxy_http.get(u).header("Accept", "image/*,*/*").timeout(Duration::from_secs(10)).send().await.map_err(sanitize_transport_error),
+            Err(e) => Err(e),
+        };
+        let mut resp = asked.inspect_err(|_| self.logo_cache.lock().unwrap_or_else(|p| p.into_inner()).mark_negative(safe.clone(), LOGO_SILENT_TTL_SECS))?;
 
         let status = resp.status();
         if !status.is_success() {
             self.logo_cache
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
-                .mark_negative(safe.clone());
+                .mark_negative(safe.clone(), LOGO_NEGATIVE_TTL_SECS);
             return Err(NexusError::Validation(format!(
                 "Logo fetch returned HTTP {}.",
                 status.as_u16()
@@ -2062,7 +2021,7 @@ impl LiveManager {
             self.logo_cache
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
-                .mark_negative(safe.clone());
+                .mark_negative(safe.clone(), LOGO_NEGATIVE_TTL_SECS);
             return Err(NexusError::Validation(
                 "Logo response is empty or exceeds the size cap.".into(),
             ));
@@ -2077,7 +2036,7 @@ impl LiveManager {
                     self.logo_cache
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
-                        .mark_negative(safe.clone());
+                        .mark_negative(safe.clone(), LOGO_NEGATIVE_TTL_SECS);
                     return Err(NexusError::Validation(
                         "Upstream did not return an image.".into(),
                     ));
@@ -2098,292 +2057,58 @@ impl LiveManager {
         Ok((ct_final, bytes, false))
     }
 
-    // ---- r35 diagnostics ---------------------------------------------------
+    // ---- why a channel does not play ----------------------------------------
 
-    /// Independent, bounded diagnostics for ONE channel. Distinguishes URL
-    /// resolution, upstream reachability, manifest validity, variant
-    /// reachability, segment accessibility and logo metadata availability.
-    /// NO resolved URL is echoed back (it may embed portal credentials).
+    /// Looks step by step, as a player does: the address of the channel, its list, the list of one size of the picture, the first
+    /// piece of film. One word: the page has the sentence for it (`modules/live/failure.ts`). Never the address, which may hold the
+    /// password of the subscription.
     pub async fn diag_channel(&self, channel_id: &str) -> NexusResult<Value> {
-        let mut steps: Vec<Value> = Vec::new();
-
-        let resolved = match self.resolve_channel_url(channel_id) {
-            Ok(v) => v,
-            Err(e) => {
-                steps.push(json!({ "name": "url_resolved", "ok": false, "detail": e.to_string() }));
-                return Ok(json!({
-                    "channel_id": channel_id, "steps": steps,
-                    "stream_type": "none", "summary": "unresolved",
-                    "logo_url_available": false
-                }));
-            }
+        let summary = match self.resolve_channel_url(channel_id) {
+            Ok(found) => self.why_not(found["url"].as_str().unwrap_or("")).await.unwrap_or_else(|stopped| stopped),
+            Err(_) => "gone",
         };
-        steps.push(json!({
-            "name": "url_resolved", "ok": true,
-            "detail": "Stream URL resolved server-side (details withheld)."
-        }));
+        Ok(json!({ "summary": summary }))
+    }
 
-        let url = resolved
-            .get("url")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let safe = match validate_public_http_url(&url) {
-            Ok(s) => s,
-            Err(e) => {
-                // Distinguish policy blocks (SSRF guard) from plain DNS/network
-                // failures: ".invalid" hosts are unreachable, not blocked.
-                let msg = e.to_string();
-                let is_policy_block = msg.contains("private/loopback")
-                    || msg.contains("non-public")
-                    || msg.contains("private network");
-                steps.push(json!({
-                    "name": "host_allowed", "ok": false,
-                    "detail": if is_policy_block {
-                        "Private/loopback or non-public host — blocked by SSRF guard.".to_string()
-                    } else {
-                        format!("Host validation failed (DNS or address): {msg}")
-                    }
-                }));
-                return Ok(json!({
-                    "channel_id": channel_id, "steps": steps,
-                    "stream_type": "none",
-                    "summary": if is_policy_block { "blocked" } else { "unreachable" },
-                    "logo_url_available": false
-                }));
-            }
+    async fn why_not(&self, url: &str) -> Result<&'static str, &'static str> {
+        let (mut list, mut base) = match self.list_at(url).await? {
+            Some(l) => l,
+            None => return Ok("film"),
         };
-        steps.push(json!({
-            "name": "host_allowed", "ok": true, "detail": "Public host, http(s) only."
-        }));
-
-        let logo_available = self
-            .db
-            .with_conn(|conn| {
-                match conn.query_row(
-                    "SELECT IFNULL(logo_url,'') FROM live_channels WHERE id=?1",
-                    [channel_id],
-                    |r| r.get::<_, String>(0),
-                ) {
-                    Ok(v) => Ok(!v.trim().is_empty()),
-                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
-                    Err(e) => Err(NexusError::from(e)),
-                }
-            })
-            .unwrap_or(false);
-
-        let mut resp = match self
-            .proxy_fetch_response(&safe, None, Some(Duration::from_secs(8)))
-            .await
-        {
-            Ok(r) => r,
-            Err(e) => {
-                steps.push(
-                    json!({ "name": "manifest_reachable", "ok": false, "detail": e.to_string() }),
-                );
-                return Ok(json!({
-                    "channel_id": channel_id, "steps": steps,
-                    "stream_type": "none", "summary": "unreachable",
-                    "logo_url_available": logo_available
-                }));
-            }
-        };
-
-        let code = resp.status();
-        if !code.is_success() {
-            let hint = if matches!(code.as_u16(), 401 | 403) {
-                "credentials or authorization may be expired"
-            } else {
-                "upstream refused the request"
-            };
-            steps.push(json!({
-                "name": "manifest_reachable", "ok": false,
-                "detail": format!("HTTP {} — {}", code.as_u16(), hint)
-            }));
-            return Ok(json!({
-                "channel_id": channel_id, "steps": steps,
-                "stream_type": "none", "summary": "http-error",
-                "logo_url_available": logo_available
-            }));
+        if list.contains("#EXT-X-STREAM-INF") {
+            let one = first_stream_uri(&list, &base).ok_or("empty")?;
+            (list, base) = self.list_at(&one).await.map_err(|_| "half")?.ok_or("empty")?;
         }
-        steps.push(json!({
-            "name": "manifest_reachable", "ok": true,
-            "detail": format!("HTTP {}", code.as_u16())
-        }));
+        let piece = first_stream_uri(&list, &base).ok_or("empty")?;
+        let piece = public_url(&piece).await.map_err(|_| "half")?;
+        let came = self.proxy_fetch_response(&piece, Some("bytes=0-1"), Some(Duration::from_secs(6))).await.map_err(|_| "half")?;
+        Ok(if came.status().is_success() { "answers" } else { "half" })
+    }
 
-        let ct = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .split(';')
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_ascii_lowercase();
-
+    /// The list at this address and where it stands; `None` when something else is there, as a whole film.
+    async fn list_at(&self, url: &str) -> Result<Option<(String, url::Url)>, &'static str> {
+        let safe = public_url(url).await.map_err(|e| if matches!(e, NexusError::Network(_)) { "silent" } else { "private" })?;
+        let mut resp = self.proxy_fetch_response(&safe, None, Some(Duration::from_secs(8))).await.map_err(|_| "silent")?;
+        if !resp.status().is_success() {
+            return Err("refused");
+        }
+        let kind = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
         let mut body: Vec<u8> = Vec::new();
         while body.len() < PROXY_MANIFEST_MAX_BYTES {
             match resp.chunk().await {
                 Ok(Some(chunk)) => body.extend_from_slice(&chunk),
                 Ok(None) | Err(_) => break,
             }
-        }
-        let looks = looks_like_manifest(&body[..body.len().min(PROXY_SNIFF_BYTES)], &ct);
-        if !looks {
-            steps.push(json!({
-                "name": "manifest_valid", "ok": false,
-                "detail": "Body is not an HLS playlist (no #EXTM3U) — direct stream."
-            }));
-            return Ok(json!({
-                "channel_id": channel_id, "steps": steps,
-                "stream_type": "direct", "summary": "direct-stream",
-                "logo_url_available": logo_available
-            }));
-        }
-        steps.push(json!({
-            "name": "manifest_valid", "ok": true, "detail": "Playlist contains #EXTM3U."
-        }));
-
-        let base = url::Url::parse(&safe)
-            .map_err(|_| NexusError::Internal("Diag base URL parse failed.".into()))?;
-        let text = String::from_utf8_lossy(&body).to_string();
-
-        let segment_uri: Option<String> = if text.contains("#EXT-X-STREAM-INF") {
-            match first_stream_uri(&text, &base) {
-                Some(variant) => {
-                    let mut vresp = match self
-                        .proxy_fetch_response(&variant, None, Some(Duration::from_secs(8)))
-                        .await
-                    {
-                        Ok(r) => r,
-                        Err(e) => {
-                            steps.push(json!({
-                                "name": "variant_reachable", "ok": false, "detail": e.to_string()
-                            }));
-                            return Ok(json!({
-                                "channel_id": channel_id, "steps": steps,
-                                "stream_type": "hls", "summary": "variant-failing",
-                                "logo_url_available": logo_available
-                            }));
-                        }
-                    };
-                    let vcode = vresp.status();
-                    if !vcode.is_success() {
-                        steps.push(json!({
-                            "name": "variant_reachable", "ok": false,
-                            "detail": format!("HTTP {}", vcode.as_u16())
-                        }));
-                        return Ok(json!({
-                            "channel_id": channel_id, "steps": steps,
-                            "stream_type": "hls", "summary": "variant-failing",
-                            "logo_url_available": logo_available
-                        }));
-                    }
-                    let mut vbody: Vec<u8> = Vec::new();
-                    while vbody.len() < PROXY_MANIFEST_MAX_BYTES {
-                        match vresp.chunk().await {
-                            Ok(Some(chunk)) => vbody.extend_from_slice(&chunk),
-                            Ok(None) | Err(_) => break,
-                        }
-                    }
-                    if !looks_like_manifest(&vbody[..vbody.len().min(PROXY_SNIFF_BYTES)], "") {
-                        steps.push(json!({
-                            "name": "manifest_valid", "ok": false,
-                            "detail": "Variant playlist is not valid HLS."
-                        }));
-                        return Ok(json!({
-                            "channel_id": channel_id, "steps": steps,
-                            "stream_type": "hls", "summary": "invalid-variant",
-                            "logo_url_available": logo_available
-                        }));
-                    }
-                    steps.push(json!({
-                        "name": "variant_reachable", "ok": true,
-                        "detail": "Master variant playlist OK."
-                    }));
-                    let vbase = url::Url::parse(&variant)
-                        .map_err(|_| NexusError::Internal("Variant base parse failed.".into()))?;
-                    let vtext = String::from_utf8_lossy(&vbody).to_string();
-                    first_stream_uri(&vtext, &vbase)
-                }
-                None => {
-                    steps.push(json!({
-                        "name": "manifest_valid", "ok": false,
-                        "detail": "Master playlist has no variant URI."
-                    }));
-                    return Ok(json!({
-                        "channel_id": channel_id, "steps": steps,
-                        "stream_type": "hls", "summary": "invalid-master",
-                        "logo_url_available": logo_available
-                    }));
-                }
+            // A film has no end: its first bytes are enough to know it.
+            if body.len() >= PROXY_SNIFF_BYTES && !looks_like_manifest(&body[..PROXY_SNIFF_BYTES], &kind) {
+                return Ok(None);
             }
-        } else {
-            first_stream_uri(&text, &base)
-        };
-
-        match segment_uri {
-            None => {
-                steps.push(json!({
-                    "name": "segments_accessible", "ok": false,
-                    "detail": "No media segment found in playlist."
-                }));
-                Ok(json!({
-                    "channel_id": channel_id, "steps": steps,
-                    "stream_type": "hls", "summary": "no-segments",
-                    "logo_url_available": logo_available
-                }))
-            }
-            Some(seg) => match validate_public_http_url(&seg) {
-                Err(_) => {
-                    steps.push(json!({
-                        "name": "segments_accessible", "ok": false,
-                        "detail": "Segment host failed SSRF validation."
-                    }));
-                    Ok(json!({
-                        "channel_id": channel_id, "steps": steps,
-                        "stream_type": "hls", "summary": "segments-failing",
-                        "logo_url_available": logo_available
-                    }))
-                }
-                Ok(seg_safe) => {
-                    match self
-                        .proxy_fetch_response(
-                            &seg_safe,
-                            Some("bytes=0-1"),
-                            Some(Duration::from_secs(6)),
-                        )
-                        .await
-                    {
-                        Err(e) => {
-                            steps.push(json!({
-                                "name": "segments_accessible", "ok": false, "detail": e.to_string()
-                            }));
-                            Ok(json!({
-                                "channel_id": channel_id, "steps": steps,
-                                "stream_type": "hls", "summary": "segments-failing",
-                                "logo_url_available": logo_available
-                            }))
-                        }
-                        Ok(sresp) => {
-                            let scode = sresp.status();
-                            let ok = scode.is_success() || scode.as_u16() == 206;
-                            steps.push(json!({
-                                "name": "segments_accessible", "ok": ok,
-                                "detail": format!("HTTP {}", scode.as_u16())
-                            }));
-                            Ok(json!({
-                                "channel_id": channel_id, "steps": steps,
-                                "stream_type": "hls",
-                                "summary": if ok { "playable-candidate" } else { "segments-failing" },
-                                "logo_url_available": logo_available
-                            }))
-                        }
-                    }
-                }
-            },
         }
+        if !looks_like_manifest(&body[..body.len().min(PROXY_SNIFF_BYTES)], &kind) {
+            return Ok(None);
+        }
+        let base = url::Url::parse(&safe).map_err(|_| "silent")?;
+        Ok(Some((String::from_utf8_lossy(&body).into_owned(), base)))
     }
 }
 
@@ -2526,7 +2251,7 @@ pub fn first_stream_uri(body: &str, base: &url::Url) -> Option<String> {
 fn normalize_playlist_name(name: &str) -> NexusResult<String> {
     let n = name.trim();
     if n.is_empty() {
-        return Err(NexusError::Validation("Playlist name is required.".into()));
+        return Err(NexusError::Validation("Give the list a name.".into()));
     }
     if n.len() > 120 {
         return Err(NexusError::Validation(
@@ -2539,7 +2264,7 @@ fn normalize_playlist_name(name: &str) -> NexusResult<String> {
 fn normalize_xtream_host(raw: &str) -> NexusResult<String> {
     let trimmed = raw.trim().trim_end_matches('/');
     if trimmed.is_empty() {
-        return Err(NexusError::Validation("Portal host is required.".into()));
+        return Err(NexusError::Validation("Write the address of the provider.".into()));
     }
     let with_scheme = if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
         trimmed.to_string()
@@ -2720,18 +2445,46 @@ mod r31_live_tests {
 
     #[test]
     fn probe_classification() {
-        assert_eq!(classify_probe(Some(200), "").0, HealthState::Reachable);
-        assert_eq!(classify_probe(Some(206), "").0, HealthState::Reachable);
-        assert_eq!(classify_probe(Some(401), "").0, HealthState::Unavailable);
-        assert_eq!(classify_probe(Some(503), "").0, HealthState::TemporaryError);
-        assert_eq!(
-            classify_probe(None, "connection timed out").0,
-            HealthState::TemporaryError
-        );
-        assert_eq!(
-            classify_probe(None, "scheme not supported").0,
-            HealthState::Unsupported
-        );
+        let state = |code| classify_probe(Some(code), "").0;
+        assert_eq!([200, 206, 401, 404, 503, 302].map(state), [HealthState::Reachable, HealthState::Reachable, HealthState::Unavailable, HealthState::Unavailable, HealthState::TemporaryError, HealthState::TemporaryError]);
+        assert_eq!(classify_probe(None, "it took too long to answer"), (HealthState::TemporaryError, "It took too long to answer".into()));
+        assert_eq!(classify_probe(None, "it refused the connection"), (HealthState::Unavailable, "It refused the connection".into()));
+    }
+
+    /// The address of a channel holds the name and the password of the subscription: a check never repeats it, and what an
+    /// earlier version kept goes away.
+    #[tokio::test]
+    async fn a_check_never_tells_the_address() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("nexus.db")).unwrap();
+        let live = LiveManager::new(db.clone(), dir.path()).unwrap();
+        // Nobody listens there: the port is free again as soon as it is known.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let list = dir.path().join("lista.m3u");
+        std::fs::write(&list, format!("#EXTM3U\n#EXTINF:-1,Uno\nhttp://mario:segreto@non-esiste.invalid/mario/segreto/1.ts\n#EXTINF:-1,Due\nhttp://127.0.0.1:{port}/mario/segreto/2.ts\n#EXTINF:-1,Tre\nhttp://192.168.7.7/mario/segreto/3.ts\n")).unwrap();
+        live.import_m3u("Prova", None, Some(list.to_str().unwrap())).await.unwrap();
+        // SAFETY: no other test reads or writes this variable.
+        unsafe { std::env::set_var("NEXUS_LIVE_TEST", format!("127.0.0.1:{port}")) };
+        let ids: Vec<(String, String)> = db.with_conn(|c| Ok(c.prepare("SELECT id, name FROM live_channels ORDER BY name")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?)).unwrap();
+        let mut said = HashMap::new();
+        for (id, name) in &ids {
+            // A program that is given out opens no address of this computer, not even for a test.
+            if name == "Due" && !cfg!(debug_assertions) {
+                continue;
+            }
+            let r = live.check_channel(id).await.unwrap();
+            assert!(!r.to_string().contains("segreto"), "{r}");
+            said.insert(name.as_str(), (r["state"].as_str().unwrap().to_string(), r["detail"].as_str().unwrap().to_string()));
+            let why = live.diag_channel(id).await.unwrap()["summary"].as_str().unwrap().to_string();
+            assert_eq!(why, if name == "Tre" { "private" } else { "silent" }, "{name}");
+        }
+        assert_eq!(said["Uno"], ("unavailable".into(), "Its address cannot be looked up. Check the connection".into()), "a provider that is gone is not a private address");
+        assert!(said.get("Due").is_none_or(|d| *d == ("unavailable".into(), "It refused the connection".into())), "{said:?}");
+        assert_eq!(said["Tre"].0, "unsupported");
+        db.with_conn(|c| Ok(c.execute("UPDATE live_channels SET state_detail = 'error sending request for url (http://x/mario/segreto/1.ts)'", [])?)).unwrap();
+        LiveManager::new(db.clone(), dir.path()).unwrap();
+        let left: i64 = db.with_conn(|c| Ok(c.query_row("SELECT COUNT(*) FROM live_channels WHERE state_detail IS NOT NULL", [], |r| r.get(0))?)).unwrap();
+        assert_eq!(left, 0, "an address kept by an earlier version is still there");
     }
 
     #[test]

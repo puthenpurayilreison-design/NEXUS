@@ -64,7 +64,7 @@ impl VaultManager {
             return Err(invalid("There are no passwords to look for yet."));
         }
         {
-            let mut l = self.leaks.lock().map_err(|_| NexusError::Internal("The look for leaks is stuck.".into()))?;
+            let mut l = self.leaks.lock().unwrap_or_else(|p| p.into_inner());
             if l.running {
                 return Ok(l.clone());
             }
@@ -109,7 +109,7 @@ impl VaultManager {
             let (n, print, ids) = one?;
             // Written at once: what was found stays also when the rest is stopped.
             let found = self.leaks_note(&ids, &print, n)?;
-            let mut l = self.leaks.lock().map_err(|_| NexusError::Internal("The look for leaks is stuck.".into()))?;
+            let mut l = self.leaks.lock().unwrap_or_else(|p| p.into_inner());
             l.done += 1;
             l.found += found;
             if l.stop {

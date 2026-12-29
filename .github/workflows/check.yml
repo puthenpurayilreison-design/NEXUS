@@ -71,7 +71,7 @@ jobs:
           try() { echo "== $*"; "$@" 2>&1 || { OK=1; echo "  FAIL $*"; }; }
           {
             case ${{ matrix.part }} in
-            1) try node smoke.mjs; try node explain_test.mjs; try node css_order.mjs; try node ai_store.mjs; try node ai_text.mjs
+            1) try node smoke.mjs; try node explain_test.mjs; try node css_order.mjs; try node built.mjs; try node ai_store.mjs; try node ai_text.mjs; try node faces.mjs
                try node hard.mjs long nexus-dark 1280x800; try node hard.mjs rtl gold-light 1024x640; try node hard.mjs big classic-dark 853x533
                try env TABS=1 node hard.mjs long nexus-dark 390x844;;
             2) try node broken.mjs refuse; try node broken.mjs slow; try node twice.mjs count,transfers,live,ai; try node late.mjs; try node leaks.mjs
@@ -115,6 +115,8 @@ jobs:
           NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &
           sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"; OK=0
           node ui.mjs 1440x900,1024x700,390x844 "$THEMES" > "/tmp/report/ui-$NAME.txt" 2>&1 || OK=1
+          # On those pictures: words hard to read, and what is chosen but looks like the rest.
+          python3 -m pip install --quiet --disable-pip-version-check pillow numpy > /dev/null 2>&1; python3 ui_contrast.py >> "/tmp/report/ui-$NAME.txt" 2>&1 || true
           case "$SUITES" in *credits*)
             for theme in ${THEMES//,/ }; do case "$theme" in nexus-light|glassmorphism-dark|gold-dark)
               for size in 1440x900 390x844; do node overlays.mjs "$theme" "$size" about,credits >> "/tmp/report/overlays-$NAME.txt" 2>&1 || OK=1; done;; esac
@@ -128,7 +130,7 @@ jobs:
         if: always()
         with: { name: 'report-pictures-${{ env.NAME }}', path: /tmp/report, retention-days: 3 }
 
-  # The engine is compiled only when Rust has changed; otherwise the one of before is used.
+  # The engine is compiled only when something in it has changed, its pages and lists too; otherwise the one of before is used (warm.yml: same key).
   engine:
     needs: what
     if: needs.what.outputs.SUITES != '' || needs.what.outputs.RUST == 'yes'
@@ -141,7 +143,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: /tmp/engine
-          key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/nexus-core/data/**', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
+          key: engine-${{ hashFiles('application/backend/nexus-core/**', 'application/backend/nexus-host/**', 'application/backend/Cargo.*', 'application/frontend/index.html') }}
       - name: libraries of the engine
         if: steps.engine.outputs.cache-hit != 'true'
         uses: actions/cache@v6

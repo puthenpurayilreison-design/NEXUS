@@ -1,6 +1,7 @@
 name: warm
 
-# Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust.
+# Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. The key of the engine is the one
+# of check.yml, letter by letter: with another one nobody finds it.
 
 on:
   push:
@@ -18,7 +19,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: /tmp/engine
-          key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
+          key: engine-${{ hashFiles('application/backend/nexus-core/**', 'application/backend/nexus-host/**', 'application/backend/Cargo.*', 'application/frontend/index.html') }}
       - id: libs
         uses: actions/cache@v6
         with:

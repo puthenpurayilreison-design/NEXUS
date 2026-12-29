@@ -8,6 +8,7 @@ import { SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart, LiveSeries } from '../../components/LiveChart';
 import { AnimatedNumber } from '../../components/motionKit';
 import { ActivityRing } from '../../components/ActivityRing';
+import { Bits } from '../../components/Bits';
 import { cardsOf } from '../../state/graphics';
 import { shortCard, tidyModel } from '../../utils/hardware';
 import { isMotionDisabled } from '../../utils/motion';
@@ -231,7 +232,7 @@ export const PerformancePanel: React.FC<{
             </span>
             <span className="home-tile-ring"><ActivityRing value={m.value} color={m.color} /></span>
             <AnimatedNumber value={m.value} format={(v) => `${Math.round(v)}%`} className="home-tile-value" />
-            <span className="home-tile-note">{m.note}</span>
+            <Bits className="home-tile-note" by=", " of={m.note.split(', ')} />
             <span className="home-tile-meter" aria-hidden="true">
               <i style={{ transform: `scaleX(${(m.value ?? 0) / 100})` }} />
             </span>

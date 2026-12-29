@@ -63,7 +63,7 @@ Run it with the page you built: `NEXUS_WEB_DIR=../frontend/web-bundle target/rel
 
 ### 4. The Windows installer
 
-On Windows, after step 3, `scripts/nexus_setup.nsi` with `makensis` makes `NEXUS-Setup-<version>.exe`. The exact command, with every `-D` value, is in the `windows` job of `.github/workflows/release.yml`.
+On Windows, after step 3, `makensis nexus_setup.nsi` in the folder `scripts` makes `NEXUS-Setup-<version>.exe` from the files in `pack/NEXUS-Portable`: the `windows` job of `.github/workflows/release.yml` shows what to put there. `scripts/ci/setup_windows.sh <NEXUS.exe>` does it all and tries the Setup.
 
 ### 5. All the tests
 

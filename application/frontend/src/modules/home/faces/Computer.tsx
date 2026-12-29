@@ -3,9 +3,11 @@ import React, { useEffect, useState } from 'react';
 import { Activity, ArrowDown, ArrowUp, BatteryCharging, BatteryFull, Cpu, HardDrive, MemoryStick, MonitorCog, Sparkles, Wifi } from 'lucide-react';
 import { formatBytes, formatSpeed, nexusRpc } from '../../../api/client';
 import { ActivityRing } from '../../../components/ActivityRing';
+import { Bits } from '../../../components/Bits';
 import { useOverview, useReading } from '../../../state/overview';
 import type { CleanerScanReport, TelemetryPoint } from '../../../types/nexus';
 import { useCard } from '../../../state/graphics';
+import { programName } from '../../../utils/hardware';
 import { ago, driveName, metricsOf, type MetricId } from '../model';
 import { Blank, Top, words, type FaceProps, type Icon } from './parts';
 
@@ -32,7 +34,7 @@ export const MetricFace: React.FC<FaceProps> = ({ options, w, h, go }) => {
       <Top icon={PARTS[part].icon}>{PARTS[part].label}</Top>
       {!wide && <span className="hx-gauge"><ActivityRing value={m.value} color={COLOR[part]} size={86} thickness={9} /><b>{m.value === null ? '–' : Math.round(m.value)}<small>{m.value === null ? '' : '%'}</small></b></span>}
       {wide && <b className="hx-big">{m.value === null ? '–' : `${Math.round(m.value)}%`}</b>}
-      <small className="hx-note">{m.note}</small>
+      <Bits as="small" className="hx-note" by=", " of={m.note.split(', ')} />
       {wide && line && <Spark points={line} color={COLOR[part]} />}
       {wide && !line && <i className="hx-bar" style={{ '--c': COLOR[part] } as React.CSSProperties}><em style={{ transform: `scaleX(${(m.value ?? 0) / 100})` }} /></i>}
     </button>
@@ -52,16 +54,17 @@ export const NetworkFace: React.FC<FaceProps> = ({ go }) => {
   );
 };
 
-export const StorageFace: React.FC<FaceProps> = ({ go, h }) => {
+export const StorageFace: React.FC<FaceProps> = ({ go }) => {
   const drives = useOverview((o) => o?.system.drives ?? null);
   if (!drives) return <div className="hx" />;
   return (
     <button type="button" className="hx hx-drives" onClick={() => go('cleaner')}>
       <Top icon={HardDrive}>Storage</Top>
-      <ul>
-        {drives.slice(0, Math.max(1, Math.floor((h - 2.4) / 2.6))).map((d) => (
+      {/* As many as there is room for (.hx-fit): the ones that are nearly full come first, they are the ones to know about. */}
+      <ul className="hx-fit">
+        {[...drives].sort((a, b) => Number(b.usage_pct >= 90) - Number(a.usage_pct >= 90)).map((d) => (
           <li key={d.mount_point} data-full={d.usage_pct >= 90 || undefined}>
-            <span><strong>{driveName(d) === '/' ? 'This computer' : driveName(d)}</strong><small>{formatBytes(d.available_bytes, 0)} free of {formatBytes(d.total_bytes, 0)}</small></span>
+            <span><strong>{driveName(d) === '/' ? 'This computer' : driveName(d)}</strong><small>{formatBytes(d.available_bytes, 0)} free<span> of {formatBytes(d.total_bytes, 0)}</span></small></span>
             <i className="hx-bar" style={{ '--c': 'var(--viz-disk)' } as React.CSSProperties}><em style={{ transform: `scaleX(${d.usage_pct / 100})` }} /></i>
           </li>
         ))}
@@ -85,15 +88,15 @@ export const BatteryFace: React.FC<FaceProps> = ({ w }) => {
   );
 };
 
-export const ProcessesFace: React.FC<FaceProps> = ({ options, h, go }) => {
+export const ProcessesFace: React.FC<FaceProps> = ({ options, go }) => {
   const by = words(options.by) === 'memory' ? 'memory' : 'cpu', all = useOverview((o) => o?.system.top_processes ?? null);
   if (!all) return <div className="hx" />;
-  const rows = [...all].sort((a, b) => (by === 'cpu' ? b.cpu_pct - a.cpu_pct : b.memory_bytes - a.memory_bytes)).slice(0, Math.max(2, Math.floor((h - 2) / 1.75))), top = Math.max(...rows.map((p) => (by === 'cpu' ? p.cpu_pct : p.memory_bytes)), 1);
+  const rows = [...all].sort((a, b) => (by === 'cpu' ? b.cpu_pct - a.cpu_pct : b.memory_bytes - a.memory_bytes)).slice(0, 16), top = Math.max(...rows.map((p) => (by === 'cpu' ? p.cpu_pct : p.memory_bytes)), 1);
   return (
     <button type="button" className="hx hx-apps" onClick={() => go('analyzer')}>
       <Top icon={Activity}>{by === 'cpu' ? 'Working the most' : 'Most memory'}</Top>
-      <ul>
-        {rows.map((p) => <li key={p.pid}><i style={{ transform: `scaleX(${(by === 'cpu' ? p.cpu_pct : p.memory_bytes) / top})` }} /><strong>{p.name.replace(/\.exe$/i, '')}</strong><b>{by === 'cpu' ? `${p.cpu_pct.toFixed(p.cpu_pct < 10 ? 1 : 0)}%` : formatBytes(p.memory_bytes, 0)}</b></li>)}
+      <ul className="hx-fit">
+        {rows.map((p) => <li key={p.pid}><i style={{ transform: `scaleX(${(by === 'cpu' ? p.cpu_pct : p.memory_bytes) / top})` }} /><strong>{programName(p.name.replace(/\.exe$/i, ''))}</strong><b>{by === 'cpu' ? `${p.cpu_pct.toFixed(p.cpu_pct < 10 ? 1 : 0)}%` : formatBytes(p.memory_bytes, 0)}</b></li>)}
       </ul>
     </button>
   );

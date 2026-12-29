@@ -63,7 +63,7 @@ export const KINDS: Kind[] = [
   k('telemetry', 'Performance', 2, Activity, 'Processor, graphics, memory and storage, with the last minutes.', [8, 22], { own: true, least: [6, S], most: [12, 60], sizes: [[6, 22], [8, 22], [12, 22]], weight: 86, give: 10 }),
   k('art', 'Living Art', 1, Palette, 'A small world in 3D, alive on your page. A tap opens it in the whole window.', ART[1], { one: true, face: ArtFace, full: true, least: [2, 6], most: [12, 40], sizes: ART, weight: 88, give: 16 }),
   k('network', 'Network', 2, Wifi, 'What comes in and what goes out, now.', WI, { face: NetworkFace, least: [3, 6], most: [8, 20], sizes: [[3, S], WI, [6, 10]], weight: 38, give: 6 }),
-  k('storage', 'Drives', 2, HardDrive, 'How much room every drive has left.', WI, { face: StorageFace, least: [3, 6], most: [8, 24], weight: 34, give: 8 }),
+  k('storage', 'Drives', 2, HardDrive, 'How much room every drive has left.', WI, { face: StorageFace, least: [3, 6], most: [8, 24], sizes: [[3, S], WI, LA], weight: 34, give: 8 }),
   k('processes', 'Programs', 2, TrendingUp, 'What works the most, or holds the most memory.', [4, 12], { face: ProcessesFace, asks: true, least: [3, 7], most: [8, 28], sizes: [WI, [4, 12], LA], weight: 32, give: 8 }),
   k('battery', 'Battery', 2, BatteryFull, 'How full it is, and whether it is charging.', SM, { face: BatteryFace, least: [2, 6], most: [6, 14], sizes: [SM, WI], weight: 42, give: 3, not: () => (lastOverview()?.system.battery.available === false ? 'This computer has no battery' : null) }),
   k('cleaner', 'Safe to clear', 2, Sparkles, 'What the last look found, one tap from cleaning.', SM, { face: CleanerFace, least: [2, 6], most: [6, 14], sizes: [SM, WI], weight: 28, give: 3 }),
@@ -72,7 +72,7 @@ export const KINDS: Kind[] = [
   k('ask', 'Ask the AI', 3, Bot, 'A question, answered on the AI page.', [6, 5], { face: AskFace, least: [3, 5], most: [12, 10], sizes: [[4, 5], [6, 5], [12, 5]], weight: 52, give: 3 }),
   k('study', 'Study', 3, GraduationCap, 'The questions to go over today, and how many days are left before a test.', SM, { face: StudyFace, sizes: [SM, WI, LA], least: [2, 6], most: [8, 24], weight: 55, give: 5 }),
   k('vault', 'Private Vault', 3, Lock, 'Whether it is locked, and what is inside.', [6, 8], { own: true, least: [3, 5], most: [12, 40], sizes: [[4, 8], [6, 8], [12, 6]], weight: 34, give: 5 }),
-  k('mail', 'Temp Mail', 3, Mail, 'Your throwaway address, and what has arrived.', WI, { face: MailFace, least: [3, 7], most: [8, 24], weight: 26, give: 8 }),
+  k('mail', 'Temp Mail', 3, Mail, 'Your throwaway address, and what has arrived.', WI, { face: MailFace, least: [3, 7], most: [8, 24], sizes: [[3, S], WI, LA], weight: 26, give: 8 }),
   k('downloads', 'In progress', 4, Loader, 'What NEXUS is working on.', [6, 8], { own: true, least: [4, 6], most: [12, 60], sizes: [[4, 8], [6, 8], [12, 8]], weight: 57, give: 6 }),
   k('recent_files', 'Recent files', 4, FileClock, 'What you made last.', [12, 10], { own: true, least: [4, 8], most: [12, 40], sizes: [[4, 10], [6, 10], [12, 10]], weight: 45, give: 3 }),
 ];

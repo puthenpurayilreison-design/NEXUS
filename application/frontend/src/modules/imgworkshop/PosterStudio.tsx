@@ -39,6 +39,9 @@ const look = (o: FabricObject) =>
 const isBg = (o: FabricObject) => (o as Named).layerName === BG;
 const nameOf = (o: FabricObject) => (o as Named).layerName || (o instanceof FxText ? `“${o.text.slice(0, 22)}”` : o instanceof FabricImage ? 'Picture' : 'Shape');
 
+/** The backgrounds that are ready: a name for who does not see them, one colour or a few that go into each other. */
+const BACKS = [['White', '#ffffff'], ['Black', '#0b0b0f'], ['Paper', '#f4efe6'], ['Sunset', '#1a1446', '#5b2bd6', '#ff5fa2'], ['Deep water', '#0f2027', '#2c5364'], ['Rose', '#ff9a9e', '#fecfef'], ['Sun', '#ffd60a', '#ff7a00'], ['Sky', '#00c6ff', '#0072ff'], ['Meadow', '#11998e', '#38ef7d']];
+
 export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming: { blob: Blob; name: string; n: number } | null }> = ({ notify, active, incoming }) => {
   const el = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -559,6 +562,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
   const curFont = text ? FONTS.find((f) => f.family === text.fontFamily) ?? FONTS[0] : null;
   const back = bg();
   const backMode = !back || back.fill === 'transparent' ? 'none' : typeof back.fill === 'string' ? 'solid' : 'linear';
+  const backOf = !back?.fill ? '' : typeof back.fill === 'string' ? back.fill : ((back.fill as { colorStops?: { color: string }[] }).colorStops ?? []).map((x) => x.color).join();
 
   return (
     <div className="iw-studio" data-testid="imgw-poster">
@@ -696,9 +700,9 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
             <section className="iw-card">
               <h4>Poster background</h4>
               <div className="iw-swatches" role="radiogroup" aria-label="Background">
-                <button type="button" role="radio" aria-checked={backMode === 'none'} data-none title="Transparent" onClick={() => setBackground(null)} />
-                {[['#ffffff'], ['#0b0b0f'], ['#f4efe6'], ['#1a1446', '#5b2bd6', '#ff5fa2'], ['#0f2027', '#2c5364'], ['#ff9a9e', '#fecfef'], ['#ffd60a', '#ff7a00'], ['#00c6ff', '#0072ff'], ['#11998e', '#38ef7d']].map((cs) => (
-                  <button key={cs.join()} type="button" role="radio" aria-checked={false} style={{ background: cs.length > 1 ? `linear-gradient(145deg, ${cs.join(',')})` : cs[0] }} onClick={() => setBackground(cs)} />
+                <button type="button" role="radio" aria-checked={backMode === 'none'} data-none title="Transparent" aria-label="Transparent" onClick={() => setBackground(null)} />
+                {BACKS.map(([name, ...cs]) => (
+                  <button key={name} type="button" role="radio" aria-checked={cs.join() === backOf} title={name} aria-label={name} style={{ background: cs.length > 1 ? `linear-gradient(145deg, ${cs.join(',')})` : cs[0] }} onClick={() => setBackground(cs)} />
                 ))}
                 <input type="color" aria-label="A colour" onChange={(e) => setBackground([e.target.value])} />
               </div>

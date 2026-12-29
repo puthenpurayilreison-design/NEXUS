@@ -1789,7 +1789,7 @@ impl PcAnalyzer {
         let cached = self
             .state
             .lock()
-            .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?
+            .unwrap_or_else(|p| p.into_inner())
             .cached_gpu
             .clone();
         let fresh = cached.as_ref().is_some_and(|(ts, g)| {
@@ -1935,7 +1935,7 @@ impl PcAnalyzer {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
 
         let dt_secs = guard.last_net_sample.elapsed().as_secs_f64().max(0.2);
         guard.last_net_sample = Instant::now();
@@ -2072,7 +2072,7 @@ impl PcAnalyzer {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
 
         let dt_secs = guard.last_net_sample.elapsed().as_secs_f64().max(0.2);
         guard.sys.refresh_cpu_all();
@@ -2775,7 +2775,7 @@ impl PcAnalyzer {
         match (comps.next(), comps.next()) {
             (Some(Component::Normal(_)), None) => Ok(trimmed),
             _ => Err(NexusError::Validation(
-                "Invalid startup entry filename.".into(),
+                "NEXUS does not touch a start-up entry with this name.".into(),
             )),
         }
     }
@@ -2791,7 +2791,7 @@ impl PcAnalyzer {
             if let Some(name) = id.strip_prefix("hkcu_run:") {
                 if name.is_empty() || name.contains('\0') || name.len() > 255 {
                     return Err(NexusError::Validation(
-                        "Invalid Registry value name.".into(),
+                        "NEXUS does not touch a start-up entry with this name.".into(),
                     ));
                 }
                 return Self::note_startup("Run", name, enabled);
@@ -2832,7 +2832,7 @@ impl PcAnalyzer {
                 let fname = canon_file
                     .file_name()
                     .and_then(|n| n.to_str())
-                    .ok_or_else(|| NexusError::Validation("Invalid startup filename.".into()))?;
+                    .ok_or_else(|| NexusError::Validation("NEXUS does not touch a start-up entry with this name.".into()))?;
                 let lower = fname.to_ascii_lowercase();
                 let allowed_ext = lower.ends_with(".lnk")
                     || lower.ends_with(".url")
@@ -2918,7 +2918,7 @@ impl PcAnalyzer {
             }
             p.file_name()
                 .and_then(|s| s.to_str())
-                .ok_or_else(|| NexusError::Validation("Invalid desktop entry path.".into()))?
+                .ok_or_else(|| NexusError::Validation("NEXUS does not touch a start-up entry with this name.".into()))?
         } else {
             Self::validate_plain_startup_filename(raw)?
         };

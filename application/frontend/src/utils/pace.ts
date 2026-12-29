@@ -86,6 +86,12 @@ export const hertz = (): number => 1000 / refreshMs;
 /** Every how many pictures something has to be drawn for `fps` of them a second, or a few more. */
 export const stepFor = (fps: number): number => Math.max(1, Math.floor(hertz() / fps + 0.06));
 
+/**
+ * For how many seconds a drawing has been under 16 pictures a second, after one more wait. One long wait is not that: the window
+ * was minimised, or the computer slept, and the 3D was given up for good when one came back.
+ */
+export const slowness = (was: number, wait: number): number => (wait > 0.06 ? was + Math.min(wait, 0.3) : Math.max(0, was - wait * 2));
+
 const SHARP = [1, 0.86, 0.74, 0.62, 0.5];
 /** The share of the time between two pictures that a drawing may take, and the one it must be under to ask for more again. */
 const MOST = 0.62, ROOM = 0.44;

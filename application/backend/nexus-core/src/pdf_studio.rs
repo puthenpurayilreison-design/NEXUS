@@ -1105,7 +1105,7 @@ impl PdfStudioManager {
                 let (lw, lh) = img.dimensions();
                 if lw == 0 || lh == 0 {
                     return Err(NexusError::Validation(
-                        "Logo image has invalid 0px dimensions.".into(),
+                        "This logo is empty.".into(),
                     ));
                 }
                 let logo_id = picture_object(&mut doc, &img)?;
@@ -1846,7 +1846,7 @@ fn build_lossless_assembled_pdf(
 
         let src_page_dict = src_doc
             .get_dictionary(src_page_id)
-            .map_err(|e| NexusError::Conversion(format!("Malformed page dictionary: {}", e)))?;
+            .map_err(|e| NexusError::Conversion(format!("A page of this PDF is damaged: {}", e)))?;
 
         let mut new_page = Dictionary::new();
         for (k, v) in src_page_dict.iter() {
@@ -2405,7 +2405,7 @@ fn attach_watermark_to_page(
 
     let pdict_mut = doc
         .get_dictionary_mut(page_id)
-        .map_err(|e| NexusError::Conversion(format!("Unable to update page dictionary: {}", e)))?;
+        .map_err(|e| NexusError::Conversion(format!("A page of this PDF cannot be changed: {}", e)))?;
     pdict_mut.set("Resources", res_dict);
     pdict_mut.set("Contents", Object::Array(new_contents));
     Ok(())

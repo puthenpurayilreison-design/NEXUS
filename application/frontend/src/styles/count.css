@@ -87,18 +87,23 @@
 .nc-clock[data-big='true'] small, .nc-clock[data-big='true'] [data-part='t'] small { display: block; font-size: var(--t-3); font-weight: 600; letter-spacing: 0; line-height: 1.2; color: rgba(255, 255, 255, 0.78); }
 
 /* ---- the drawings ---- */
-.nc-scene { position: absolute; inset: 0; overflow: hidden; }
-.nc-scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.nc-scene[data-large='true'] > svg { inset: 0 0 0 auto; width: auto; height: 100%; aspect-ratio: 5 / 3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
+.nc-scene { position: absolute; inset: 0; overflow: hidden; container: ncscene / size; }
+.nc-scene > svg { position: absolute; inset: auto 0 0 0; width: 100%; height: 100%; max-height: 143cqw; }
+.nc-scene[data-night] { background: rgba(7, 18, 40, 0.62); } /* the whole card, not only where the drawing is */
+.nc-scene svg { overflow: visible; } /* the sky and the ground go on as far as the card does: the night of a trip ended on a line */
+/* Never cut: on a card wider than the drawing it stands at the right, as high as the card, and fades into it. */
+@container ncscene (min-aspect-ratio: 21 / 10) { .nc-scene:not([data-large='true']) > :is(svg, .nc-shot) { inset: 0 0 0 auto; width: auto; height: 100%; aspect-ratio: 21 / 10; -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%); mask-image: linear-gradient(90deg, transparent, #000 26%); } }
+.nc-scene[data-large='true'] > svg { inset: 0 0 0 auto; width: auto; height: 100%; max-height: none; aspect-ratio: 5 / 3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
 .nc-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--c0) 72%, transparent), transparent 68%); }
 .nc-tone-a { fill: var(--ta); } .nc-tone-b { fill: var(--tb); } .nc-tone-c { fill: var(--tc); }
 .nc-cream { fill: #fff2df; } .nc-sun { fill: var(--sun); }
 .nc-scene:not([data-large='true']) .nc-cloud:first-of-type { display: none; }
 .nc-scene:not([data-large='true']) .nc-obj { transform: scale(0.8); transform-origin: 398px 228px; }
+.nc-scene:not([data-large='true']) .nc-way { transform: translateY(16px); } /* the plane flew half out of a low card */
 .nc-line, .nc-shine { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; stroke-linecap: round; }
 .nc-shine { stroke: rgba(255, 255, 255, 0.65); stroke-width: 2.4; }
 .nc-shade { fill: rgba(10, 4, 14, 0.35); }
-.nc-beam { fill: rgba(226, 232, 255, 0.07); } .nc-hole { fill: var(--c0); } .nc-rim { fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 3; }
+.nc-hole { fill: var(--c0); } .nc-rim { fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 3; }
 .nc-strip { fill: none; stroke: var(--tb); stroke-width: 12; stroke-dasharray: 9 3; opacity: 0.8; }
 .nc-route { fill: none; stroke: rgba(255, 255, 255, 0.62); stroke-width: 1.6; stroke-dasharray: 2 6; stroke-linecap: round; }
 .nc-orbit { fill: none; stroke: #fff; stroke-width: 1.4; } .nc-done { fill: none; stroke: var(--sun); stroke-width: 2.6; stroke-linecap: round; }
@@ -163,7 +168,7 @@ html[data-user-motion-off='true'] .nc-scene *, .nc[data-still='true'] .nc-scene 
 .nc-form input:is([type='date'], [type='time']) { width: 100%; height: 42px; padding: 0 13px; border-radius: var(--r-sm); font-size: var(--t-4); color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--solid-card-border); outline: none; }
 .nc-form input:is([type='date'], [type='time']):focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
 [data-theme='dark'] .nc-form input:is([type='date'], [type='time']) { color-scheme: dark; }
-.nc-kinds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.nc-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.18fr) repeat(3, minmax(0, 1fr)); gap: 6px; } /* the fourth is "Anniversary", longer than the others */
 .nc-kinds button { display: grid; justify-items: center; gap: 7px; padding: 10px 4px 9px; border-radius: var(--r-md); font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); transition: background-color var(--d-1), color var(--d-1); }
 .nc-kinds button:hover { background: var(--mat-interactive-hover-bg); color: var(--text-primary); }
 .nc-kinds button[aria-checked='true'] { color: var(--text-primary); background: var(--mat-active-pill-bg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
@@ -196,12 +201,14 @@ html[data-user-motion-off='true'] .nc-scene *, .nc[data-still='true'] .nc-scene 
 .nc-find-none span { display: grid; gap: 1px; } .nc-find-none strong { font-size: var(--t-4); font-weight: 600; color: var(--text-primary); } .nc-find-none small { font-size: var(--t-3); }
 
 /* ---- the large view ---- */
-.nc-full { position: fixed; inset: 0; z-index: 45; overflow: hidden; container: ncfull / inline-size; color: #fff; background: linear-gradient(160deg, var(--c1), var(--c0) 82%); outline: none; animation: nc-in 300ms var(--e-out); }
+.nc-full { position: fixed; inset: 0; z-index: 45; overflow: hidden; container: ncfull / size; color: #fff; background: linear-gradient(160deg, var(--c1), var(--c0) 82%); outline: none; animation: nc-in 300ms var(--e-out); }
 @keyframes nc-in { from { opacity: 0; scale: 1.025; } }
 .nc-full-in { position: absolute; inset: 0; animation: nc-swap 320ms var(--e-out); }
 @keyframes nc-swap { from { opacity: 0; } }
 .nc-full[data-still='true'], .nc-full[data-still='true'] .nc-full-in, html[data-user-motion-off='true'] :is(.nc-full, .nc-full-in) { animation: none; }
 .nc-full .nc-scene[data-large='true'] > svg { width: 100%; aspect-ratio: auto; -webkit-mask-image: none; mask-image: none; }
+/* In a window almost as high as wide the drawing keeps to the right: it grew with the height, under the words. */
+@container ncfull (max-aspect-ratio: 3 / 2) { .nc-full .nc-scene[data-large='true'] > svg { inset: auto 0 0 auto; width: 62cqw; height: auto; max-height: 100%; aspect-ratio: 17 / 20; } }
 .nc-full-text { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 4px; padding: 76px clamp(22px, 6.5cqw, 104px) 60px; overflow-y: auto; scrollbar-width: none; text-shadow: 0 1px 18px rgba(0, 0, 0, 0.3); }
 .nc-full-text h2 { max-width: 17ch; margin: 8px 0 6px; font-size: clamp(32px, 5.6cqw, 76px); font-weight: 680; letter-spacing: -0.042em; line-height: 1.03; overflow-wrap: anywhere; }
 .nc-full .nc-kind { font-size: var(--t-4); } .nc-full .nc-when { max-width: none; font-size: var(--t-6); white-space: normal; }
@@ -247,10 +254,11 @@ html[data-user-motion-off='true'] .nc-scene *, .nc[data-still='true'] .nc-scene 
   .nc-card[data-lead] .nc-scene[data-large='true'][data-world='hourglass'] :is(.nc-shot, .nc-world) > svg { inset: auto 0 0 auto; height: 58%; }
   .nc-first > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container ncfull (max-width: 620px) {
+/* On a phone, and where the window is higher than wide (NEXUS on half of the screen): the drawing above, the words under it. */
+@container ncfull (max-width: 620px) or (max-aspect-ratio: 1 / 1) {
   .nc-full-text { padding: 76px 24px 84px; justify-content: safe flex-end; }
   .nc-full .nc-clock[data-state='to'] { flex-direction: column; align-items: flex-start; gap: 14px; }
-  .nc-full .nc-scene[data-large='true'] > svg { height: 56%; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .nc-full .nc-scene[data-large='true'] > svg { inset: 0 0 auto 0; width: 100%; height: min(56%, 118cqw); aspect-ratio: auto; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
   .nc-full .nc-scene::after { background: linear-gradient(0deg, var(--c0) 34%, transparent 72%); }
   .nc-full .nc-scene[data-photo='true']::after { background: linear-gradient(0deg, rgba(6, 8, 16, 0.86) 30%, rgba(6, 8, 16, 0.2) 80%); }
   .nc-full-step { top: auto !important; bottom: 18px; } .nc-full-step[data-side='right'] { right: 24px; } .nc-full-step[data-side='left'] { left: auto; right: 76px; }
@@ -289,10 +297,13 @@ html[data-user-motion-off='true'] .nc-wish { animation: none; }
 .nc-scene[data-world='voyage']::after { background: linear-gradient(90deg, rgba(4, 24, 42, 0.74), rgba(4, 24, 42, 0.22) 52%, transparent 74%); }
 .nc-scene[data-world='hourglass']::after { background: linear-gradient(90deg, color-mix(in srgb, var(--c0) 66%, transparent), transparent 52%); }
 .nc-world, .nc-shot { pointer-events: none; }
-.nc-kinds { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .nc-looks > [data-look='voyage'] { background: radial-gradient(circle at 68% 30%, #ffe3a6 0 17%, transparent 19%), linear-gradient(#3f93c4 0 54%, #0f4f72 55%); }
-@media (max-width: 560px) { .nc-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container ncfull (max-width: 620px) { .nc-scene[data-world]::after { background: linear-gradient(0deg, var(--c0) 40%, transparent 78%) !important; } .nc-world { bottom: 34%; } }
+@media (max-width: 560px) { .nc-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.34fr); } }
+@media (max-width: 345px) { .nc-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nc-kinds button { padding-inline: 2px; font-size: var(--t-2); } }
+@container ncfull (max-width: 620px) or (max-aspect-ratio: 1 / 1) {
+  .nc-scene[data-world]::after { background: linear-gradient(0deg, var(--c0) 40%, transparent 78%) !important; }
+  .nc-full .nc-scene[data-large='true'][data-world] :is(.nc-shot, .nc-world) > svg { inset: 0 0 auto 0; width: 100%; height: min(46cqh, 118cqw); aspect-ratio: auto; }
+}
 
 /* ---- films that come out next, as posters (count/FilmPicker.tsx) ---- */
 .nc-soon h4 { margin: 4px 0 8px; font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }

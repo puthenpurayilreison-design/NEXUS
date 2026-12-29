@@ -505,11 +505,7 @@ async fn handle_capture(
             String::new(),
         ),
     };
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{title}</title>\
-<style>html{{color-scheme:dark light}}body{{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:10px;font:16px/1.5 system-ui,sans-serif;text-align:center;background:#070b18;color:#eef3ff}}h1{{margin:0;font-size:26px;letter-spacing:-.02em}}p{{margin:0;color:#a9b6d3}}a{{margin-top:14px;color:#7cc0ff}}@media(prefers-color-scheme:light){{body{{background:#f2f6fd;color:#0d1a33}}p{{color:#4a5a7a}}a{{color:#1d4fb8}}}}</style>\
-<h1>{title}</h1><p>{text}</p>{go_on}</html>"
-    );
+    let page = words_page(title, text, &go_on);
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
@@ -1091,10 +1087,16 @@ struct ViaPhone;
 
 const PHONE_COOKIE: &str = "nexus_phone";
 
+/// A page of a few words, for a browser or a phone outside the window of NEXUS. It says who is speaking, with the mark of
+/// `nearby.html`, and follows the light or the dark of that device.
+fn words_page(title: &str, text: &str, more: &str) -> String {
+    format!(
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><title>{title}</title><style>:root{{--bg:#eef2f8;--ink:#0f172a;--soft:#526077;--go:#0a63e8}}@media(prefers-color-scheme:dark){{:root{{--bg:#090d16;--ink:#f2f5fb;--soft:#a5b0c5;--go:#7cc0ff}}}}body{{margin:0;min-height:100vh;min-height:100svh;box-sizing:border-box;padding:24px;display:grid;place-items:center;font:17px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;text-align:center;color:var(--ink);background:var(--bg)}}main{{max-width:360px;text-wrap:balance}}svg{{width:64px;height:64px}}h1{{margin:14px 0 8px;font-size:23px;line-height:1.2;letter-spacing:-.01em}}p{{margin:0;color:var(--soft)}}a{{display:inline-block;margin-top:14px;padding:8px;color:var(--go)}}</style></head><body><main><svg viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs><rect width="44" height="44" rx="13" fill="url(#g)"/><path d="M14 31V13l16 18V13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>{title}</h1><p>{text}</p>{more}</main></body></html>"##
+    )
+}
+
 fn phone_page(status: StatusCode, title: &str, text: &str) -> Response {
-    let html = format!(
-        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>NEXUS</title><style>body{{margin:0;min-height:100dvh;display:grid;place-items:center;font:17px/1.45 -apple-system,system-ui,sans-serif;background:#0b1020;color:#eef2ff;text-align:center;padding:24px;box-sizing:border-box}}main{{max-width:340px}}b{{display:block;font-size:22px;margin:16px 0 8px}}p{{margin:0;color:#aab4cf}}i{{display:inline-block;width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#3b82f6,#8b5cf6)}}</style></head><body><main><i></i><b>{title}</b><p>{text}</p></main></body></html>"#
-    );
+    let html = words_page(title, text, "");
     (
         status,
         [

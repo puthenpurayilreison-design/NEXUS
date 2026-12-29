@@ -137,15 +137,18 @@
 .cy-ic { flex-shrink: 0; color: var(--nexus-accent-ink); }
 .cy-open { grid-template-columns: minmax(0, 1fr); padding: 0; }
 .cy-open .cy-warn, .cy-ready .cy-warn { margin: 0; }
-.cy-ready { display: grid; gap: 16px; }
+/* In a low window the list scrolls and the two buttons stay under it: they lay on its numbers. */
+.cy-ready { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(84px, 1fr) auto auto; gap: 16px; max-height: calc(min(88dvh, 900px) - 112px); }
+.cy-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .cy-ready > p:first-child { font-size: var(--t-4); line-height: 1.5; color: var(--text-secondary); }
 .cy-ready table { width: 100%; border-collapse: collapse; font-size: var(--t-4); font-variant-numeric: tabular-nums; }
 .cy-ready :is(th, td) { padding: 8px 4px; font-weight: 400; text-align: right; border-bottom: 1px solid var(--border-subtle); }
 .cy-ready th:first-child { text-align: left; }
-.cy-ready thead th { font-size: var(--t-3); color: var(--text-muted); }
+.cy-ready thead th { position: sticky; top: 0; z-index: 1; font-size: var(--t-3); color: var(--text-muted); background: var(--solid-card-elevated); }
+.cy-ready thead th:first-child { border-radius: var(--r-xs) 0 0 0; } .cy-ready thead th:last-child { border-radius: 0 var(--r-xs) 0 0; }
 .cy-ready tr[data-differs] td { font-weight: 650; color: var(--text-primary); }
 .cy-ready td { color: var(--text-secondary); }
-.cy-ready footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; }
+.cy-ready footer { display: flex; justify-content: flex-end; gap: 10px; }
 @media (max-width: 640px) { .cy-ready { gap: 12px; } .cy-ready :is(th, td) { padding-block: 5px; } }
 /* NEXUS closes and opens again */
 .nx-again { position: fixed; inset: 0; z-index: 400; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; background: var(--solid-card-bg); animation: nx-again 260ms ease both; }
@@ -403,7 +406,7 @@ html[data-user-motion-off='true'] .tm-wait i::after { display: none; }
 .lv-open[data-open='true'] { grid-template-rows: 1fr; margin-top: 18px; visibility: visible; }
 .lv-open > div { min-height: 0; overflow: hidden; border-radius: var(--r-xl); }
 html[data-user-motion-off='true'] .lv-open { transition: none; }
-.lv-stage { position: relative; width: 100%; height: clamp(230px, 56.25cqi, 58dvh); border-radius: var(--r-xl); overflow: hidden; color: #fff; background: #000; outline: none; }
+.lv-stage { container: lvstage / size; position: relative; width: 100%; height: clamp(230px, 56.25cqi, 58dvh); border-radius: var(--r-xl); overflow: hidden; color: #fff; background: #000; outline: none; }
 .lv-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--focus-ring-color); }
 .lv-stage:fullscreen { height: 100%; border-radius: 0; }
 .lv-stage:not([data-awake='true']) { cursor: none; }
@@ -439,9 +442,12 @@ html[data-user-motion-off='true'] :is(.lv-rec i, .lv-dot) { animation: none; }
 .lv-still:hover svg { scale: 1.2; }
 [data-state='failed'] > .lv-film-ico, [data-state='missed'] > .lv-film-ico { color: var(--status-warning-text); }
 .lv-mid { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 60px 30px; text-align: center; font-size: var(--t-4); color: rgba(255, 255, 255, 0.76); pointer-events: none; }
-.lv-mid > * { pointer-events: auto; max-width: 54ch; }
+.lv-mid > * { pointer-events: auto; max-width: 54ch; text-wrap: balance; }
 .lv-mid strong { font-size: var(--t-6); font-weight: 600; color: #fff; }
 .lv-mid small { min-height: 18px; font-size: var(--t-3); color: rgba(255, 255, 255, 0.55); }
+/* What went wrong stands alone: the programme was behind it, and in a low picture the buttons lay on "Try again". */
+.lv-stage:not([data-many]):has([data-bad]) .lv-top small { display: none; }
+@container lvstage (max-height: 340px) { .lv-mid { gap: 8px; padding: 44px 20px 54px; } .lv-mid[data-bad] > svg:first-child, .lv-mid small:empty { display: none; } }
 .lv-top, .lv-bar { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 6px; transition: opacity var(--d-2), transform var(--d-3) var(--e-move); }
 .lv-top { top: 0; align-items: flex-start; padding: 18px 16px 46px 24px; background: linear-gradient(rgba(0, 0, 0, 0.66), transparent); }
 .lv-bar { bottom: 0; padding: 46px 16px 14px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); }
@@ -478,6 +484,7 @@ html[data-user-motion-off='true'] :is(.lv-rec i, .lv-dot) { animation: none; }
 .lv-lists button[role='radio'] { display: inline-flex; align-items: center; max-width: 280px; min-height: 40px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: none; transition: color var(--d-2); }
 .lv-lists button[role='radio']:not(:last-child) { padding-right: 8px; }
 .lv-lists > span:has([aria-checked='true']) { background: var(--mat-active-pill-bg); box-shadow: var(--g-rim); }
+[data-nexus-theme='classic'] .lv-lists > span:has([aria-checked='true']) { background: color-mix(in srgb, var(--nexus-accent) 26%, var(--solid-card-bg)); } /* grey among greys */
 .lv-lists button[aria-checked='true'] { color: var(--text-primary); }
 .lv-lists button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-lists em { margin-left: 9px; font-style: normal; font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

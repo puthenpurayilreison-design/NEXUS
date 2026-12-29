@@ -35,28 +35,33 @@ export const Dial: React.FC<{ zone?: string | null; seconds?: boolean; marks?: b
   );
 };
 export const ClockFace: React.FC<FaceProps> = ({ options, w, h }) => {
-  const zone = words(options.zone) || null, face = words(options.face) || 'digits', seconds = options.seconds !== false;
+  const zone = words(options.zone) || null, face = words(options.face) || 'digits', seconds = options.seconds !== false, low = h < 7;
   const box = useTick((el, now) => {
     const d = new Date(now + shiftOf(zone, now)), hh = el.querySelector<HTMLElement>('[data-k="hm"]'), ss = el.querySelector<HTMLElement>('[data-k="s"]');
     if (hh) roll(hh, hourText(d.getUTCHours(), d.getUTCMinutes()));
+    // From ten to one there is a figure more, and AM or PM beside it.
+    const long = String(H12 && (d.getUTCHours() + 2) % 12 < 3);
+    if (el.dataset.long !== long) el.dataset.long = long;
     if (ss) roll(ss, two(d.getUTCSeconds()));
     put(el, 'ap', H12 ? (d.getUTCHours() < 12 ? 'AM' : 'PM') : '');
     put(el, 'day', d.toLocaleDateString(LANG, { timeZone: 'UTC', weekday: 'long' }));
+    put(el, 'both', d.toLocaleDateString(LANG, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }));
     put(el, 'date', d.toLocaleDateString(LANG, { timeZone: 'UTC', day: 'numeric', month: w > 2 ? 'long' : 'short' }));
-  }, [zone, face, w]);
+  }, [zone, face, w, low]);
   if (face === 'dial') {
     return (
-      <div className="hx hx-clock" data-face="dial" ref={box} data-wide={w * 12 > h * 5 || undefined}>
+      <div className="hx hx-clock" data-face="dial" ref={box}>
         <Dial zone={zone} seconds={seconds} marks />
-        {(zone || w * 12 > h * 5) && <p><strong data-k="day" /><span data-k="date" />{zone && <small>{cityOf(zone)}</small>}</p>}
+        <p><strong data-k="day" /><span data-k="date" />{zone && <small>{cityOf(zone)}</small>}</p>
       </div>
     );
   }
   return (
     <div className="hx hx-clock" data-face="digits" ref={box}>
-      <Top icon={Clock3}><span data-k="day" />{zone ? `, ${cityOf(zone)}` : ''}</Top>
+      {/* In a small one there is room for the day or for the place: which place it is, one has to know. */}
+      <Top icon={Clock3}>{zone && w < 3 ? cityOf(zone) : <><span data-k={low ? 'both' : 'day'} />{zone ? `, ${cityOf(zone)}` : ''}</>}</Top>
       <div className="hx-digits"><b data-k="hm" className="nx-roll" />{seconds && <small data-k="s" className="nx-roll" />}<em data-k="ap" /></div>
-      <span className="hx-note" data-k="date" />
+      {!low && <span className="hx-note" data-k="date" />}
     </div>
   );
 };
@@ -71,14 +76,15 @@ export const WorldFace: React.FC<FaceProps> = ({ options }) => {
     el.querySelectorAll<HTMLElement>('[data-zone]').forEach((row) => {
       const s = shiftOf(row.dataset.zone, now), d = new Date(now + s), far = (s - here) / 3_600_000, at = Math.floor((now + s) / DAY) - day;
       put(row, 'time', hourText(d.getUTCHours(), d.getUTCMinutes()));
-      put(row, 'far', `${at ? `${at > 0 ? 'Tomorrow' : 'Yesterday'}, ` : ''}${far === 0 ? 'the same time' : `${far > 0 ? '+' : '−'}${Math.floor(Math.abs(far))}${far % 1 ? `:${two(Math.round((Math.abs(far) % 1) * 60))}` : ''} h`}`);
+      put(row, 'day', at ? (at > 0 ? 'Tomorrow' : 'Yesterday') : '');
+      put(row, 'far', `${far === 0 ? 'same time' : `${far > 0 ? '+' : '−'}${Math.floor(Math.abs(far))}${far % 1 ? `:${two(Math.round((Math.abs(far) % 1) * 60))}` : ''} h`}`);
     });
   }, [zones.join()]);
   return (
     <div className="hx hx-world" ref={box}>
-      <ul style={{ '--n': zones.length } as React.CSSProperties}>
+      <ul style={{ '--n': zones.length, '--half': Math.ceil(zones.length / 2) } as React.CSSProperties}>
         {zones.map((z) => (
-          <li key={z} data-zone={z}><Dial zone={z} /><span><strong>{cityOf(z)}</strong><small data-k="far" /></span><b data-k="time" /></li>
+          <li key={z} data-zone={z}><Dial zone={z} /><span><strong>{cityOf(z)}</strong><small><em data-k="day" /><em data-k="far" /></small></span><b data-k="time" /></li>
         ))}
       </ul>
     </div>
@@ -115,7 +121,7 @@ export const MonthFace: React.FC<FaceProps> = ({ live, go }) => {
             : <span key={k} data-now={k === day || undefined} data-rest={new Date(y, m, i + 1).getDay() === 0 || undefined}>{i + 1}</span>;
         })}
       </div>
-      <p className="hx-note">{next ? `${Number(next.slice(8))} ${first.toLocaleDateString(LANG, { month: 'short' })}: ${names.map((c) => c.title).join(', ')}` : off ? '' : 'Nothing marked for the rest of this month'}</p>
+      <p className="hx-note">{next ? `${Number(next.slice(8))} ${first.toLocaleDateString(LANG, { month: 'short' })}: ${names.map((c) => c.title).join(', ')}` : off ? '' : 'Nothing else this month'}</p>
     </div>
   );
 };
@@ -139,8 +145,8 @@ function useTickDay(tell: (day: string) => void): void {
 
 /* ---------------------------------------------------------------- how much is gone */
 
-const SPANS = [['day', 'Today'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year']] as const;
-export const ProgressFace: React.FC<FaceProps> = ({ options }) => {
+const SPANS = [['day', 'Today', 'Today'], ['week', 'This week', 'Week'], ['month', 'This month', 'Month'], ['year', 'This year', 'Year']] as const;
+export const ProgressFace: React.FC<FaceProps> = ({ options, w }) => {
   const one = words(options.what), shown = SPANS.filter(([k]) => !one || one === k);
   const box = useTick((el, now) => {
     const d = new Date(now), y = d.getFullYear(), m = d.getMonth(), day = d.getDate(), week = day - ((d.getDay() + (LANG === 'en-US' ? 0 : 6)) % 7);
@@ -158,7 +164,7 @@ export const ProgressFace: React.FC<FaceProps> = ({ options }) => {
   return (
     <div className="hx hx-gone" ref={box}>
       <Top icon={Hourglass}>Gone so far</Top>
-      <ul>{shown.map(([k, label]) => <li key={k} data-span={k}><span><strong>{label}</strong><small data-k="l" /></span><b data-k="v" /><i><em /></i></li>)}</ul>
+      <ul className="hx-fit">{shown.map(([k, label, short]) => <li key={k} data-span={k}><span><strong>{w < 3 ? short : label}</strong><small data-k="l" /></span><b data-k="v" /><i><em /></i></li>)}</ul>
     </div>
   );
 };
@@ -234,7 +240,7 @@ export const TimetableFace: React.FC<FaceProps> = ({ options, edit, h }) => {
       {head && (
         <div className="hx-lesson" style={{ '--hue': hue(head.name) } as React.CSSProperties}>
           <strong>{head.name}</strong>
-          <small>{cur ? `${span(cur.to - now)} left, until ${head.text.split(' – ')[1]}` : far ? `Begins at ${head.text.split(' – ')[0]}` : `In ${span(head.from - now)}, ${head.text}`}</small>
+          <small>{cur ? <>{span(cur.to - now)} left<span>, until {head.text.split(' – ')[1]}</span></> : far ? `Begins at ${head.text.split(' – ')[0]}` : <>In {span(head.from - now)}<span>, {head.text}</span></>}</small>
           {cur && <i><em style={{ transform: `scaleX(${((now - cur.from) / (cur.to - cur.from)).toFixed(3)})` }} /></i>}
         </div>
       )}

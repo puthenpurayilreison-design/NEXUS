@@ -261,7 +261,7 @@ async fn piece(
             let r = tokio::time::timeout(STALL, q.send())
                 .await
                 .map_err(|_| "The server did not answer.".to_string())?
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| format!("The server did not answer: {}", crate::error::net(&e)))?;
             if r.status() != StatusCode::PARTIAL_CONTENT {
                 return Err(match r.status() {
                     StatusCode::OK => "#The file on the server has changed.".into(),

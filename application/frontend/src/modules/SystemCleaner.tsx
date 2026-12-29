@@ -208,6 +208,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
           onViaBin={keepWay}
           onMove={moveChosen}
           onStop={c.move ? c.stopMove : c.stopLook}
+          busy={c.busy}
           onUndo={() => c.moved && void undo(c.moved.batch)}
           onEmpty={() => setEmptying(true)}
           onTwins={() => setTab('duplicates')}
@@ -218,7 +219,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       {tab === 'duplicates' && <TwinsTab report={report} looking={job === 'clean'} chosen={twins} setChosen={setTwins} busy={c.move !== null} onMove={moveTwins} onLook={() => void lookAround()} />}
       {tab === 'tidy' && <TidyTab key={brought} notify={notify} />}
       {tab === 'rename' && <RenameTab key={brought} notify={notify} />}
-      {tab === 'history' && <BinTab bin={c.bin} batches={c.batches} notify={notify} onUndo={undo} onEmpty={() => setEmptying(true)} onChanged={refreshBin} />}
+      {tab === 'history' && <BinTab bin={c.bin} batches={c.batches} notify={notify} onUndo={undo} emptying={c.busy === 'empty'} onEmpty={() => setEmptying(true)} onChanged={refreshBin} />}
 
       <GlassModal open={asking !== null} title={own.length === 1 ? `Move ${own[0].name} to the Recycle Bin?` : `Move ${own.length.toLocaleString(LANG)} files to the Recycle Bin?`} subtitle={`You can bring ${own.length === 1 ? 'it' : 'them'} back until the bin is emptied.${!viaBin && asked.length > own.length ? ` The other ${(asked.length - own.length).toLocaleString(LANG)} are made again by programs and are deleted for good.` : ''}`} onClose={() => setAsking(null)} testId="cleaner-confirm-modal">
         <div className="vt-sheet">

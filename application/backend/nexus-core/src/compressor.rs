@@ -737,9 +737,10 @@ impl CompressorManager {
                 if crate::fit::limit_of(&job.preset).is_some_and(|n| job.original_bytes <= n)
                     && src.extension().is_some_and(|e| e.eq_ignore_ascii_case(&ext) || (ext == "jpg" && e.eq_ignore_ascii_case("jpeg"))) =>
             {
-                crate::disk::room_for(&dir, job.original_bytes)
-                    .and_then(|()| std::fs::copy(&src, &part).map_err(NexusError::from))
-                    .map(|_| Some("It fits already, so it was left as it is.".into()))
+                match crate::disk::room_for(&dir, job.original_bytes) {
+                    Ok(()) => tokio::fs::copy(&src, &part).await.map_err(NexusError::from).map(|_| Some("It fits already, so it was left as it is.".into())),
+                    Err(e) => Err(e),
+                }
             }
             Work::File(src) if job.category == "video" => match crate::fit::limit_of(&job.preset) {
                 Some(n) => crate::fit::film(&src, &part, n, &mut rx, &mut report).await,
@@ -1428,7 +1429,7 @@ impl CompressorManager {
                 .and_then(|e| e.to_str())
                 .is_some_and(|e| e.eq_ignore_ascii_case(&to));
             if same {
-                std::fs::copy(src, dst)?;
+                tokio::fs::copy(src, dst).await?;
             } else {
                 return Err(NexusError::Conversion(
                     "This film is already compressed well. The result would be larger, so nothing was saved.".into(),
@@ -1636,7 +1637,7 @@ impl CompressorManager {
                         let one = {
                             let mut r = ready
                                 .lock()
-                                .map_err(|_| NexusError::Internal("pack".into()))?;
+                                .map_err(|_| NexusError::Internal("This stopped because of a mistake inside NEXUS. Try again.".into()))?;
                             loop {
                                 if let Some(x) = r.remove(&i) {
                                     break x?;
@@ -1646,7 +1647,7 @@ impl CompressorManager {
                                 }
                                 r = news
                                     .wait_timeout(r, std::time::Duration::from_millis(60))
-                                    .map_err(|_| NexusError::Internal("pack".into()))?
+                                    .map_err(|_| NexusError::Internal("This stopped because of a mistake inside NEXUS. Try again.".into()))?
                                     .0;
                             }
                         };

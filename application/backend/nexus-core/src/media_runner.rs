@@ -655,7 +655,7 @@ impl MediaDownloaderManager {
     fn plans_for(meta: &MediaMetadata, req: &MediaDownloadRequest) -> NexusResult<Vec<JobPlan>> {
         if meta.drm_protected {
             return Err(NexusError::MediaRestricted(
-                "DRM-protected content cannot be downloaded.".into(),
+                "This video is protected against copying (DRM), and NEXUS never goes around that.".into(),
             ));
         }
         if meta.is_live {
@@ -1762,9 +1762,10 @@ impl MediaDownloaderManager {
                             &library,
                             &library.join(direct_filename(&plan.title_without_ext(), target)),
                         );
-                        std::fs::rename(&out, &dest)
-                            .or_else(|_| std::fs::copy(&out, &dest).map(|_| ()))
-                            .map_err(NexusError::from)?;
+                        // Another disk: the sound of a long film takes a while.
+                        if tokio::fs::rename(&out, &dest).await.is_err() {
+                            tokio::fs::copy(&out, &dest).await.map_err(NexusError::from)?;
+                        }
                         // The video was only the way to the sound, and the
                         // conversion was a step of this job, not one of its own.
                         let _ = self.downloader.discard(&dl.id);

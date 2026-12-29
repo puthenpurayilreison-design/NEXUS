@@ -46,6 +46,8 @@ export interface PressData {
 export interface WaitData {
   part: number;
   here: boolean;
+  /** in a widget: words above and below the picture, not only below */
+  mid?: boolean;
 }
 /** Which part of the credits, 0 to 3. */
 export interface CosmosData {

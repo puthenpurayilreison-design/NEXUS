@@ -98,7 +98,7 @@ html[data-user-motion-off='true'] .dc-face img { animation: none; }
 .dc-strip > .dc-flip { margin-left: auto; } .dc-strip > .dc-flip + .nx-icon-btn { margin-left: 0; }
 .dc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 .dc-tools .nx-field { flex: 1 1 220px; margin: 0; }
-html[data-user-motion-off='true'] .dc-card:hover .dc-face { transform: none; translate: none; }
+html[data-user-motion-off='true'] .dc-card:hover .dc-face { transform: none; translate: 0 0 !important; } /* without "important" the build writes the two as one, and this one is gone */
 
 /* ---- a card that turns over ----
    Both sides are there, back to back, and only the angle moves: pressed again half-way it goes back from where it is.

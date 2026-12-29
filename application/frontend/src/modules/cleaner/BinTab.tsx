@@ -21,9 +21,11 @@ export const BinTab: React.FC<{
   batches: CleanerBatch[];
   notify: Notify;
   onUndo: (batch: string) => Promise<boolean>;
+  /** Being emptied now. */
+  emptying: boolean;
   onEmpty: () => void;
   onChanged: () => Promise<void>;
-}> = ({ bin, batches, notify, onUndo, onEmpty, onChanged }) => {
+}> = ({ bin, batches, notify, onUndo, emptying, onEmpty, onChanged }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const single = async (id: string) => {
@@ -40,12 +42,12 @@ export const BinTab: React.FC<{
   };
   return (
     <>
-      <div className="nx-card cl-act" data-testid="cleaner-bin">
+      <div className="nx-card cl-act" data-testid="cleaner-bin" aria-busy={emptying}>
         <span>
-          <strong>{bin ? (bin.items ? `${formatBytes(bin.bytes)} in the Recycle Bin` : 'The Recycle Bin is empty') : 'Recycle Bin'}</strong>
-          <small>{bin?.items ? `${bin.items === 1 ? 'One thing lies' : `${bin.items.toLocaleString(LANG)} things lie`} in it, also from other programs` : 'Your own files go there first when NEXUS removes them'}</small>
+          <strong>{emptying ? 'Emptying the Recycle Bin' : bin ? (bin.items ? `${formatBytes(bin.bytes)} in the Recycle Bin` : 'The Recycle Bin is empty') : 'Recycle Bin'}</strong>
+          <small>{emptying && bin?.items ? `${bin.items === 1 ? 'One thing' : `${bin.items.toLocaleString(LANG)} things`}, ${formatBytes(bin.bytes)}. You can go on with something else` : bin?.items ? `${bin.items === 1 ? 'One thing lies' : `${bin.items.toLocaleString(LANG)} things lie`} in it, also from other programs` : 'Your own files go there first when NEXUS removes them'}</small>
         </span>
-        <GlassButton disabled={!bin?.items} onClick={onEmpty} testId="cleaner-empty-bin-btn">
+        <GlassButton disabled={!bin?.items} loading={emptying} onClick={onEmpty} testId="cleaner-empty-bin-btn">
           <Trash2 className="w-4 h-4" /> Empty it
         </GlassButton>
       </div>

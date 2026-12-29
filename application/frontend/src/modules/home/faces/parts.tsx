@@ -1,5 +1,5 @@
 /** What the widgets of Home have in common: what each one is given, its heading, and small readers of the clock. */
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import type { ModuleId } from '../../../types/nexus';
 import { LANG } from '../../../utils/lang';
 import { everySecond } from '../../count/model';
@@ -58,11 +58,12 @@ export function shiftOf(zone: string | null | undefined, now: number): number {
 }
 export const cityOf = (zone: string): string => (zone.split('/').pop() ?? zone).replace(/_/g, ' ');
 
-/** Runs `write` with the elements of the box, once a second while it can be seen. */
+/** Runs `write` with the elements of the box, once a second while it can be seen; the first time before they are drawn, so that a clock never
+ *  begins empty (and with many of them the browser kept the size of the digits it had measured before, for up to three seconds). */
 export function useTick(write: (box: HTMLElement, now: number) => void, again: unknown[]): React.RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null), w = useRef(write);
   w.current = write;
-  useEffect(() => everySecond((now) => { if (box.current) w.current(box.current, now); }), again);
+  useLayoutEffect(() => everySecond((now) => { if (box.current) w.current(box.current, now); }), again);
   return box;
 }
 /** Writes only what is another text than before. */

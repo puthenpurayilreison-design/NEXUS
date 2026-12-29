@@ -26,6 +26,15 @@
 }
 .nx-modal-body > * { margin-top: 0 !important; flex-shrink: 0; }
 
+/* An example that is longer than its field ends with dots, not in the middle of a letter. */
+input:placeholder-shown { text-overflow: ellipsis; }
+
+/* ---- facts on one line (components/Bits.tsx) ------------------------------ */
+/* The fact that has no room goes on a second line, which is not seen. */
+.nx-bits { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; }
+.nx-bits > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.nx-bits[data-extra] > span { max-width: none; } .nx-bits[data-extra]::before { content: ''; width: 1px; height: 1lh; margin-right: -1px; }
+
 /* ---- ring --------------------------------------------------------------- */
 .nx-ring {
   position: relative;

@@ -71,7 +71,7 @@ export const TodoFace: React.FC<FaceProps> = ({ options, set, h }) => {
             </li>
           );
         })}
-        {!all.length && <li className="hx-none">{h >= 10 ? 'Nothing to do. Write “History pages 20-25 Monday” and the day is understood.' : 'Nothing to do'}</li>}
+        {!all.length && <li className="hx-none">{h >= 10 ? 'Nothing to do. Write “History pages 20‑25 Monday” and the day is understood.' : 'Nothing to do'}</li>}
       </ul>
       <form onSubmit={add}><Plus size={15} /><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add one" aria-label="Something to do" data-testid="home-todo-add" spellCheck={false} /></form>
     </div>
@@ -125,9 +125,10 @@ const across = (n: number, w: number, h: number): number => {
 };
 const MOST_USED = ['media', 'converter', 'ai', 'images-pdf', 'vault', 'qr', 'downloads', 'cleaner'];
 export const ToolsFace: React.FC<FaceProps> = ({ options, go, w, h }) => {
-  const { items } = useActivity(), tools = (list<string>(options.tools).length ? list<string>(options.tools) : MOST_USED.slice(0, 4)).map(toolOf).filter((t): t is Tool => Boolean(t));
+  const { items } = useActivity(), tools: Tool[] = (list<string>(options.tools).length ? list<string>(options.tools) : MOST_USED.slice(0, 4)).map(toolOf).filter((t): t is Tool => Boolean(t));
+  const cols = across(tools.length, w, h);
   return (
-    <nav className="hx hx-tools" data-one={tools.length === 1 || undefined} aria-label="Your tools" style={{ '--cols': across(tools.length, w, h) } as React.CSSProperties}>
+    <nav className="hx hx-tools" data-one={tools.length === 1 || undefined} aria-label="Your tools" style={{ '--cols': cols, '--rows': Math.ceil(tools.length / cols) } as React.CSSProperties}>
       {tools.map((t) => {
         const I = t.icon, busy = items.filter((i) => i.module === t.id).length;
         return <button key={t.id} type="button" data-tool={t.id} title={t.hint} data-testid={`home-tool-${t.id}`} onClick={() => { count(`tool:${t.id}`); go(t.id as ModuleId); }}><i className="nx-tile"><I />{busy > 0 && <b>{busy}</b>}</i><span>{t.label}</span></button>;
@@ -176,7 +177,7 @@ export const StudyFace: React.FC<FaceProps> = ({ go, w, h }) => {
     <div className="hx hx-study">
       <Top icon={GraduationCap} right={s.days > 1 ? <b title="Days in a row">{s.days}</b> : undefined}>Study</Top>
       <button type="button" onClick={open} data-testid="home-study"><strong className="hx-big">{n}</strong><small>{s.due ? `${n === 1 ? 'question' : 'questions'} to go over` : s.fresh ? `new ${n === 1 ? 'question' : 'questions'}` : 'Nothing waits today'}</small></button>
-      {(w >= 4 || h >= 12) && tests.length > 0 && <ul>{tests.slice(0, h >= 12 ? 4 : 2).map((x) => <li key={x.id}><span>{x.title}</span><small data-late={near(x.exam).late || undefined}>{near(x.exam).text}, {Math.round(x.known * 100)}%</small></li>)}</ul>}
+      {(h >= 12 || (w >= 4 && h >= 8)) && tests.length > 0 && <ul>{tests.slice(0, h >= 12 ? 4 : 2).map((x) => <li key={x.id}><span>{x.title}</span><small data-late={near(x.exam).late || undefined}><i>{near(x.exam).text}, </i>{Math.round(x.known * 100)}%</small></li>)}</ul>}
     </div>
   );
 };
@@ -200,7 +201,7 @@ export const MailFace: React.FC<FaceProps> = ({ go, notify, h }) => {
     <div className="hx hx-mail">
       <Top icon={Mail} right={box.unread_count ? <b>{box.unread_count}</b> : undefined}>Temp Mail</Top>
       <button type="button" className="hx-address" title="Copy" onClick={() => void copyTextToClipboard(box.address).then(() => notify('Address copied.', 'success'))}><strong>{box.address}</strong><Copy size={14} /></button>
-      <ul>{news.slice(0, Math.max(1, Math.floor((h - 5) / 2.4))).map((m) => <li key={m.id}><button type="button" onClick={() => go('tempmail')} data-new={!m.is_read || undefined}><strong>{m.from_name || m.from_address}</strong><small>{m.top_otp ? `Code ${m.top_otp.code}` : m.subject || m.preview}</small></button></li>)}{!news.length && <li className="hx-none">Nothing has arrived yet</li>}</ul>
+      <ul className="hx-fit">{news.slice(0, Math.max(1, Math.floor((h - 5) / 2.4))).map((m) => <li key={m.id}><button type="button" onClick={() => go('tempmail')} data-new={!m.is_read || undefined}><strong>{m.from_name || m.from_address}</strong><small>{m.top_otp ? `Code ${m.top_otp.code}` : m.subject || m.preview}</small></button></li>)}{!news.length && <li className="hx-none">Nothing has arrived yet</li>}</ul>
     </div>
   );
 };

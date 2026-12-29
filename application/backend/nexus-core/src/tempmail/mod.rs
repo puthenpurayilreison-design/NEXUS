@@ -340,7 +340,7 @@ impl TempMailEngine {
             })?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
-                "Blocklist Radar fetch returned HTTP {}",
+                "The list of blocked addresses did not arrive (HTTP {}).",
                 resp.status()
             )));
         }
@@ -348,7 +348,7 @@ impl TempMailEngine {
         let entries: Vec<String> = body.lines().map(|l| l.to_string()).collect();
         if entries.len() < 1000 {
             return Err(NexusError::Network(
-                "Blocklist Radar upstream returned a suspiciously small list — refusing to overwrite".into(),
+                "The list of blocked addresses that arrived is too short to be right. The one of before stays.".into(),
             ));
         }
         blocklist::store_runtime_file(&self.data_dir, &entries)?;
@@ -776,7 +776,7 @@ impl TempMailEngine {
                     },
                 )
                 .optional()?
-                .ok_or_else(|| NexusError::NotFound("Message not found.".into()))?;
+                .ok_or_else(|| NexusError::NotFound("This mail is not there any more.".into()))?;
 
             let otp_candidates: Vec<OtpCandidate> =
                 serde_json::from_str(&row.12).unwrap_or_default();
@@ -867,7 +867,7 @@ impl TempMailEngine {
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
             )
             .optional()?
-            .ok_or_else(|| NexusError::NotFound("Message not found.".into()))
+            .ok_or_else(|| NexusError::NotFound("This mail is not there any more.".into()))
         })?;
 
         let mbx = self.get_mailbox_by_id(&mailbox_id)?;
@@ -1018,7 +1018,7 @@ impl TempMailEngine {
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?
-                .ok_or_else(|| NexusError::NotFound("Message not found.".into()))?;
+                .ok_or_else(|| NexusError::NotFound("This mail is not there any more.".into()))?;
             let list: Vec<StoredAttachmentRecord> =
                 serde_json::from_str(&atts_json).unwrap_or_default();
             Ok((mbx_id, list))
@@ -1027,7 +1027,7 @@ impl TempMailEngine {
         let idx = stored_atts
             .iter()
             .position(|a| a.id == req.attachment_id)
-            .ok_or_else(|| NexusError::NotFound("Attachment not found.".into()))?;
+            .ok_or_else(|| NexusError::NotFound("This attachment is not there any more.".into()))?;
 
         if let Some(ref existing_path) = stored_atts[idx].local_path {
             let p = Path::new(existing_path);
@@ -1048,7 +1048,7 @@ impl TempMailEngine {
         let desc = stored_atts[idx]
             .remote_descriptor
             .clone()
-            .ok_or_else(|| NexusError::NotFound("Attachment source descriptor missing.".into()))?;
+            .ok_or_else(|| NexusError::NotFound("This attachment cannot be fetched any more.".into()))?;
 
         let mut secret = self
             .keyring
@@ -1340,7 +1340,7 @@ impl TempMailEngine {
         self.list_mailboxes()?
             .into_iter()
             .find(|m| m.id == mailbox_id)
-            .ok_or_else(|| NexusError::NotFound("Mailbox not found.".into()))
+            .ok_or_else(|| NexusError::NotFound("This address is not there any more.".into()))
     }
 
     fn get_remote_account_id(&self, mailbox_id: &str) -> NexusResult<String> {
@@ -1351,7 +1351,7 @@ impl TempMailEngine {
                 |r| r.get(0),
             )
             .optional()?
-            .ok_or_else(|| NexusError::NotFound("Mailbox not found.".into()))
+            .ok_or_else(|| NexusError::NotFound("This address is not there any more.".into()))
         })
     }
 

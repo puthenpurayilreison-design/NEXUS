@@ -3,15 +3,17 @@
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), FE = ['../application/frontend', '../../application/frontend'].map((d) => path.resolve(HERE, d)).find((d) => fs.existsSync(d)); // from qa/, or from its copy in .run/qa
 const postcss = createRequire(FE + '/package.json')('postcss');
-const dir = path.join(FE, 'src/styles'); let bad = 0, seen = 0;
+const dir = path.join(FE, 'src/styles'); let bad = 0, seen = 0, lost = 0;
 for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.css'))) {
   const all = []; postcss.parse(fs.readFileSync(path.join(dir, f), 'utf8')).walkRules((r) => {
+    // A remark or an empty line inside a list of selectors: the list has lost its rule and takes the next one's. So every icon of "All tools" stood away from the middle when motion was off.
+    if (/\/\*|\n\s*\n/.test(r.raws.selector?.raw ?? r.selector)) { lost += 1; console.log(`  FAIL ${f}:${r.source.start.line} a list of selectors without its rule: ${r.selector.replace(/\s+/g, ' ').slice(0, 120)}`); }
     if (r.parent.type === 'atrule' && /keyframes/.test(r.parent.name)) return; const at = []; for (let x = r.parent; x && x.type !== 'root'; x = x.parent) if (x.type === 'atrule') at.push(`${x.name} ${x.params}`);
     for (const s of r.selectors) r.each((d) => { if (d.type === 'decl') all.push({ line: d.source.start.line, s: s.replace(/\s+/g, ' '), p: d.prop, v: d.value, imp: d.important, at: at.join(' | '), i: all.length }); });
   });
   for (const c of all.filter((x) => /(max|min)-(width|height)/.test(x.at) && !x.imp)) { seen += 1; const b = all.find((x) => x.i > c.i && x.s === c.s && x.p === c.p && !x.at && x.v !== c.v); if (b) { bad += 1; console.log(`  FAIL ${f}:${c.line} ${c.s} { ${c.p}: ${c.v} } is taken back at line ${b.line} by ${b.v}`); } }
 }
-console.log(`${seen} rules for a size of the window, ${bad} failed`); if (bad) process.exitCode = 1;
+console.log(`${seen} rules for a size of the window, ${bad} failed; ${lost} lists without a rule`); if (bad || lost) process.exitCode = 1;
 // Two pieces of NEXUS with the same name: the style of the page that was opened later stays, and changes the other one for the rest of the day.
 // So it was with the map of Security and the smoothness test, both called "sm". A page that adds to a piece of another says so here.
 const main = [...fs.readFileSync(path.join(FE, 'src/main.tsx'), 'utf8').matchAll(/'\.\/(.*?\.css)'/g)].map((m) => path.resolve(FE, 'src', m[1])), files = [];

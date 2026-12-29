@@ -1,5 +1,5 @@
 /** NX COUNT: the digits. Written straight into the page once a second, without rendering anything again. */
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { roll } from '../../components/motionKit';
 import { daysSince, everySecond, left, type Count } from './model';
 
@@ -11,7 +11,8 @@ const two = (n: number) => String(n).padStart(2, '0');
  */
 export const Clock: React.FC<{ c: Pick<Count, 'target_ms' | 'until_ms' | 'time'>; big?: boolean }> = ({ c, big }) => {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Written before it is drawn: it never begins empty.
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return undefined;
     const at = (k: string) => el.querySelector<HTMLElement>(`[data-k="${k}"]`)!;

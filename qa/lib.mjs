@@ -9,8 +9,9 @@ export async function rpc(cmd, args = {}) {
   if (!j.ok) throw new Error(cmd + ': ' + JSON.stringify(j.error));
   return j.data;
 }
+/** THEME_ID=glassmorphism: every test in this theme, whatever it asks for. A window of glass is another box for what is in it. */
 export async function setTheme(theme_id, theme, extra = {}) {
-  const s = await rpc('settings_get');
+  const s = await rpc('settings_get'); theme_id = process.env.THEME_ID || theme_id;
   return rpc('settings_save', { ...s, theme_id, theme, ...extra });
 }
 /** SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. A test that waits for a time instead of

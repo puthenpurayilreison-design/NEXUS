@@ -9,6 +9,7 @@ build/
 *.log
 *.old
 *.broken-*
+*.tsbuildinfo
 
 # Keep web-bundle and installers tracked/persisted for turnkey distribution
 !application/frontend/web-bundle/

@@ -116,11 +116,13 @@ export const CleanTab: React.FC<{
   onViaBin: (on: boolean) => void;
   onMove: () => void;
   onStop: () => void;
+  /** The bin is being emptied, or everything brought back. */
+  busy: 'empty' | 'undo' | null;
   onUndo: () => void;
   onEmpty: () => void;
   onTwins: () => void;
   onLook: () => void;
-}> = ({ report, scan, move, moved, chosen, setChosen, viaBin, onViaBin, onMove, onStop, onUndo, onEmpty, onTwins, onLook }) => {
+}> = ({ report, scan, move, moved, chosen, setChosen, viaBin, onViaBin, onMove, onStop, busy, onUndo, onEmpty, onTwins, onLook }) => {
   const [guarded, setGuarded] = useState(false);
   const piles = useMemo(() => (report ? pilesOf(report) : []), [report]);
   const picked = useMemo(() => piles.map((p) => p.items.filter((i) => chosen.has(i.path))), [piles, chosen]);
@@ -251,10 +253,10 @@ export const CleanTab: React.FC<{
               <div className="cl-do">
                 {moved.count > moved.deleted && (
                   <>
-                    <GlassButton variant="primary" onClick={onEmpty} testId="cleaner-empty-bin-btn">
+                    <GlassButton variant="primary" loading={busy === 'empty'} disabled={busy !== null} onClick={onEmpty} testId="cleaner-empty-bin-btn">
                       <Trash2 className="w-4 h-4" /> Empty the Recycle Bin
                     </GlassButton>
-                    <GlassButton onClick={onUndo} testId="cleaner-undo-btn">
+                    <GlassButton loading={busy === 'undo'} disabled={busy !== null} onClick={onUndo} testId="cleaner-undo-btn">
                       <RotateCcw className="w-4 h-4" /> {moved.deleted ? 'Bring mine back' : 'Undo'}
                     </GlassButton>
                   </>

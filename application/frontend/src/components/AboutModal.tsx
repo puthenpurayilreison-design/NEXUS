@@ -65,8 +65,8 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
   // Every section on the stage, in the order they were mounted: one called back keeps its place and its node,
   // so nothing restarts; the ones leaving fade over or under it as they were.
   const sections = useMemo(() => [
-    ...leaving.map((e) => ({ act: e.act, came: e.came, key: e.key, leaving: true, skip: e.skip, back: null as number | null, dir: e.dir, out: e.out })),
-    { act, came: film.came, key: film.key, leaving: false, skip: 0, back: film.back, dir: film.dir, out: film.out },
+    ...leaving.map((e) => ({ act: e.act, came: e.came, key: e.key, leaving: true, back: false, dir: e.dir, out: e.out })),
+    { act, came: film.came, key: film.key, leaving: false, back: film.back, dir: film.dir, out: film.out },
   ].sort((a, b) => a.key - b.key), [leaving, act, film.came, film.key, film.back, film.dir, film.out]);
 
   useEffect(() => {
@@ -149,7 +149,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
           transition={{ duration: still ? 0 : 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
           <div className="cr-space" aria-hidden="true">{still ? <Night act={3} gold={gold} moving={false} drift={false} held={false} way={1} /> : <Tool3D id="cosmos" data={flight} testId="credits-space" keep onReady={ready}><Night act={place} gold={gold} moving drift={!end} held={held} way={way} /></Tool3D>}</div>
-          {!still && sections.map((s) => <CreditsShow key={s.key} act={s.act} came={s.came} quiet={false} version={version} leaving={s.leaving} skip={s.skip} back={s.back} dir={s.dir} out={s.out} />)}
+          {!still && sections.map((s) => <CreditsShow key={s.key} act={s.act} came={s.came} quiet={false} version={version} leaving={s.leaving} back={s.back} dir={s.dir} out={s.out} onGone={() => film.gone(s.key)} />)}
           {still && <CreditsShow key={film.key} act={act} quiet version={version} />}
 
           <button type="button" className="cr-close" aria-label="Close" title="Close" data-testid="nexus-about-close-btn" onClick={onClose}><X size={20} /></button>

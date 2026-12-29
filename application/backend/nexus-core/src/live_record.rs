@@ -159,7 +159,7 @@ impl Recorder {
             let rows = st.query_map([], |r| r.get::<_, String>(0))?.flatten().filter_map(|t| serde_json::from_str(&t).ok()).collect();
             Ok(rows)
         })?;
-        let now = self.running.lock().map_err(|_| NexusError::Internal("lock".into()))?;
+        let now = self.running.lock().unwrap_or_else(|p| p.into_inner());
         for r in &mut out {
             if let Some((_, live)) = now.get(&r.id) {
                 *r = live.clone();
@@ -251,7 +251,7 @@ impl Recorder {
         r.state = State::Recording;
         let (tx, rx) = watch::channel(Stop::No);
         {
-            let mut m = self.running.lock().map_err(|_| NexusError::Internal("lock".into()))?;
+            let mut m = self.running.lock().unwrap_or_else(|p| p.into_inner());
             if m.len() >= AT_ONCE {
                 return Err(NexusError::Validation(format!("{AT_ONCE} channels are being recorded already. Stop one first.")));
             }
@@ -288,7 +288,7 @@ impl Recorder {
     }
 
     pub fn stop(&self, id: &str, keep: bool) -> NexusResult<()> {
-        if let Some((tx, _)) = self.running.lock().map_err(|_| NexusError::Internal("lock".into()))?.get(id) {
+        if let Some((tx, _)) = self.running.lock().unwrap_or_else(|p| p.into_inner()).get(id) {
             let _ = tx.send(if keep { Stop::Enough } else { Stop::Forget });
             return Ok(());
         }

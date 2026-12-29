@@ -23,18 +23,56 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 NEXUS Engineering (MIT)"
 
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
+
+; Sharp on a screen that Windows enlarges, as most laptops do: without this line the whole Setup is a small window, stretched.
+ManifestDPIAware true
+SetFont "Segoe UI" 9
+BrandingText "NEXUS ${APP_VERSION}"
 
 !define MUI_ICON "..\pack\NEXUS-Portable\icon.ico"
 !define MUI_UNICON "..\pack\NEXUS-Portable\icon.ico"
 
+; The side of the first and of the last page, drawn by scripts/setup_pictures.mjs: the picture for the scale of this screen, never
+; stretched. It is larger than its room, and the room shows the middle of it.
+!define MUI_WELCOMEFINISHPAGE_BITMAP "..\application\assets\setup\side-100.bmp"
+!define MUI_CUSTOMFUNCTION_GUIINIT SideOfThisScreen
+!macro Side image
+  ${NSD_AddStyle} ${image} ${SS_CENTERIMAGE}
+  ${NSD_SetImage} ${image} "$PLUGINSDIR\modern-wizard.bmp" $0
+!macroend
+
+!define MUI_WELCOMEPAGE_TITLE "NEXUS ${APP_VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "Your tools in one app, and your files stay on this computer.$\r$\n$\r$\nIf NEXUS is open, Setup closes it and puts this version in its place. Your settings and everything you keep in NEXUS stay as they are.$\r$\n$\r$\n$_CLICK"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FirstPage
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_TITLE "NEXUS ${APP_VERSION} is ready"
+!define MUI_FINISHPAGE_TEXT "It is on the desktop and in the Start menu.$\r$\n$\r$\nClick Finish to close this window."
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW LastPage
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !insertmacro MUI_LANGUAGE "English"
+
+Function SideOfThisScreen
+  System::Call 'user32::GetDpiForWindow(p $HWNDPARENT) i .r0'
+  ${If} $0 >= 168
+    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "..\application\assets\setup\side-200.bmp"
+  ${ElseIf} $0 >= 138
+    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "..\application\assets\setup\side-150.bmp"
+  ${ElseIf} $0 >= 108
+    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "..\application\assets\setup\side-125.bmp"
+  ${EndIf}
+FunctionEnd
+Function FirstPage
+  !insertmacro Side $mui.WelcomePage.Image
+FunctionEnd
+Function LastPage
+  !insertmacro Side $mui.FinishPage.Image
+FunctionEnd
 
 ; NEXUS can be open, also as nothing but the icon beside the clock. Windows does not let go of the file of a program that runs:
 ; the setup stopped at "Error opening file for writing", and the uninstaller left it there. So NEXUS is asked to close, as "Quit
@@ -93,8 +131,13 @@ Section "NEXUS" SecNexus
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS" "DisplayIcon" "$INSTDIR\NEXUS.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS" "Publisher" "${APP_PUBLISHER}"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS" "DisplayVersion" "${APP_VERSION}"
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS" "NoModify" 1
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS" "NoRepair" 1
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ; How large it is, for the list of the apps in Settings.
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS" "EstimatedSize" $0
 SectionEnd
 
 Section "Uninstall"

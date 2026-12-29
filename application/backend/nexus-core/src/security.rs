@@ -109,16 +109,16 @@ fn derive(
         None => None,
     };
     let params = Params::new(cost.memory_kib, cost.passes, cost.lanes, Some(32))
-        .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?;
+        .map_err(|_| invalid("This file is damaged."))?;
     let argon = match &secret {
         Some(s) => Argon2::new_with_secret(s, Algorithm::Argon2id, Version::V0x13, params)
-            .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?,
+            .map_err(|_| invalid("This file is damaged."))?,
         None => Argon2::new(Algorithm::Argon2id, Version::V0x13, params),
     };
     let mut out = Zeroizing::new([0u8; 32]);
     argon
         .hash_password_into(password.as_bytes(), salt, out.as_mut())
-        .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?;
+        .map_err(|_| NexusError::Crypto("There is not enough memory to work with the password. Close something and try again.".into()))?;
     Ok(out)
 }
 
@@ -136,7 +136,7 @@ pub(crate) fn close_small(key: &[u8; 32], msg: &[u8]) -> NexusResult<Vec<u8>> {
     let mut n = [0u8; 24];
     crate::os_rng().fill_bytes(&mut n);
     let c = XChaCha20Poly1305::new(&Key::try_from(&key[..]).expect("32 bytes"));
-    let shut = c.encrypt(&XNonce::try_from(&n[..]).expect("24 bytes"), msg).map_err(|_| NexusError::Crypto("Encryption failed".into()))?;
+    let shut = c.encrypt(&XNonce::try_from(&n[..]).expect("24 bytes"), msg).map_err(|_| NexusError::Crypto("This could not be locked. Try again.".into()))?;
     Ok([&n[..], &shut].concat())
 }
 pub(crate) fn open_small(key: &[u8; 32], closed: &[u8]) -> NexusResult<Zeroizing<Vec<u8>>> {
@@ -168,7 +168,7 @@ fn write_record(
             &XNonce::try_from(&(&n)[..]).expect("24 bytes"),
             Payload { msg, aad: header },
         )
-        .map_err(|_| NexusError::Crypto("Encryption failed".into()))?;
+        .map_err(|_| NexusError::Crypto("This could not be locked. Try again.".into()))?;
     out.write_all(&(ct.len() as u32).to_le_bytes())?;
     out.write_all(&ct)?;
     Ok(())

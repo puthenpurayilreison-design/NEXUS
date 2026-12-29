@@ -1,10 +1,10 @@
 name: windows
 # The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the
-# tests of the engine pass there too. `check` runs on Linux and never sees that code.
+# tests of the engine pass there too. The Setup is made and used. `check` runs on Linux and never sees any of it.
 on:
   push:
     branches-ignore: [main, ci-reports]
-    paths: ['application/backend/**.rs', 'application/backend/**/Cargo.*', .github/workflows/windows.yml]
+    paths: ['application/backend/**', 'application/assets/**', scripts/nexus_setup.nsi, scripts/ci/setup_windows.sh, .github/workflows/windows.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,6 +60,9 @@ jobs:
           [ "$left" = 1 ] || { echo "panicked at: $left of them are open"; exit 1; }
           S
           bash "$RUNNER_TEMP/say.sh" once bash "$RUNNER_TEMP/once.sh"
+      - name: the Setup puts NEXUS in, over an open one, and takes it away
+        if: success() || failure()
+        run: bash "$RUNNER_TEMP/say.sh" setup bash ../../scripts/ci/setup_windows.sh target/debug/nexus-host.exe
       - name: the engine on Windows
         if: success() || failure()
         run: bash "$RUNNER_TEMP/say.sh" engine cargo test -p nexus-core --lib

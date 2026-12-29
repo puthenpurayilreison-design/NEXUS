@@ -443,7 +443,7 @@ impl VaultManager {
         let mut out = Zeroizing::new([0u8; 32]);
         argon2
             .hash_password_into(secret, salt, out.as_mut())
-            .map_err(|e| NexusError::Crypto(format!("Argon2id derivation failed: {}", e)))?;
+            .map_err(|_| NexusError::Crypto("There is not enough memory to work with the password. Close something and try again.".into()))?;
         Ok(out)
     }
 
@@ -463,7 +463,7 @@ impl VaultManager {
                     aad,
                 },
             )
-            .map_err(|_| NexusError::Crypto("Authenticated encryption failed".into()))?;
+            .map_err(|_| NexusError::Crypto("This could not be locked. Try again.".into()))?;
         Ok((ct, nonce))
     }
 
@@ -739,7 +739,7 @@ impl VaultManager {
         let mut guard = self
             .session
             .lock()
-            .map_err(|_| NexusError::Internal("Vault session mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
         match guard.as_mut() {
             Some(sess) => {
                 if sess.last_activity.elapsed() > timeout {
@@ -1317,7 +1317,7 @@ impl VaultManager {
                         NexusError::Validation("Password is required for this Vault method.".into())
                     })?;
                     let w = pinpw_w.as_ref().ok_or_else(|| {
-                        NexusError::Crypto("Vault is missing its PIN+password wrapper.".into())
+                        NexusError::Crypto("no wrapper for PIN and password".into())
                     })?;
                     (
                         "pinpw",
@@ -1333,7 +1333,7 @@ impl VaultManager {
                         )
                     })?;
                     let w = access_w.as_ref().ok_or_else(|| {
-                        NexusError::Crypto("Vault is missing its access-key wrapper.".into())
+                        NexusError::Crypto("no wrapper for the access key".into())
                     })?;
                     (
                         "access",
@@ -2143,7 +2143,7 @@ impl VaultManager {
             self.db.with_conn(|conn| {
                 let changed = conn.execute("DELETE FROM vault_items WHERE id = ?1", params![id])?;
                 if changed == 0 {
-                    return Err(NexusError::NotFound(format!("Vault item {}", id)));
+                    return Err(NexusError::NotFound("This entry is not in the vault any more.".into()));
                 }
                 Ok(())
             })

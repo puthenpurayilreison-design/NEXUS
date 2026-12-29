@@ -32,7 +32,9 @@
   --g-thin: inset 0 0 0 0.75px rgba(24, 48, 96, 0.12), inset 0 1px 0.5px rgba(255, 255, 255, 0.9);
   --g-edge-mix: rgba(255, 255, 255, 0.72); --g-top: 42%; --g-bot: 8%; }
 /* A room that is dark in every theme (the credits, a countdown on the whole
-   screen) has white signs: its glass is the dark one in a light theme too. */
+   screen, what stands over a channel) has white signs: its glass is the dark
+   one in a light theme too. Not on a room where a menu opens: that one has the
+   colours of the theme. */
 [data-theme='light'] .nx-night { --solid-card-bg: #0b1326; --solid-card-elevated: #131c33; --g-neutral: #242c42; --g-edge-mix: rgba(255, 255, 255, 0.34); --g-top: 30%; --g-bot: 12%;
   --g-rim: inset 0 0 0 0.75px rgba(255, 255, 255, 0.13), inset 0 1px 0.5px rgba(255, 255, 255, 0.46), inset 0 -1px 0.5px rgba(255, 255, 255, 0.17), inset 0 10px 12px -10px rgba(255, 255, 255, 0.34), inset 0 -9px 12px -10px rgba(0, 4, 20, 0.36), 0 5px 12px -7px rgba(0, 4, 20, 0.7);
   --g-thin: inset 0 0 0 0.75px rgba(255, 255, 255, 0.1), inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08); }
@@ -234,6 +236,8 @@ html [data-g='none'][data-g]:is([aria-checked='true'], [aria-selected='true'], [
   box-shadow: var(--g-thin) !important;
 }
 html [data-g='none']:disabled:not(.nx-side *) { opacity: 0.55; }
+/* Words that are a button have no body: their glass is wider than they are, and they stay where they were. */
+:is(.home-more, .md-link, .vt-link, .md-have, .od-rules > button, .pc-programs li > button, .up-dir) { margin-inline: -9px; padding-inline: 9px; border-radius: var(--r-sm); }
 
 /* ---- rim: a drawing keeps its picture, gains the bevel -------------------- */
 html [data-g='rim'][data-g]:not(:disabled, :focus-visible, [aria-checked='true'], [aria-selected='true'], .nx-side *) {

@@ -450,12 +450,13 @@ const voyage: ToolBuilder<WaitData> = async (kit, first) => {
     fps: 60,
     resize(w, h) {
       // Words stand on the left: the ship keeps to the right where there is room, and higher on a tall screen.
-      const a = w / h;
-      const card = a >= 0.9 && a < 1.55;
+      const a = w / h, tall = a < 0.9 || (a <= 1 && h > 600);
+      const card = !tall && a < 1.55;
       side = card ? 1.35 : a >= 1.55 ? Math.min(2.6, (a - 0.7) * 1.35) : 0;
-      const tall = a < 0.9;
-      base.set(-5.2 - side * 0.2, 2.5, tall ? 13.5 : card ? 12.6 : 9.6);
-      aim.set(0.5 - side, tall ? 0.1 : card ? 2.1 : 1.75, -0.6);
+      // In a narrow picture it goes back, along the same line, until the whole ship is in it: bow and stern were cut.
+      const k = tall ? Math.max(1, 0.76 / a) : 1;
+      base.set(tall ? 0.5 - 5.7 * k : -5.2 - side * 0.2, 2.5, tall ? 14.1 * k - 0.6 : card ? 12.6 : 9.6);
+      aim.set(0.5 - side, tall ? 2 - (first.mid ? 0.35 : 1.9) * k : card ? 2.1 : 1.75, -0.6);
     },
     update(f, d) {
       const goal = d.here ? 1 : Math.min(0.985, d.part);

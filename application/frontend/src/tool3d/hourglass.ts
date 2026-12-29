@@ -196,12 +196,13 @@ const hourglass: ToolBuilder<WaitData> = async (kit, first) => {
     maxPixels: 1_300_000,
     fps: 60,
     resize(w, h) {
-      const a = w / h;
+      const a = w / h, tall = a < 0.9 || (a <= 1 && h > 600); // the large view of a high window: the words are at the bottom
       // On a small card it stands in the lower right corner, beside the words.
-      const card = a >= 0.9 && a < 1.55;
+      const card = !tall && a < 1.55;
       side = card ? 1.75 : a >= 1.55 ? Math.min(3.1, (a - 0.72) * 1.55) : 0;
-      far = a < 0.9 ? 15.5 : card ? 14.6 : 10.4;
-      over = a < 0.9 ? 1.4 : card ? -0.55 : 0;
+      const k = tall ? Math.max(1, 0.6 / a) : 1; // on a phone the bell was cut in half
+      far = tall ? 15.5 * k : card ? 14.6 : 10.4;
+      over = tall ? 1.4 * k : card ? -0.55 : 0;
     },
     update(f, d) {
       const goal = d.here ? 1 : clamp01(d.part);

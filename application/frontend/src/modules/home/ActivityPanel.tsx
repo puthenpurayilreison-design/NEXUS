@@ -27,7 +27,7 @@ export const ActivityPanel: React.FC<{
         <h3>In progress{items.length > 0 && <span className="home-count">{items.length}</span>}</h3>
         <span className="home-traffic" title="Network traffic of this computer">
           <ArrowDown className="w-3.5 h-3.5" aria-label="Received" /> {formatSpeed(rx)}
-          <ArrowUp className="w-3.5 h-3.5" aria-label="Sent" /> {formatSpeed(tx)}
+          <span className="home-sent"><ArrowUp className="w-3.5 h-3.5" aria-label="Sent" /> {formatSpeed(tx)}</span>
         </span>
       </header>
       {items.length === 0 ? (

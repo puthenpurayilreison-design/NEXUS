@@ -70,7 +70,7 @@ export const WeatherFace: React.FC<FaceProps> = ({ options, edit, w, h }) => {
         <p className="hx-facts"><span><Droplets size={13} /> {now.humidity}%</span><span><Wind size={13} /> {Math.round(now.wind)} km/h</span><span><Umbrella size={13} /> {today.rain ?? 0}%</span><span>Feels {deg(now.feels)}</span></p>
       )}
       {h >= 12 && (
-        <ul className="hx-week">{days.map((d) => { const i = skyOf(d.code, true), D = i.icon, from = (d.min - low) / Math.max(1, high - low), to = (d.max - low) / Math.max(1, high - low); return <li key={d.date}><strong>{new Date(`${d.date}T12:00`).toLocaleDateString(LANG, { weekday: 'short' })}</strong><D size={16} /><small>{deg(d.min)}</small><i><em style={{ left: `${from * 100}%`, right: `${(1 - to) * 100}%` }} /></i><small>{deg(d.max)}</small></li>; })}</ul>
+        <ul className="hx-week hx-fit">{days.map((d) => { const i = skyOf(d.code, true), D = i.icon, from = (d.min - low) / Math.max(1, high - low), to = (d.max - low) / Math.max(1, high - low); return <li key={d.date}><strong>{new Date(`${d.date}T12:00`).toLocaleDateString(LANG, { weekday: 'short' })}</strong><D size={16} /><small>{deg(d.min)}</small><i><em style={{ left: `${from * 100}%`, right: `${(1 - to) * 100}%` }} /></i><small>{deg(d.max)}</small></li>; })}</ul>
       )}
       {(error || now.age_s > 5400) && <small className="hx-old">From {Math.max(1, Math.round(now.age_s / 3600))} h ago</small>}
     </div>

@@ -25,6 +25,7 @@
 .ai-title .ai-model { flex: 0 1 auto; min-width: 0; min-height: 0; background: none; box-shadow: none; border: 0; color: inherit; }
 .ai-title .ai-model select { width: 100%; max-width: 210px; min-height: 24px; padding: 0 22px 0 8px; border: 0; border-radius: var(--r-sm); font-size: var(--t-3); font-weight: 500; color: var(--text-secondary); background: none; box-shadow: none; text-overflow: ellipsis; }
 .ai-title .ai-model select:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.ai-title .ai-model select:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -1px; }
 .ai-title .ai-model svg { right: 6px; width: 12px; }
 .ai-pull { display: flex; align-items: center; gap: 14px; margin: 0 16px 8px; padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 
@@ -183,14 +184,14 @@ html[data-user-motion-off='true'] .ai-work { transition: none; }
 
 /* ---- like a Mac app: a translucent sidebar, a quiet toolbar, System Settings ---- */
 .ai-work { font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
-.ai-list > div { background: color-mix(in srgb, var(--text-primary) 4%, transparent); backdrop-filter: blur(40px) saturate(1.8); -webkit-backdrop-filter: blur(40px) saturate(1.8); border-right-color: color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.ai-list > div { background: color-mix(in srgb, var(--text-primary) 4%, transparent); border-right-color: color-mix(in srgb, var(--text-primary) 9%, transparent); }
 .ai-list li:not(.vt-none) { border-radius: var(--r-xs); margin: 0 0 1px; }
 .ai-list li > button:first-child { padding: 5px 2px 6px 9px; border-radius: var(--r-xs); font-size: var(--t-3); }
 .ai-list li[data-on='true'] { background: color-mix(in srgb, var(--nexus-accent-ink) 22%, transparent); }
 .ai-list li[data-on='true'] small { color: var(--text-secondary); }
 .ai-list li.ai-day { padding: 12px 9px 4px; font-size: var(--t-1); font-weight: 600; letter-spacing: .01em; }
 .ai-list .nx-field { height: 28px; border-radius: var(--r-xs); font-size: var(--t-3); }
-.ai-main > header { min-height: 52px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); }
+.ai-main > header { min-height: 52px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); }
 .ai-title h2 { font-size: var(--t-3); font-weight: 600; }
 .ai-main > header .nx-icon-btn { width: 30px; height: 28px; border-radius: var(--r-xs); }
 .ai-main > header .nx-icon-btn:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
@@ -210,7 +211,6 @@ html[data-user-motion-off='true'] .ai-work { transition: none; }
   .ai-prefs > .ai-settings { padding: 4px 0 10px; }
 }
 html[data-user-motion-off='true'] .ai-prefs > .ai-settings { animation: none; }
-[data-nexus-theme='gold'] :is(.ai-list > div, .ai-main > header) { backdrop-filter: none; -webkit-backdrop-filter: none; }
 html[data-user-motion-off='true'] :is(.myai-models, .myai-wait i) { animation: none; }
 
 /* The list over the chat: a press beside it closes it. */

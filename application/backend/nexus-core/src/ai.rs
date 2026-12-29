@@ -111,13 +111,13 @@ impl AiRuntimeConfig {
 
         let parsed = url::Url::parse(&final_url).map_err(|_| {
             NexusError::Validation(
-                "Ollama endpoint must be a valid http:// or https:// URL (for example, http://localhost:11434)."
+                "Write the address of Ollama with http:// or https:// in front, for example http://localhost:11434."
                     .into(),
             )
         })?;
         if parsed.scheme() != "http" && parsed.scheme() != "https" {
             return Err(NexusError::Validation(
-                "Ollama endpoint scheme must be http:// or https://.".into(),
+                "Write the address of Ollama with http:// or https:// in front, for example http://localhost:11434.".into(),
             ));
         }
         self.endpoint_url = final_url;
@@ -1045,11 +1045,11 @@ impl AiManager {
 
         let tags_json: Value = match tags_res {
             Ok(r) if r.status().is_success() => r.json().await.map_err(|e| {
-                NexusError::Internal(format!("Malformed JSON from Ollama /api/tags: {}", e))
+                NexusError::Network(format!("Ollama did not say which models it has: {}.", crate::error::net(&e)))
             })?,
             Ok(r) => {
                 return Err(NexusError::Network(format!(
-                    "Ollama /api/tags returned HTTP {}",
+                    "Ollama did not say which models it has (HTTP {}).",
                     r.status()
                 )));
             }
@@ -1582,7 +1582,7 @@ impl AiManager {
                     ))
                 })
                 .optional()?
-                .ok_or_else(|| NexusError::NotFound(format!("Conversation '{}' not found.", id)))?;
+                .ok_or_else(|| NexusError::NotFound("This conversation is not there any more.".into()))?;
 
             let mut m_stmt = conn.prepare(
                 r#"
@@ -1704,10 +1704,7 @@ impl AiManager {
                 )?
             };
             if changed == 0 {
-                return Err(NexusError::NotFound(format!(
-                    "Conversation '{}' not found.",
-                    id
-                )));
+                return Err(NexusError::NotFound("This conversation is not there any more.".into()));
             }
             Ok(())
         })?;
@@ -1715,7 +1712,7 @@ impl AiManager {
         self.list_conversations()?
             .into_iter()
             .find(|c| c.id == id)
-            .ok_or_else(|| NexusError::NotFound(format!("Conversation '{}' not found.", id)))
+            .ok_or_else(|| NexusError::NotFound("This conversation is not there any more.".into()))
     }
 
     pub fn delete_conversation(&self, id: &str) -> NexusResult<()> {
@@ -1899,7 +1896,7 @@ impl AiManager {
     pub fn prepare_staged_attachment(&self, staged_path: &Path, original_filename: &str) -> NexusResult<AiAttachment> {
         use sha2::Digest;
         if !staged_path.is_file() {
-            return Err(NexusError::NotFound(format!("Attachment file not found: {original_filename}")));
+            return Err(NexusError::NotFound(format!("{original_filename} is not there any more.")));
         }
         let bytes = std::fs::read(staged_path)?;
         let name = match original_filename.trim() {
@@ -2545,7 +2542,7 @@ impl AiManager {
                     .iter()
                     .find(|m| m.id == target_id && m.role == "user")
                     .cloned()
-                    .ok_or_else(|| NexusError::NotFound("Target user message not found.".into()))?;
+                    .ok_or_else(|| NexusError::NotFound("This question is not in the conversation any more.".into()))?;
 
                 let new_text = req.content.trim().to_string();
                 let final_atts = if req.attachments.is_empty() {
@@ -4560,7 +4557,7 @@ async fn stream_openai_compatible(
         let v: Value = resp
             .json()
             .await
-            .map_err(|e| format!("{} sent an answer NEXUS cannot read: {e}", provider.name))?;
+            .map_err(|e| format!("{} did not answer as it should: {}.", provider.name, crate::error::net(&e)))?;
         let text = v["choices"][0]["message"]["content"]
             .as_str()
             .unwrap_or_default();

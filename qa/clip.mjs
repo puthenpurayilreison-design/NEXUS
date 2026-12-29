@@ -28,7 +28,9 @@ await t('clip-from-text').fill('0:02'); await t('clip-from-text').press('Enter')
 ok(await soon(async () => /0:03.5/.test(await t('clip-long').innerText())), 'the times can be written, also with a comma', await t('clip-long').innerText());
 await t('clip-to').focus(); await p.keyboard.press('Shift+ArrowLeft'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
 ok(await t('clip-to').getAttribute('aria-valuetext') === '0:04.7', 'the handles answer to the arrows', await t('clip-to').getAttribute('aria-valuetext'));
-const strip = await t('clip-strip').boundingBox(), hand = await t('clip-to').boundingBox();
+// Where the handle stands when it stands: on a slow computer it was still on its way after the arrows, and the hand closed beside it.
+const stands = async (e) => { for (let was = await e.boundingBox(), i = 0; ; i += 1) { await p.waitForTimeout(150); const now = await e.boundingBox(); if (i > 40 || Math.abs(now.x - was.x) < 0.3) return now; was = now; } };
+const strip = await t('clip-strip').boundingBox(), hand = await stands(t('clip-to'));
 await p.mouse.move(hand.x + 6, hand.y + 30); await p.mouse.down(); await p.mouse.move(strip.x + strip.width * (6 / 9), hand.y + 30, { steps: 5 }); await p.mouse.up();
 ok(await soon(async () => near(Number(await t('clip-to').getAttribute('aria-valuenow')), 6, 0.2)), 'and to the hand', await t('clip-to').getAttribute('aria-valuenow'));
 await t('clip-to-text').fill('0:06'); await t('clip-to-text').press('Enter');

@@ -2,7 +2,9 @@
 // the four ways nothing may lie on anything, nothing outside, nothing lost, and always the same answer.
 import './ts.mjs';
 const src = '/home/claude/nexus/application/frontend/src/modules/home';
-const { tidy, empty } = await import(`${src}/tidy.ts`), { hits, COLS, move, settle, freePlace } = await import(`${src}/grid.ts`);
+const { tidy } = await import(`${src}/tidy.ts`), { hits, COLS, move, settle, freePlace } = await import(`${src}/grid.ts`);
+/** How much of the rectangle around everything is empty, from 0 to 1. */
+const empty = (list) => { const end = Math.max(0, ...list.map((b) => b.y + b.h)); return end ? 1 - list.reduce((a, b) => a + b.w * b.h, 0) / (COLS * end) : 0; };
 let good = 0, bad = 0; const ok = (v, t) => { if (v) good += 1; else { bad += 1; console.log('FAIL', t); } };
 let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
 const one = (i) => {

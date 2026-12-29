@@ -171,6 +171,12 @@ html[data-user-motion-off='true'] :is(.qr-target i, .qr-camera > i) { animation:
   .qr-panes:not([data-two]) .qr-result { order: 0; }
   .qr-panes:not([data-two]) .qr-form { order: 1; }
   .qr-result .qr-code { grid-row: 1 / span 4; }
+  /* Many codes: the sheet with its paper beside it, everything else as wide as the page (the button had its words on two lines). */
+  .qr-many-out > * { grid-column: 1 / -1; }
+  .qr-many-out:has(> .qr-sheet-of) { grid-template-rows: max-content max-content 1fr; }
+  .qr-many-out > .qr-sheet-of { grid-area: 2 / 1 / span 2; }
+  .qr-many-out > .pd-field { grid-area: 2 / 2; } .qr-many-out > .qr-many-set { grid-area: 3 / 2; align-self: start; }
+  .qr-many-few { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .qr-result :is(.qr-code, .qr-sheet, .qr-code img, canvas) { border-radius: var(--r-md); }
   .qr-result .qr-code p { padding: 0 14px; font-size: var(--t-3); }
   .qr-panes[data-two='true'] { grid-template-columns: minmax(0, 1fr); }
@@ -181,6 +187,7 @@ html[data-user-motion-off='true'] :is(.qr-target i, .qr-camera > i) { animation:
   .qr-looks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .qr-result.pd-side { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; }
   .qr-result .qr-code { grid-row: auto; }
+  .qr-many-out > * { grid-area: auto !important; }
   .qr-sheet-of { width: min(100%, 320px); }
   .qr-tune .qr-check { margin-left: 0; }
   .qr-form { padding: 16px; }

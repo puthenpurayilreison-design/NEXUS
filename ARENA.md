@@ -189,7 +189,7 @@ Percorsi da `application/frontend/src/`.
 | Carico e temperatura di ogni scheda grafica | `nexus-core/src/gpu_counter.rs` |
 | Video convertiti dalla scheda grafica | `nexus-core/src/ffmpeg.rs`, `card_encoder` |
 | Finestra di Windows, icona vicino all'orologio | `nexus-host/src/win32_webview.rs`, `nexus-host/src/main.rs` |
-| Installer | `scripts/nexus_setup.nsi` |
+| Installer | `scripts/nexus_setup.nsi`; il disegno a lato lo fa `scripts/setup_pictures.mjs` (`application/assets/setup/`), solo se cambia il logo. `scripts/ci/setup_windows.sh` lo prova su un Windows vero: installa, aggiorna un NEXUS aperto, toglie |
 | Controllo veloce a ogni push | `.github/workflows/check.yml` |
 | Exe e pagina Releases | `.github/workflows/release.yml` |
 | Motore già compilato, per fare prima | `.github/workflows/warm.yml` |
@@ -271,8 +271,10 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", nei temi, desktop e iPhone |
 | `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR, foto coricate) e Lock (.nxsafe, pagina che si apre ovunque, password sbagliata, file chiave) |
 | `imgworkshop` | NEXUS ImgWorkshop: BG Remover sul modello vero e Poster Studio (livelli, testi, export) |
-| `access` | meno trasparenza, più contrasto, colori di Windows, nessun pulsante dentro un altro, su ogni pagina |
+| `access` | meno trasparenza, più contrasto, colori di Windows (si vedono barre, interruttori e campioni), nessun pulsante dentro un altro, su ogni pagina |
 | `widgets`, `tidy` | la Home: galleria, spostare, misure, annulla, pagine, meteo; il pulsante che sistema tutto, su migliaia di disposizioni |
+| `built` | quello che la costruzione toglie agli stili: ogni regola di `src/styles` deve esserci anche in `web-bundle`. Il prefisso `-webkit-` va scritto **prima**, mai per ultimo |
+| `faces` (demo) | ogni widget della Home in ogni misura, vuoto e pieno: niente tagliato (parole e disegni), spezzato o uno sull'altro, e ciò che è tondo resta tondo. `ANY=1` anche nelle misure fatte a mano |
 | `table` | NEXUS Security: leggere, pulire con la prova, estrarre, pagine web, AI check |
 | `clip`, `unpack` | le forbici del Converter e «al massimo tot MB»; gli archivi, anche rovinati, chiusi o a pezzi |
 | `pdf_write` | PDF Studio: firmare, moduli, numeri, password |
@@ -287,7 +289,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `next`, `deeds` | il passo dopo di un file; Ctrl+K con le parole di tutti i giorni |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
-| `credits_life` | Crediti: pausa, finestra nascosta, 40 tasti di fila, senza 3D, scheda grafica persa, memoria |
+| `credits_life` | Crediti: pausa, finestra nascosta, 40 tasti di fila, passaggi mai vuoti e girati a metà, senza 3D, scheda grafica persa, memoria |
 | `credits_film` | Crediti in 3D, un'immagine alla volta: niente lampi, buchi neri o salti (dopo una modifica a `tool3d/cosmos.ts`: `credits_stills`) |
 | `wallet` | Documenti del Vault: ogni tipo, carte che si girano, blocco a metà giro, 400 documenti |
 | `living` | le 14 scene tonde della Home: partono, non scattano, non diventano nere |

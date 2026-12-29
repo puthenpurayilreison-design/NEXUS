@@ -156,9 +156,9 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 @keyframes cr-below { 88% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
 [data-part='cast']:is([data-leaving], [data-returning]) { animation: cr-back var(--leave) var(--e-go) both; }
 @keyframes cr-back { 88% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * -50px)) scale(0.86); } }
-/* A leaving that begins part-way out, and a returning that retraces its fade from where it had got to. */
-.cr-sequence[data-leaving] { animation-delay: calc(-1 * var(--skip, 0ms)); }
-.cr-sequence[data-returning] { animation-direction: reverse; animation-delay: calc(var(--back, 0ms) - var(--leave)); }
+/* `--gone`: how much of its fade was over when it was turned around (CreditsShow.tsx), out or back in. */
+.cr-sequence[data-leaving] { animation-delay: calc(-1 * var(--gone, 0ms)); }
+.cr-sequence[data-returning] { animation-direction: reverse; animation-delay: calc(var(--gone, 0ms) - var(--leave)); }
 
 /* ---- controls ---- */
 .cr-close { position: fixed; z-index: 2; right: 18px; top: 18px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: rgba(20, 26, 46, 0.72); transition: background-color var(--d-1), transform var(--d-2) var(--nexus-ease-spring); }

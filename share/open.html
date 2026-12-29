@@ -30,7 +30,7 @@ body[data-wrong] svg { animation: no .42s; }
 @keyframes no { 20% { transform: translateX(-9px); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } }
 h1 { font-size: 25px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
 p, small { color: var(--soft); }
-#gate p { margin: 6px 0 20px; }
+#gate p { margin: 6px 0 20px; text-wrap: balance; }
 .field { display: flex; align-items: center; height: 52px; padding-left: 16px; border-radius: 15px; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); }
 .field:focus-within { box-shadow: inset 0 0 0 2px var(--go); }
 .field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; font: inherit; color: inherit; background: none; }
@@ -46,6 +46,8 @@ button:focus-visible, label:focus-within { outline: 3px solid color-mix(in srgb,
 #said { min-height: 24px; margin: 14px 0 0 !important; font-size: 14px; }
 body[data-wrong] #said { color: var(--bad); }
 #track { height: 3px; margin-top: 10px; border-radius: 3px; overflow: hidden; }
+/* Nothing to type and nothing going on, as with a link that does not work: no empty room for a message. */
+body:not([data-busy]) #form[hidden] ~ :is(#said:empty, #track) { display: none; }
 #bar { height: 100%; background: var(--go); transform: scaleX(0); transform-origin: 0 50%; }
 #inside { text-align: left; padding: 24px; animation: in .5s cubic-bezier(.16, 1, .3, 1); }
 @keyframes in { from { opacity: 0; transform: translateY(18px) scale(.98); } }

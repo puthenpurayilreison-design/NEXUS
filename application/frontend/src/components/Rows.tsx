@@ -62,7 +62,7 @@ export const Stepper: React.FC<{ value: number; min: number; max: number; step?:
   };
   return (
     <span className="rw-step">
-      <button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => set(value - step)}><Minus size={14} /></button>
+      <button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => set(value - step)}><Minus size={16} strokeWidth={2.25} /></button>
       <input
         inputMode="numeric"
         aria-label={label}
@@ -78,7 +78,7 @@ export const Stepper: React.FC<{ value: number; min: number; max: number; step?:
         }}
       />
       {unit && <em>{unit}</em>}
-      <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => set(value + step)}><Plus size={14} /></button>
+      <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => set(value + step)}><Plus size={16} strokeWidth={2.25} /></button>
     </span>
   );
 };

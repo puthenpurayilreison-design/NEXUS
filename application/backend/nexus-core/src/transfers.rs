@@ -32,7 +32,7 @@ fn unavailable() -> NexusError {
     NexusError::Network("The file service did not respond. Try again later.".into())
 }
 fn unexpected() -> NexusError {
-    NexusError::Network("The file service returned an unexpected reply.".into())
+    NexusError::Network("The file service sent an answer NEXUS cannot read.".into())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

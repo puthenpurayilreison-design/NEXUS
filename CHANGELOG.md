@@ -12,7 +12,8 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 
 - **Muse accanto ad Arena AI e Claude in «Design and code»**, con la sua icona. I tre hanno ognuno il suo mondo, proprio sopra il nome.
 - **Passaggi nuovi, sempre un solo volo:** la camera gira vicina alla stella e viene lanciata verso i tre mondi; i mondi si mettono in fila davanti alla luce, un'eclissi, e la camera ci passa in mezzo; la polvere degli anelli si alza e diventa la galassia. I nomi si accendono quando la luce arriva a loro, e tornando indietro il volo si riavvolge.
-- **Via gli scatti:** tornando dall'elenco finale il titolo non cade più in fondo alla pagina, e due titoli non si leggono mai uno sull'altro. Una prova guarda ogni passaggio, avanti e indietro.
+- **Via gli scatti:** tornando dall'elenco finale il titolo non cade più in fondo alla pagina, e due titoli non si leggono mai uno sull'altro. Su un computer lento le parole sparivano prima di aver finito di svanire, e tornando indietro a metà di un passaggio ricomparivano di colpo: ora finiscono, o tornano da dove erano. Una prova guarda ogni passaggio, avanti e indietro.
+- **I pianeti restano:** bastava ridurre NEXUS a icona per qualche secondo, o mettere il PC in sospensione, e il 3D dei crediti, del Compressor e di NX COUNT spariva fino alla riapertura. Una pausa non è più presa per lentezza. E se il PC era davvero occupato, il 3D si riprova dopo cinque minuti.
 
 ### NEXUS AI: quello che è «controllato» adesso è giusto
 
@@ -34,15 +35,46 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 - **Schermo intero vero:** un canale di IPTV o un conto di NX COUNT a schermo intero riempiva solo la finestra, e restavano la barra del titolo e quella di Windows. Ora riempie lo schermo, e poi la finestra torna com'era.
 - **Un NEXUS solo:** aprirlo con un clic di troppo, o mentre quello di prima si sta ancora chiudendo, poteva aprirne un secondo che lavorava sugli stessi file.
 - **Il Setup chiude NEXUS da solo** prima di aggiornarlo, invece di fermarsi su «Error opening file for writing». Togliendo NEXUS se ne va anche il suo avvio con Windows.
+- **Il Setup ha il volto di NEXUS:** sui portatili con tutto ingrandito era sfocato, con un disegno generico di vent'anni fa. Ora è nitido a ogni ingrandimento, e nell'elenco delle app di Windows si vede quanto è grande NEXUS.
 - Ogni clic nelle impostazioni aspettava un altro programma di Windows; adesso solo quando cambi l'avvio automatico.
 - Sui portatili piccoli con tutto ingrandito la finestra era più alta dello schermo. E un link che finge di essere NEXUS si apre nel browser, non più dentro la finestra.
 
+### Home
+
+- **Ogni widget in ogni misura**, anche quelle fatte a mano: ore, giorni e nomi non sono più tagliati o uno sull'altro (orologi con AM e PM, meteo stretto e alto, sei fusi orari, dischi, strumenti, conti alla rovescia). Quello che non ci sta va via intero, mai a metà: «10 cores» invece di «10 cores, 4.0 …».
+- **«All tools»:** con le animazioni spente ogni icona stava fuori dal centro del suo quadrato, e nelle finestre strette si leggeva «Downlo…». Ora ogni strumento ha il suo vetro, con un po' d'aria intorno.
+- **Orologio e timer Focus sempre rotondi:** in un riquadro più alto che largo diventavano un uovo, e le lancette uscivano dal bordo.
+- **Conti alla rovescia:** il disegno è sempre intero. In un widget largo la torta perdeva le candeline e gli anelli sparivano, in uno alto e stretto restavano tagliati a metà, e nel più grande la notte del viaggio finiva su una riga netta a metà cielo. L'anello non esce più dal riquadro e il numero sta sempre dentro.
+- Gli orologi segnano l'ora giusta dal primo istante, senza partire vuoti. Le note finiscono con una riga intera.
+- I dischi quasi pieni vengono per primi e sono rossi, come in PC Analyzer.
+
+### NX COUNT
+
+- **A metà schermo e sui monitor in verticale:** un conto aperto in grande aveva il disegno enorme sotto le parole, che non si leggevano. Ora il disegno sta sopra e le parole sotto. Il veliero in 3D si vede da prua a poppa anche in una finestra stretta.
+- La luce del proiettore dei film si spegne piano, invece di fermarsi su un bordo in mezzo alla scheda.
+
 ### Correzioni
 
+- **Tema Glassmorphism, il vetro delle finestre:** notifiche, finestre di dialogo, menu dei temi, pannelli e avvisi dovevano essere di vetro smerigliato, ma dalla 1.0.0.62 la sfocatura si perdeva quando le pagine venivano costruite, e attraverso si leggeva la pagina. È tornata.
+- **Settings, «Put this copy back?»:** in una finestra bassa i bottoni stavano sopra i numeri dell'elenco. Ora l'elenco scorre e i bottoni restano sotto.
+- **IPTV:** quando un canale non parte, in un riquadro piccolo il messaggio stava sopra il programma e sotto i bottoni. Ora si legge. Nei temi chiari i bottoni sopra il canale, e quelli della finestrella, avevano un segno bianco su un tondo grigio chiaro: ora sono di vetro scuro.
+- **IPTV, nome e password:** controllando se i canali funzionano, il suggerimento sopra il pallino rosso mostrava l'indirizzo intero del canale, con dentro il nome e la password dell'abbonamento. Restava sul tuo computer; ora non compare più, e quello già salvato viene cancellato.
+- **IPTV, NEXUS che si fermava:** con tanti loghi di un sito che non esiste più, il motore restava immobile mentre ne cercava l'indirizzo. Ora lo cerca a parte, e un sito che non risponde viene lasciato stare per un minuto.
+- **IPTV, perché un canale non parte:** lo dice con parole normali invece di «manifest HLS» e «fragLoadError», e aggiunge che cosa ha trovato guardando passo per passo. Lo cercava anche prima, ma non lo mostrava mai. E un fornitore che non esiste più non passa per «indirizzo privato».
+- **IPTV, liste:** quando ne aggiungi una dice quanti canali sono arrivati, e quante righe non si potevano leggere. «Rileggi ora» fa vedere che sta lavorando.
+- **Le paginette fuori dalla finestra** (un telefono non ancora abbinato, un link mandato dal browser): un quadrato vuoto al posto del logo, una sempre scura, e su un telefono le parole toccavano il bordo. Ora hanno il segno di NEXUS e seguono chiaro e scuro.
+- **Errori detti a una persona:** «Cryptographic operation failed: Corrupted wrapped DEK», «Internal error: …mutex poisoned», «Malformed page dictionary» e decine di altre frasi da programmatori ora dicono che cosa è successo e che cosa si può fare.
+- **Dopo un errore interno uno strumento riparte:** PC Analyzer, Temp Mail, le registrazioni di IPTV, la prova della linea e le foto potevano restare fermi finché non si riapriva NEXUS.
+- **System Cleaner:** svuotando un Cestino con migliaia di file, o riportandoli al loro posto, per un po' sembrava che non succedesse niente. Ora lo dice, e non si può premere due volte.
+- **Telefoni stretti:** in basso si legge «Downloads» per intero, e in Transfers la scelta sta su una riga.
+- **Contrasto elevato di Windows:** non si vedeva che cosa era scelto in una barra, se un interruttore era acceso, e i campioni di colore erano tutti neri. Ora sì, in chiaro e in scuro.
 - **Security:** un file non più scelto restava blu, e «Save» era bianco su bianco.
 - **Temp Mail:** la mail scelta aveva due cornici, una dentro l'altra, e gli indirizzi un vetro diverso a seconda dell'altezza.
 - **Temp Mail, dentro le mail:** quelle in russo, giapponese, cinese o coreano arrivavano illeggibili, e in quelle italiane di Windows sparivano € e apostrofi. Si perdeva il testo di alcune mail in più parti, e i nomi lunghi degli allegati.
-- **NEXUS AI:** le scritte dei bottoncini sotto le risposte toccavano il bordo del vetro.
+- **Quello che è scelto si vede:** in QR Studio la voce scelta era la più spenta della lista, in Home non si capiva quale riquadro era davanti, e in Apple Classic era un grigio tra i grigi. Ora ha il colore d'accento, in ogni tema.
+- **Un po' d'aria nel vetro:** le scritte toccavano il bordo nei bottoncini sotto le risposte di NEXUS AI, nella tabella di Security e, passandoci sopra col mouse, nei collegamenti.
+- **Barra laterale:** aprendo da fuori uno strumento in fondo alla lista, la sua voce restava mezza nascosta. Ora si vede intera; l'aspetto è quello di prima.
+- **Poster Studio:** gli sfondi pronti hanno un nome, e quello scelto è segnato.
 - **Scritte e segni che si leggono in ogni tema:** misurati sulle foto di tutte le pagine in otto combinazioni di tema. Da più di cento punti difficili da leggere in due soli temi a nessuno dei veri.
 - **Risposte in ritardo:** scegliendo in fretta un altro paese in Temp Number, un'altra ricerca in NEXUS LIVE o un'altra mail, a volte restava la risposta di prima. Ora vale sempre l'ultima cosa chiesta.
 - **NEXUS LIVE:** un comando interno, che nessuna pagina usava, poteva dare l'indirizzo del canale con dentro nome e password. Tolto.
@@ -50,12 +82,15 @@ Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più 
 - **PC Analyzer:** un programma che in quel momento non si può guardare adesso dice perché, invece di mostrare solo due bottoni spenti. E la scheda Start-up non si blocca più se una variabile di Windows nomina sé stessa (come `PATH=%PATH%;…` scritto a mano).
 - **Codici QR:** disegnare, salvare o leggere un codice grande non rallenta più il resto di NEXUS.
 - Con «meno movimento» anche lo scorrimento delle pagine è immediato.
+- **NEXUS AI, «Study»:** in una finestra più stretta, per esempio NEXUS a metà schermo, la pagina finiva tutta a destra con mezza finestra vuota.
+- **Codici QR, «Many»:** a metà schermo le etichette e il bottone sono di nuovo in ordine.
+- In una finestra stretta l'indirizzo di chi scrive non si spezza più in mezzo a «com», e gli esempi nei campi finiscono con i puntini invece che a metà lettera.
 
 ### Sotto il cofano
 
 - **Componenti aggiornati** alle ultime versioni stabili uscite da almeno tre giorni, tra cui three.js 0.188, Vite 8.4.6, Lucide 1.96 e decine di librerie del motore. Lasciato indietro apposta quello uscito da meno di tre giorni.
-- **Tolti** la vecchia finestra Tauri che non si usava più, dodici comandi del motore, due interruttori nascosti di vecchi esperimenti, e le funzioni, le regole di stile e le prove che nessuno usava.
-- Prove nuove: domande a trabocchetto per NEXUS AI, domande lunghe mezzo milione di lettere, vetro di ogni bottone in ogni tema, risposte in ritardo, volo dei crediti. E di nuovo al lavoro quella di PC Analyzer col motore vero, che nessuno lanciava più.
+- **Tolti** la vecchia finestra Tauri che non si usava più, dodici comandi del motore, due interruttori nascosti di vecchi esperimenti, i loghi doppi, venti colori e duecento righe dei temi che nessuno leggeva, e le funzioni, le regole di stile, le parole e le prove che nessuno usava.
+- Prove nuove: domande a trabocchetto per NEXUS AI, domande lunghe mezzo milione di lettere, vetro di ogni bottone in ogni tema, ogni widget in ogni misura con i suoi disegni interi, cose tonde diventate ovali, parole spezzate, bottoni su due righe, pagine spostate da un lato, scritte che si leggono attraverso un pannello, regole di stile perse nella costruzione, icone fuori centro, vetro stretto attorno alle parole, cose scelte che sembrano come le altre, risposte in ritardo, volo dei crediti. E di nuovo al lavoro quella di PC Analyzer col motore vero, che nessuno lanciava più.
 
 ### Limiti noti
 

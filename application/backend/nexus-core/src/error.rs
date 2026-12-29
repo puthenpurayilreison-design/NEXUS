@@ -113,7 +113,13 @@ impl NexusError {
             NexusError::NotFound(m) => format!("Not found: {m}"),
             NexusError::Database(m) => plain_database(m),
             NexusError::Io(m) => m.clone(),
-            other => other.to_string(),
+            // What was written for a person is a sentence. The rest are names for who repairs NEXUS: the same can be done for all.
+            NexusError::Internal(m) | NexusError::Crypto(m) if m.ends_with('.') => m.clone(),
+            NexusError::Internal(m) => format!("Something went wrong inside NEXUS. Try again. ({m})"),
+            NexusError::Crypto(_) => "What is kept here is damaged and cannot be opened. A copy from before can bring it back: Settings, Copies.".into(),
+            NexusError::VaultNotInitialized => "There is no vault yet.".into(),
+            NexusError::VaultAlreadyInitialized => "There is a vault already.".into(),
+            NexusError::Cancelled => "Stopped.".into(),
         }
     }
 }
@@ -341,12 +347,18 @@ mod tests {
             NexusError::from(rusqlite::Error::QueryReturnedNoRows).said(),
             NexusError::Database("database or disk is full".into()).said(),
             NexusError::Database("database disk image is malformed".into()).said(),
+            NexusError::Crypto("Corrupted wrapped DEK".into()).said(),
+            NexusError::Internal("The file was not read.".into()).said(),
+            NexusError::VaultNotInitialized.said(),
+            NexusError::Cancelled.said(),
         ] {
             assert!(
-                !said.contains("os error") && !said.contains("Database error"),
+                !["os error", "Database error", "Internal error", "Cryptographic", "DEK"].iter().any(|w| said.contains(w)),
                 "{said}"
             );
             assert!(said.ends_with('.'), "{said}");
         }
+        // The name of what broke stays, small, for who repairs it.
+        assert_eq!(NexusError::Internal("Serialization error: x".into()).said(), "Something went wrong inside NEXUS. Try again. (Serialization error: x)");
     }
 }

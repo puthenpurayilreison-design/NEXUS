@@ -9,7 +9,7 @@ import { Busy } from '../../components/sea';
 import { nexusRpc } from '../../api/client';
 import { LANG } from '../../utils/lang';
 import { said as why } from '../files/JobList';
-import { describeFailure } from './failure';
+import { describeFailure, found } from './failure';
 import { record, runs, stopRecording, useRecordings } from './recordings';
 import type { EpgNowRow, Lang, LiveChannel, Recording } from './types';
 import { close, closeAll, listen, machine, retry, setMuted, setVolume, sleep, toggle, useWall, zap, type ScreenState } from './wall';
@@ -28,13 +28,13 @@ export const Film: React.FC<{ id: number }> = ({ id }) => {
 };
 
 /** What each step found, when a channel does not play: which part of the way is broken. */
-const Why: React.FC<{ channel: string }> = ({ channel }) => {
+const Why: React.FC<{ channel: string; lang: Lang }> = ({ channel, lang }) => {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
-    void nexusRpc<{ summary: string }>('live_channel_diag', { id: channel }).then((d) => { if (on) setText(d.summary.includes(' ') ? d.summary : ''); }).catch(() => { if (on) setText(''); });
+    void nexusRpc<{ summary: string }>('live_channel_diag', { id: channel }).then((d) => { if (on) setText(found(d.summary, lang)); }).catch(() => { if (on) setText(''); });
     return () => { on = false; };
-  }, [channel]);
+  }, [channel, lang]);
   return <small data-testid="live-diag">{text === null ? <Busy size={14} /> : text}</small>;
 };
 
@@ -97,22 +97,22 @@ export const Stage: React.FC<{ lang: Lang; guide: Record<string, EpgNowRow>; lis
                 <Film id={s.id} />
                 <AnimatePresence>
                   {(s.status === 'connecting' || s.status === 'buffering') && (
-                    <motion.div key="wait" className="lv-mid" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2 } }} exit={{ opacity: 0 }}>
+                    <motion.div key="wait" className="lv-mid nx-night" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2 } }} exit={{ opacity: 0 }}>
                       <Busy size={many ? 24 : 34} /><span>{s.status === 'buffering' ? say('Aspetto la linea', 'Waiting for the line') : s.way === 'engine' ? say('Lo preparo per questo schermo', 'Getting it ready for this screen') : say('Mi collego', 'Connecting')}</span>
                     </motion.div>
                   )}
                   {s.status === 'error' && (
-                    <motion.div key="bad" className="lv-mid" data-testid={`live-error-kind-${s.failure?.kind ?? 'unknown'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.stopPropagation()}>
+                    <motion.div key="bad" className="lv-mid nx-night" data-bad="true" data-testid={`live-error-kind-${s.failure?.kind ?? 'unknown'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.stopPropagation()}>
                       <CircleAlert size={many ? 24 : 34} />
                       <strong>{say('Questo canale non parte', 'This channel does not play')}</strong>
                       {!many && <span>{describeFailure(s.failure ?? { kind: 'unknown', transient: false }, lang)}</span>}
                       <GlassButton variant="primary" size={many ? 'sm' : 'md'} onClick={() => retry(s.id)} testId="live-player-retry">{say('Riprova', 'Try again')}</GlassButton>
-                      {!many && <Why channel={s.channel.id} />}
+                      {!many && <Why channel={s.channel.id} lang={lang} />}
                     </motion.div>
                   )}
                 </AnimatePresence>
                 {many && (
-                  <div className="lv-tag">
+                  <div className="lv-tag nx-night">
                     {s.id === wall.loud && !wall.muted && <Volume2 size={14} />}<b>{s.channel.name}</b>
                     <button type="button" aria-label={say(`Togli ${s.channel.name}`, `Take ${s.channel.name} away`)} title={say('Togli', 'Take away')} data-testid="live-screen-close" onClick={(e) => { e.stopPropagation(); close(s.id); }}><X size={15} /></button>
                   </div>
@@ -121,13 +121,13 @@ export const Stage: React.FC<{ lang: Lang; guide: Record<string, EpgNowRow>; lis
             ))}
           </div>
           {!many && (
-            <div className="lv-top">
+            <div className="lv-top nx-night">
               <div><strong>{now?.channel.name ?? screens[0]?.channel.name}</strong><small>{epg?.now?.title ? `${epg.now.title}, ${timeOf(epg.now.start, lang)}` : say('Nessuna guida per questo canale', 'No guide for this channel')}{epg?.next?.title ? `. ${say('Poi', 'Next')}: ${epg.next.title}` : ''}</small></div>
               <button type="button" aria-label={say('Chiudi', 'Close')} title={say('Chiudi', 'Close')} data-testid="live-player-close" onClick={closeAll}><X size={19} /></button>
             </div>
           )}
           {film && <span className="lv-rec" data-testid="live-recording"><i />{film.state === 'joining' ? say('Metto insieme', 'Finishing') : minutesOf(film)}</span>}
-          <div className="lv-bar">
+          <div className="lv-bar nx-night">
             <button type="button" data-testid="live-player-pause" aria-label={now?.paused ? say('Riprendi', 'Play') : say('Pausa', 'Pause')} title={say('Pausa (spazio)', 'Pause (space)')} onClick={() => toggle()}>{now?.paused ? <Play size={21} fill="currentColor" /> : <Pause size={21} fill="currentColor" />}</button>
             {list.length > 1 && <button type="button" data-testid="live-before" aria-label={say('Canale prima', 'Channel before')} title={say('Canale prima (Pag su)', 'Channel before (Page Up)')} onClick={() => zap(list, -1)}><ChevronDown size={21} /></button>}
             {list.length > 1 && <button type="button" data-testid="live-after" aria-label={say('Canale dopo', 'Next channel')} title={say('Canale dopo (Pag giù)', 'Next channel (Page Down)')} onClick={() => zap(list, 1)}><ChevronUp size={21} /></button>}

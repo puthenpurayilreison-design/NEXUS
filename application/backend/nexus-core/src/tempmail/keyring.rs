@@ -83,7 +83,7 @@ impl CredentialVault {
         let _guard = self
             .lock
             .lock()
-            .map_err(|_| NexusError::Crypto("Keyring mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
 
         #[cfg(target_os = "windows")]
         {
@@ -106,7 +106,7 @@ impl CredentialVault {
         let _guard = self
             .lock
             .lock()
-            .map_err(|_| NexusError::Crypto("Keyring mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
 
         #[cfg(target_os = "windows")]
         {
@@ -128,7 +128,7 @@ impl CredentialVault {
         let _guard = self
             .lock
             .lock()
-            .map_err(|_| NexusError::Crypto("Keyring mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
 
         #[cfg(target_os = "windows")]
         {
@@ -157,7 +157,7 @@ impl CredentialVault {
 
     /// Every secret, as the JSON of a map: only for a copy of NEXUS, which closes it at once (`copies.rs`).
     pub(crate) fn all(&self) -> NexusResult<Zeroizing<Vec<u8>>> {
-        let _guard = self.lock.lock().map_err(|_| NexusError::Crypto("Keyring mutex poisoned".into()))?;
+        let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
         #[allow(unused_mut)]
         let mut map = self.load_sealed_map()?;
         #[cfg(target_os = "windows")]

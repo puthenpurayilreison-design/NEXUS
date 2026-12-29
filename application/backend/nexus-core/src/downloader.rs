@@ -756,7 +756,7 @@ impl DownloadManager {
             }
             Ok(())
         })?;
-        self.get_item(id)?.ok_or_else(|| NexusError::NotFound(format!("Download {id}")))
+        self.get_item(id)?.ok_or_else(|| NexusError::NotFound("This download is no longer in the list.".into()))
     }
 
     async fn run_download_task(
@@ -766,7 +766,7 @@ impl DownloadManager {
     ) -> NexusResult<()> {
         let item = self
             .get_item(id)?
-            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))?;
+            .ok_or_else(|| NexusError::NotFound("This download is no longer in the list.".into()))?;
 
         // As a browser does it: the whole address on the same site, elsewhere only the name of the site.
         let referer = self.db.with_conn(|c| Ok(c.query_row("SELECT referer FROM downloads WHERE id = ?1", [id], |r| r.get::<_, Option<String>>(0))?))?.and_then(|r| {
@@ -1286,7 +1286,7 @@ impl DownloadManager {
             Ok(())
         })?;
         self.get_item(id)?
-            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
+            .ok_or_else(|| NexusError::NotFound("This download is no longer in the list.".into()))
     }
 
     pub fn resume(&self, id: &str) -> NexusResult<DownloadItem> {
@@ -1308,7 +1308,7 @@ impl DownloadManager {
             self.spawn_worker(id.to_string());
         }
         self.get_item(id)?
-            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
+            .ok_or_else(|| NexusError::NotFound("This download is no longer in the list.".into()))
     }
 
     pub fn cancel(&self, id: &str) -> NexusResult<DownloadItem> {
@@ -1336,7 +1336,7 @@ impl DownloadManager {
             }
         }
         self.get_item(id)?
-            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
+            .ok_or_else(|| NexusError::NotFound("This download is no longer in the list.".into()))
     }
 
     /// Forgets a download. The caller moves the finished file to the recycle bin.

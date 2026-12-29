@@ -429,11 +429,11 @@ impl QrStudioManager {
             )));
         }
         let r = u8::from_str_radix(&s[0..2], 16)
-            .map_err(|_| NexusError::Validation("Invalid red hex component.".into()))?;
+            .map_err(|_| NexusError::Validation("This colour cannot be read.".into()))?;
         let g = u8::from_str_radix(&s[2..4], 16)
-            .map_err(|_| NexusError::Validation("Invalid green hex component.".into()))?;
+            .map_err(|_| NexusError::Validation("This colour cannot be read.".into()))?;
         let b = u8::from_str_radix(&s[4..6], 16)
-            .map_err(|_| NexusError::Validation("Invalid blue hex component.".into()))?;
+            .map_err(|_| NexusError::Validation("This colour cannot be read.".into()))?;
         Ok([r, g, b, 255])
     }
 
@@ -1287,7 +1287,7 @@ impl QrStudioManager {
                 params![clean, id],
             )?;
             if n == 0 {
-                return Err(NexusError::NotFound("History entry not found.".into()));
+                return Err(NexusError::NotFound("This code is no longer in the list.".into()));
             }
             Ok(())
         })

@@ -18,7 +18,7 @@
 .sb-grip:active { cursor: grabbing; color: var(--text-primary); }
 .sb-texts { display: grid; min-width: 0; }
 .sb-label { height: 24px; font-size: var(--t-4); font-weight: 500; }
-.sb-sub { height: 22px; font-size: var(--t-3); color: var(--text-secondary); }
+.sb-sub { height: 24px; font-size: var(--t-3); color: var(--text-secondary); }
 .sb-move { max-width: 140px; height: 30px; padding: 0 8px; border-radius: var(--r-sm); font: inherit; font-size: var(--t-3); color: var(--text-secondary); background: var(--mat-interactive-hover-bg); border: 0; cursor: pointer; }
 .sb-move:focus-visible { outline: 2px solid var(--focus-ring-color); }
 .sb-reset { display: flex; justify-content: flex-end; padding: 6px 0 10px; }

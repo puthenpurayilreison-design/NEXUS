@@ -148,7 +148,7 @@ impl NetSpeed {
 
     pub fn start(&self, light: bool) -> NexusResult<Now> {
         {
-            let mut n = self.now.lock().map_err(|_| NexusError::Internal("The speed test is stuck.".into()))?;
+            let mut n = self.now.lock().unwrap_or_else(|p| p.into_inner());
             if n.running {
                 return Ok(n.clone());
             }

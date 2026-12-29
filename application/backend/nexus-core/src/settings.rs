@@ -318,12 +318,12 @@ impl AppSettings {
         }
         if self.vault_auto_lock_minutes == 0 || self.vault_auto_lock_minutes > 1440 {
             return Err(NexusError::Validation(
-                "Vault auto-lock timeout must be between 1 and 1440 minutes.".into(),
+                "The vault can lock itself after 1 to 1440 minutes.".into(),
             ));
         }
         if self.clipboard_auto_clear_secs < 5 || self.clipboard_auto_clear_secs > 300 {
             return Err(NexusError::Validation(
-                "Clipboard auto-clear timeout must be between 5 and 300 seconds.".into(),
+                "What was copied can stay from 5 to 300 seconds.".into(),
             ));
         }
         if crate::hotkey::tidy(&self.hotkey).is_none() {
@@ -339,7 +339,7 @@ impl AppSettings {
             "lossless" | "high" | "balanced" | "compact"
         ) {
             return Err(NexusError::Validation(
-                "Invalid default conversion quality.".into(),
+                "This quality does not exist.".into(),
             ));
         }
         for (label, raw_dir) in [

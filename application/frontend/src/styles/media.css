@@ -33,7 +33,7 @@
 .md-stage-top { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; min-height: 38px; }
 .md-more { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .md-more:hover, .md-more[aria-expanded='true'] { color: var(--text-primary); }
-.md-more-panel { position: absolute; left: 0; top: calc(100% + 10px); z-index: 30; width: min(340px, calc(100vw - 56px)); padding: 16px 18px; border-radius: var(--r-lg); font-size: var(--t-3); line-height: 1.5; color: var(--text-secondary); text-align: left; }
+.md-more-panel { position: absolute; left: 0; top: calc(100% + 10px); z-index: 30; width: min(340px, 100cqw - 44px); padding: 16px 18px; border-radius: var(--r-lg); font-size: var(--t-3); line-height: 1.5; color: var(--text-secondary); text-align: left; }
 .md-more-panel ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 11px 0; }
 .md-more-panel li { padding: 4px 11px; border-radius: var(--r-sm); background: var(--mat-interactive-hover-bg); color: var(--text-primary); font-size: var(--t-3); }
 .md-engine-pill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 13px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); background: var(--media-stage-strip-bg); border: 1px solid var(--media-stage-strip-border); white-space: nowrap; transition: color var(--d-1), border-color var(--d-1); }
@@ -361,6 +361,7 @@ html .md-get .md-get-main[data-g] { transition: width var(--d-4) cubic-bezier(0.
   .md-more { padding: 0 8px; }
   .md-field-btn span { display: none; }
   .md-field-btn { width: 36px; padding: 0; justify-content: center; }
+  .md-field-clear[data-shown='false'] { display: none; } /* its empty place cut the words of the field */
   .md-result-grid[data-shape='portrait'] { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'art' 'body' 'take'; }
   [data-shape='portrait'] .md-art { aspect-ratio: 4 / 5; max-height: none; width: min(100%, 260px); }
   .md-get[data-step='done'] { flex-wrap: wrap; }

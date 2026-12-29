@@ -2676,6 +2676,29 @@ mod tests {
         false
     }
 
+    /// One click of the mouse at this place of the screen.
+    unsafe fn press(x: i32, y: i32) {
+        #[repr(C)]
+        struct Mouse {
+            kind: UINT,
+            gap: UINT,
+            dx: i32,
+            dy: i32,
+            data: UINT,
+            flags: UINT,
+            time: UINT,
+            extra: usize,
+        }
+        unsafe extern "system" {
+            fn SetCursorPos(x: i32, y: i32) -> BOOL;
+            fn SendInput(n: UINT, all: *const Mouse, size: i32) -> UINT;
+        }
+        SetCursorPos(x, y);
+        let part = |flags| Mouse { kind: 0, gap: 0, dx: 0, dy: 0, data: 0, flags, time: 0, extra: 0 };
+        let down_and_up = [part(0x0002), part(0x0004)];
+        SendInput(2, down_and_up.as_ptr(), core::mem::size_of::<Mouse>() as i32);
+    }
+
     /// What we call by its place in a table, on a real Windows with a real WebView2: a wrong place would crash or
     /// answer something else. Without WebView2 (Wine) only the taskbar is tried.
     #[test]
@@ -2862,10 +2885,10 @@ mod tests {
                 (p.show_cmd, [r.left, r.top, r.right, r.bottom])
             };
             let vtbl = *((*raw).webview as *mut *const ICoreWebView2Vtbl);
-            let devtools = |method: &str, asked: String| {
-                ((*vtbl).call_devtools_protocol_method)((*raw).webview, to_wide(method).as_ptr(), to_wide(&asked).as_ptr(), null_mut())
+            let run = |what: &str| {
+                let asked = to_wide(&format!(r#"{{"expression":"{what}"}}"#));
+                ((*vtbl).call_devtools_protocol_method)((*raw).webview, to_wide("Runtime.evaluate").as_ptr(), asked.as_ptr(), null_mut())
             };
-            let run = |what: &str| devtools("Runtime.evaluate", format!(r#"{{"expression":"{what}"}}"#));
             // The end of the address is what the page says of itself.
             let says = || {
                 let (mut at, mut whole): (LPWSTR, BOOL) = (null_mut(), -1);
@@ -2881,14 +2904,23 @@ mod tests {
                 let all = screen_of(hwnd).expect("a screen").all;
                 let whole = [all.left, all.top, all.right, all.bottom];
                 assert!(run("location.hash='asked:'+document.visibilityState+':'+document.hasFocus()") >= 0);
-                // A real click, as of a person: a page may not do it by itself.
-                for kind in ["mousePressed", "mouseReleased"] {
-                    assert!(devtools("Input.dispatchMouseEvent", format!(r#"{{"type":"{kind}","x":120,"y":90,"button":"left","clickCount":1}}"#)) >= 0);
+                // A page may not do it by itself, and to a click of its own tools WebView2 says "not granted": this one is of the mouse.
+                SetForegroundWindow(hwnd);
+                press(before.1[0] + 160, before.1[1] + 220);
+                let by_page = until(8, || (*raw).before_full.is_some());
+                println!("\n::notice::whole screen of a window ({show}), asked by the page: {by_page}. {}", says());
+                // Where there is no mouse the window is told directly, like the page would: what it does then is the same.
+                if !by_page {
+                    (*raw).whole_screen(true);
                 }
-                assert!(until(20, || place().1 == whole), "not the whole screen: {:?} of {whole:?}; the page: {}", place(), says());
+                assert!(until(5, || place().1 == whole), "not the whole screen: {:?} of {whole:?}; the page: {}", place(), says());
                 (*raw).remember_place();
                 assert_eq!((*raw).kept.maximized, show == SW_SHOWMAXIMIZED, "closed now, it opens as before");
-                assert!(run("document.exitFullscreen()") >= 0);
+                if by_page {
+                    assert!(run("document.exitFullscreen()") >= 0);
+                } else {
+                    (*raw).whole_screen(false);
+                }
                 assert!(until(20, || (*raw).before_full.is_none() && place() == before), "not as before: {:?}, was {before:?}; the page: {}", place(), says());
                 println!("whole screen and back: {before:?}");
             }

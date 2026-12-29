@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ToolData, ToolId, ToolWorld } from './list';
 import { TOOL_WORLDS } from './list';
 import { isCalm, isMotionDisabled } from '../utils/motion';
-import { CardClock, Pacer } from '../utils/pace';
+import { CardClock, Pacer, slowness } from '../utils/pace';
 import { cardWish } from '../utils/power';
 import { drawnByProcessor, webgl2Available } from '../livingArt/nvt/nvt3d/nvt3dEngine';
 
@@ -27,8 +27,9 @@ const release = (me: symbol): void => {
   owner = opened[opened.length - 1] ?? null;
   for (const f of waiting) f();
 };
-/** This computer was too slow for one: no more of them until NEXUS is opened again. */
-let tooSlow = false;
+/** This computer was too slow for one: none for five minutes. Perhaps a game or a conversion was taking all of it, and that ends. */
+let slowAt = -Infinity;
+const tooSlow = (): boolean => performance.now() - slowAt < 300_000;
 
 /** The tests have no graphics card and still want to see it. */
 const askedFor = (): boolean => {
@@ -84,7 +85,7 @@ export function shotOf<K extends ToolId>(id: K, data: ToolData[K], w: number, h:
 
 /** A picture that stands still is also for who has motion off, or a computer too slow for the moving one. */
 export const shotWorks = (): boolean => webgl2Available() && (!drawnByProcessor() || askedFor());
-export const tool3dWorks = (): boolean => !tooSlow && !isMotionDisabled() && webgl2Available() && (!drawnByProcessor() || askedFor());
+export const tool3dWorks = (): boolean => !tooSlow() && !isMotionDisabled() && webgl2Available() && (!drawnByProcessor() || askedFor());
 
 interface Props<K extends ToolId> {
   id: K;
@@ -198,10 +199,10 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
           el.dataset.sharp = String(pacer.sharp);
           fit();
         }
-        // Under 16 pictures a second for two and a half seconds: this computer has better things to do.
-        if (frames > 4) slow = raw > 0.06 ? slow + raw : Math.max(0, slow - raw * 2);
-        if (slow > 2.5) {
-          tooSlow = true;
+        // Too slow for two and a half seconds: this computer has better things to do. A test without a graphics card is always slow.
+        if (frames > 4) slow = slowness(slow, raw);
+        if (slow > 2.5 && !askedFor()) {
+          slowAt = performance.now();
           el.dataset.why = 'slow';
           over = true;
           setOn(false);

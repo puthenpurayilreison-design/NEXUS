@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Unlock } from 'lucide-react';
 import { ModuleId } from '../types/nexus';
+import { isMotionDisabled } from '../utils/motion';
 
 export type NavGroupKey =
   | 'Core & Intelligence'
@@ -56,9 +57,16 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
   const rows = useRef(new Map<string, { top: number; height: number }>());
   const now = useRef(pendingModule);
   now.current = pendingModule;
+  /** The list where it is longer than the window: how much of it is seen, how long it is, how far it is rolled, and for which page it was. */
+  const roll = useRef<{ room: number; all: number; top: number; of: string }>({ room: 0, all: 0, top: 0, of: '' }), measure = useRef<() => void>(() => undefined);
   const place = useCallback((slide: boolean) => {
-    const row = rows.current.get(now.current);
+    const row = rows.current.get(now.current), r = roll.current;
     setAt((o) => (row ? (o && o.top === row.top && o.height === row.height ? o : { ...row, slide }) : null));
+    // The page one is on, opened from elsewhere, was half under the lower edge. Once for each page: then the list is of who rolls it.
+    if (!row || r.of === now.current || Math.max(...[...rows.current.values()].map((x) => x.top + x.height)) > r.all) return; // the last: "More tools" is still opening
+    const end = row.top + row.height + 30, to = row.top - 8 < r.top ? Math.max(0, row.top - 8) : end > r.top + r.room ? Math.min(end, r.all) - r.room : r.top;
+    r.of = now.current;
+    if (to !== r.top) list.current?.parentElement?.scrollTo({ top: to, behavior: slide && !isMotionDisabled() ? 'smooth' : 'auto' });
   }, []);
   useLayoutEffect(() => {
     if (rows.current.size) place(true);
@@ -70,10 +78,15 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
       rows.current.clear();
       // A row of "More tools" while that part is closed has no height: no selection then.
       for (const r of el.querySelectorAll<HTMLElement>('[data-module-id]')) if (r.offsetHeight && !r.closest('[inert]')) rows.current.set(r.dataset.moduleId!, { top: r.offsetTop, height: r.offsetHeight });
+      const nav = el.parentElement!;
+      roll.current.room = nav.clientHeight;
+      roll.current.all = nav.scrollHeight;
       place(false);
     };
+    measure.current = read;
     const ro = new ResizeObserver(read);
     ro.observe(el);
+    ro.observe(el.parentElement!);
     return () => ro.disconnect();
   }, [place, items, groups, moreOpen]);
 
@@ -124,7 +137,7 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
   };
 
   return (
-    <nav aria-label="Pages" className="nexus-sidebar-scroll nx-nav" onKeyDown={onKeyDown}>
+    <nav aria-label="Pages" className="nexus-sidebar-scroll nx-nav" onKeyDown={onKeyDown} onScroll={(e) => { roll.current.top = e.currentTarget.scrollTop; }}>
       <div ref={list}>
         {at && <div aria-hidden="true" className="nx-nav-pill" data-sidebar-active-pill="true" data-slide={at.slide || undefined} style={{ height: at.height, transform: `translateY(${at.top}px)` }} />}
         {items.filter((x) => x.group === 'Home').map(row)}
@@ -143,7 +156,7 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
               <button type="button" className="nx-nav-title nx-nav-more" data-testid="nav-altro-toggle" data-here={(!moreOpen && rows.some((x) => x.id === pendingModule)) || undefined} aria-expanded={moreOpen} aria-controls="nav-altro-items" aria-label="More tools" title={railed ? 'More tools' : undefined} onClick={onToggleMore}>
                 <span>{titles?.Altro ?? 'More tools'}</span> <ChevronDown />
               </button>
-              <div id="nav-altro-items" className="nx-nav-fold" data-open={moreOpen} inert={!moreOpen}><div>{rows.map(row)}</div></div>
+              <div id="nav-altro-items" className="nx-nav-fold" data-open={moreOpen} inert={!moreOpen} onTransitionEnd={(e) => { if (e.target === e.currentTarget && moreOpen && rows.some((x) => x.id === pendingModule)) { roll.current.of = ''; measure.current(); } }}><div>{rows.map(row)}</div></div>
             </React.Fragment>
           );
         })}

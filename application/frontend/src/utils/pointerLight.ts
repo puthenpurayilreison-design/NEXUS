@@ -37,9 +37,9 @@ const BUTTONS = 'button, [role="button"], a.nx-btn, a.rw-btn, a.dl-bookmark, sum
  *  a pane is two edges where one should be. */
 const OWN = '.ai-list li > button:first-child, .lv-lists > span > button, .nx-side, .nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
 /** A drawing: a swatch, a photo, a card, a switch. Its picture stays; only the bevel is added. */
-const DRAWING = '.nx-card, .home-tile, .home-app, .st-theme, .pc-part, .sc-tile, .lv-tile, .md-art, .nx-switch, [role="switch"], .hs-tints button, .hs-backs button, .iw-swatches button, .iw-backdrops button, .nc-looks > button, .pw-inks button, .qr-looks button, .st-scenes button, .dc-strip > button:not(.nx-icon-btn), .dc-new > button:not(.nx-icon-btn), .cl-map > button, .pc-map li > button, .hx-todo li > button:first-child, .st-dots button, .md-tile-art, .md-job-art';
+const DRAWING = '.nx-card, .pw-type > div button, .home-tile, .home-app, .st-theme, .pc-part, .sc-tile, .lv-tile, .md-art, .nx-switch, [role="switch"], .hs-tints button, .hs-backs button, .iw-swatches button, .iw-backdrops button, .nc-looks > button, .pw-inks button, .qr-looks button, .st-scenes button, .dc-strip > button:not(.nx-icon-btn), .dc-new > button:not(.nx-icon-btn), .cl-map > button, .pc-map li > button, .hx-todo li > button:first-child, .st-dots button, .md-tile-art, .md-job-art';
 /** A word or a row of a list: no body at rest, glass under the hand. */
-const ROW = '.nx-menu-row, .nx-spot-row, .nx-act-open, .md-choice, .md-item, .rw-row, .vt-link, .md-link, .md-have, .home-more, .cl-link, .cl-names button, .ai-list li > button, .tm-work nav > button';
+const ROW = '.hx-tools button, .home-cards button, .nx-menu-row, .nx-spot-row, .nx-act-open, .md-choice, .md-item, .rw-row, .vt-link, .md-link, .md-have, .home-more, .cl-link, .cl-names button, .ai-list li > button, .tm-work nav > button';
 /** Families that are a pane even when they happen to be transparent just now
  *  (a disabled Read, a quiet Read again). Their colour is in buttons.css. */
 const PANE = '.nx-btn:not([data-variant="ghost"]), .md-get-main, .md-read, .md-engine-pill, .md-field-btn:not(.md-field-clear), .md-open, .rw-btn, .dl-bookmark, .hx-pill, .hx-round';
@@ -163,6 +163,10 @@ function tintVars(s: Worn): [string, string][] {
   return set(72);
 }
 
+/** What is chosen has to look chosen. With a neutral fill it was a pane like the others, and among eleven of them the quietest: it takes
+ *  the wash of the accent, as the chosen ones that say it by themselves (styles/buttons.css). */
+const WASH: [string, string][] = [['--g-tint-auto', 'var(--nexus-accent)'], ['--g-fill-auto', '30%'], ['--g-floor-p-auto', '88%']];
+
 /** A button with no size yet (a tab that is still folded away) is read again as soon as it has one. */
 let sizes: ResizeObserver | null = null;
 function whenSized(el: HTMLElement): void {
@@ -207,9 +211,12 @@ function decide(el: HTMLElement): Decision {
   // or it wears a ring of its own that says "this one".
   const drop = (kind === 'none' || kind === 'rim') && el.matches(CHOSEN) && !el.matches('.nx-nav-row, [role="switch"], .st-theme')
     && !/inset|0px 0px 0px [1-9]/.test(style().boxShadow);
-  const ink = kind === 'full' ? parse(style().color) : null;
-  const bright = !!ink && lightOf(ink) > 0.85 && (style().named ? parseFloat(style().fill) >= 70 : solidColour(style()));
-  return { el, kind, vars: kind === 'full' ? tintVars(style()) : [], drop, bright, hero: heroTier(el, kind) };
+  const own = kind === 'full' ? tintVars(style()) : [], words = kind === 'full' ? parse(style().color) : null;
+  const bright = !!words && lightOf(words) > 0.85 && (style().named ? parseFloat(style().fill) >= 70 : solidColour(style()));
+  const tint = parse(own.find(([k]) => k === '--g-tint-auto')?.[1] ?? '');
+  // Not a sheet of paper (dark words on white in a dark theme): on the accent they would not be read.
+  const plain = !!words && !style().named && el.matches(CHOSEN) && (!tint || chroma(tint) <= 40) && lightOf(words) < 0.5 === (document.documentElement.dataset.theme === 'light');
+  return { el, kind, vars: plain ? WASH : own, drop, bright, hero: heroTier(el, kind) };
 }
 
 /** Everything about a button the glass cares about, in one string. A mutation
