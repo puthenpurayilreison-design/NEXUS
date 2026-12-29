@@ -1,0 +1,33 @@
+  ok a first code is there and checked
+  ok PNG has a readable name
+  ok OpenCV reads the link
+  ok a broken link shows no code and no "it works"
+  ok saving is off
+  ok an empty field gives a hint, not an error
+  ok Wi-Fi
+  ok open Wi-Fi without password
+  ok zero and a decimal comma are places
+  ok place
+  ok a contact is no strange link
+  ok contact
+  ok phone
+  ok a note with a colon gives no warning
+  ok look Classic
+  ok look Soft
+  ok look Dots
+  ok look Two colours
+  ok print size
+  ok SVG drawn by another program
+  ok PDF page at 2048 is whole
+  ok a logo
+  ok OpenCV reads it with a logo
+  ok each content once in the list
+  ok no password in the list
+  ok search
+  ok show puts the content back into the form
+  ok Wi-Fi is explained
+  ok two codes in one photo of 12 megapixels
+  ok a photo without a code says so
+  ok paste a picture of 4323 KB
+
+31 ok, 0 failed
