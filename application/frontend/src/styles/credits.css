@@ -149,13 +149,13 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 /* Its words are gone before its way is over: the next title comes up in the same place, and two at once cannot be read. */
 .cr-sequence[data-leaving] { pointer-events: none; }
 [data-part='name']:is([data-leaving], [data-returning]) { transform-origin: 50% 20%; animation: cr-past var(--leave) var(--e-go) both; }
-@keyframes cr-past { 88% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * -60px), 46px) scale(1.16); } }
+@keyframes cr-past { 83% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * -60px), 46px) scale(1.16); } }
 [data-part='pair']:is([data-leaving], [data-returning]) { animation: cr-aside var(--leave) var(--e-go) both; }
-@keyframes cr-aside { 88% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * 110px)) scale(1.04); } }
+@keyframes cr-aside { 83% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * 110px)) scale(1.04); } }
 [data-part='assistants']:is([data-leaving], [data-returning]) { transform-origin: 50% 0; animation: cr-below var(--leave) var(--e-go) both; }
-@keyframes cr-below { 88% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
+@keyframes cr-below { 83% { opacity: 0; } to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
 [data-part='cast']:is([data-leaving], [data-returning]) { animation: cr-back var(--leave) var(--e-go) both; }
-@keyframes cr-back { 88% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * -50px)) scale(0.86); } }
+@keyframes cr-back { 83% { opacity: 0; } to { opacity: 0; transform: translateX(calc(var(--out) * -50px)) scale(0.86); } }
 /* `--gone`: how much of its fade was over when it was turned around (CreditsShow.tsx), out or back in. */
 .cr-sequence[data-leaving] { animation-delay: calc(-1 * var(--gone, 0ms)); }
 .cr-sequence[data-returning] { animation-direction: reverse; animation-delay: calc(var(--gone, 0ms) - var(--leave)); }

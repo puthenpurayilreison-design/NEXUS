@@ -90,17 +90,14 @@ const withoutLostWords = (html: string): string => {
 
 /**
  * The only script that runs in the null-origin (`sandbox="allow-scripts"`) frame of a mail: no script and no handler of the
- * mail can. It tells the page which link was clicked and how tall the sheet is: what is written, not `scrollHeight`, which is
- * never less than the frame (a frame as tall as itself plus a little grew for ever, up to 1800 pixels under three lines of
- * mail). It tells it again when a picture comes and when the width changes, not when the page has just made the frame taller.
+ * mail can. It tells the page which link was clicked and how tall the sheet is, whenever that changes: at its first drawing (on
+ * a slow computer long after it was read), with a picture that comes, with another width. It measures what is written, not
+ * `scrollHeight`, which is never less than the frame: a frame as tall as itself plus a little grew for ever, up to 1800 pixels
+ * under three lines of mail. For a mail that is itself measured in parts of its window it says so twelve times, not without an end.
  */
 const IFRAME_BRIDGE_SCRIPT = `(function(){
-  var width = 0;
-  function tell(){
-    var sheet = document.documentElement;
-    width = sheet.clientWidth;
-    parent.postMessage({ type: "nexus_tempmail_iframe_height", height: Math.ceil(sheet.getBoundingClientRect().height) }, "*");
-  }
+  var width = 0, turns = 0;
+  function anew(){ turns = 0; }
   document.addEventListener("click", function(e){
     var el = e.target;
     while (el && el.tagName !== "A") el = el.parentElement;
@@ -110,15 +107,17 @@ const IFRAME_BRIDGE_SCRIPT = `(function(){
       parent.postMessage({ type: "nexus_tempmail_iframe_link", href: el.getAttribute("href") }, "*");
     }
   }, true);
-  document.addEventListener("load", tell, true);
-  document.addEventListener("error", tell, true);
-  window.addEventListener("load", tell);
-  window.addEventListener("resize", function(){ if (document.documentElement.clientWidth !== width) tell(); });
-  tell();
+  document.addEventListener("load", anew, true);
+  document.addEventListener("error", anew, true);
+  new ResizeObserver(function(){
+    var sheet = document.documentElement;
+    if (sheet.clientWidth !== width) { width = sheet.clientWidth; turns = 0; }
+    if (turns++ < 12) parent.postMessage({ type: "nexus_tempmail_iframe_height", height: Math.ceil(sheet.getBoundingClientRect().height) }, "*");
+  }).observe(document.documentElement);
 })();`;
 
 /** Its fingerprint. The same value stands in `nexus-host/build.rs`, because the frame inherits the policy of the page. Where the two differ from the script it does not run, and `qa/pages.mjs` finds a mail that never tells its height. */
-const IFRAME_BRIDGE_SHA256 = 'sha256-cr0u/LaUksKFpsw1IpkUXJzVdEZLkFxaiqdr/zpfFTk=';
+const IFRAME_BRIDGE_SHA256 = 'sha256-K5ek1NJnjJ8RUOST/HIEehyPogI53Xr66SB71wcmopU=';
 
 /** The tallest sheet of a mail. A longer one scrolls in its own box: nobody's mail may make a page without an end. */
 const TALLEST_MAIL = 12_000;

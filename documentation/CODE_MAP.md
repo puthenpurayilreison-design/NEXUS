@@ -316,7 +316,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `study/Study.tsx` | 215 | NEXUS AI › Study: your sets of questions, what waits today, and the days before a test. |
 | `study/take.ts` | 40 | The words of a file for Study: documents by the engine, photos and scanned pages read here, on this computer. |
 | `SystemCleaner.tsx` | 269 | System Cleaner page: clean, X-ray of the disk, duplicates, tidy a folder, rename many files, and what was moved to the bin. |
-| `TempMail.tsx` | 1464 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
+| `TempMail.tsx` | 1463 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 837 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `transfers/Jobs.tsx` | 50 | Every link that was made: what it holds, until when, and what can be done with it. |
 | `transfers/LinkForm.tsx` | 50 | How the link is made: how long it lives, whether a password opens it, and which service keeps it. |
@@ -1274,4 +1274,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-766 files, 221,285 lines. Made from the code of version 1.0.0.81.
+766 files, 221,284 lines. Made from the code of version 1.0.0.81.
