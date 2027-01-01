@@ -3,6 +3,7 @@
 
 pub mod codes;
 pub mod documents;
+pub mod files;
 pub mod leaks;
 
 use crate::db::Database;
@@ -270,6 +271,9 @@ struct BackupPlaintextBundle {
     /// Not there in copies made before 1.0.0.70.
     #[serde(default)]
     documents: Vec<documents::DocumentCopy>,
+    /// Not there in copies made before 1.0.0.82.
+    #[serde(default)]
+    kept: Vec<files::KeptCopy>,
 }
 
 struct UnlockedSession {
@@ -292,6 +296,8 @@ pub struct VaultManager {
     argon2_m_cost: u32,
     damaged: Arc<std::sync::atomic::AtomicUsize>,
     leaks: Arc<Mutex<leaks::Look>>,
+    /// Files on their way in (`files.rs`).
+    coming: Arc<Mutex<Vec<files::Coming>>>,
 }
 
 impl VaultManager {
@@ -304,6 +310,7 @@ impl VaultManager {
             argon2_m_cost: ARGON2_M_COST_KIB,
             damaged: Arc::default(),
             leaks: Arc::default(),
+            coming: Arc::default(),
         }
     }
 
@@ -317,6 +324,7 @@ impl VaultManager {
             argon2_m_cost: 19_456, // 19 MiB OWASP minimum for fast test execution
             damaged: Arc::default(),
             leaks: Arc::default(),
+            coming: Arc::default(),
         }
     }
 
@@ -2259,11 +2267,12 @@ impl VaultManager {
         Ok(GeneratedPassword { password, entropy_bits: (bits * 10.0).round() / 10.0, strength: if bits >= 75.0 { "Strong" } else if bits >= 55.0 { "Moderate" } else { "Weak" }.to_string() })
     }
 
+    /// Gives the file, how much is damaged and is not in it, and how many things of FILES were too large for it.
     pub fn export_encrypted_backup(
         &self,
         backup_password: &str,
         output_path: &std::path::Path,
-    ) -> NexusResult<(String, usize)> {
+    ) -> NexusResult<(String, usize, usize)> {
         if backup_password.chars().count() < 10 {
             return Err(NexusError::Validation(
                 "The password of the copy needs at least 10 characters.".into(),
@@ -2274,11 +2283,14 @@ impl VaultManager {
         let custom_categories = self.with_active_dek(|dek| self.db.with_conn(|c| Self::own_categories(c, dek)))?;
         let (documents, lost) = self.copy_documents()?;
         left_out += lost;
+        let (kept, lost, large) = self.copy_kept()?;
+        left_out += lost;
 
         let bundle = BackupPlaintextBundle {
             custom_categories,
             items,
             documents,
+            kept,
         };
         let plaintext = Zeroizing::new(serde_json::to_vec(&bundle)?);
 
@@ -2329,7 +2341,7 @@ impl VaultManager {
         }
         self.logger
             .info("vault", "Encrypted Private Vault backup exported.");
-        Ok((output_path.to_string_lossy().into_owned(), left_out))
+        Ok((output_path.to_string_lossy().into_owned(), left_out, large))
     }
 
     fn open_copy(backup_password: &str, backup_path: &std::path::Path) -> NexusResult<BackupPlaintextBundle> {
@@ -2418,6 +2430,9 @@ impl VaultManager {
         }
         let (documents, same) = self.restore_documents(bundle.documents)?;
         restored += documents;
+        kept += same;
+        let (things, same) = self.restore_kept(bundle.kept)?;
+        restored += things;
         kept += same;
         self.logger.info(
             "vault",

@@ -4,7 +4,27 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.81 (attuale)
+## 1.0.0.82 (attuale)
+
+Una sezione nuova contro i virus, file e cartelle nel Vault, e Living Art che torna dritto.
+
+### Virus Total, la versione di NEXUS
+
+- **Un file, una cartella, un programma:** lo trascini e NEXUS ci guarda dentro senza aprirlo. Nessun limite di grandezza suo. Dice che cos'è davvero (un programma che si finge una foto o un PDF), chi l'ha firmato, se contiene le parole di un miner o di un virus che blocca i file, e che cosa ne pensa Windows Defender.
+- **Questo PC:** nove posti dove virus, trojan e miner si nascondono: quello che gira adesso e quanto usa processore e scheda grafica, l'avvio, le attività pianificate, i servizi, le modifiche a Windows, le cartelle temporanee, i download, le cartelle nascoste, le estensioni dei browser.
+- **Chiede anche agli altri, con la sola impronta del file:** l'elenco pubblico CIRCL, senza bisogno di niente, e VirusTotal con la tua chiave gratuita. Il file parte solo se dici sì per quel file, fino a 650 MB, e senza il suo nome.
+- **Non promette quello che non sa:** dice «non è stato trovato niente», mai «è sicuro». Non cancella niente da solo: con un sì, un file va nel Cestino.
+
+### Private Vault
+
+- **Parte nuova «Files»:** immagini, file e cartelle intere, ognuno con titolo, nome e descrizione. Tutto cifrato, anche i nomi, fino a 4 GB per file. Mentre entrano non vengono mai scritti in chiaro sul disco. Le immagini si guardano grandi dentro il Vault, e una cartella esce con la stessa forma.
+- **Codici di recupero:** messi nel campo della chiave 2FA (per esempio `abcde-12345`), NEXUS li riconosce e con un clic li tiene nelle note della voce. Prima diceva solo che non erano una chiave.
+
+### Living Art
+
+- **Non resta più storto:** aperto a tutta finestra e richiuso, il riquadro rimaneva inclinato. Ora torna sempre dritto.
+
+## 1.0.0.81
 
 Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più risultati sbagliati dati per controllati, scritte che si leggono in ogni tema, meno pezzi inutili, componenti aggiornati.
 

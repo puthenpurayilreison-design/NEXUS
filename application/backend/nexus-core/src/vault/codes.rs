@@ -82,6 +82,14 @@ fn escaped(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>().replace('+', "%20")
 }
 
+/// "abcde-12345", one or several: what GitHub and others give for the day the phone is lost. Other pages make six numbers also out
+/// of these, and no site lets anybody in with them.
+fn recovery(text: &str) -> bool {
+    let hex = |p: &str| p.len() == 5 && p.bytes().all(|c| c.is_ascii_hexdigit());
+    let mut words = text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-').filter(|w| !w.is_empty()).peekable();
+    words.peek().is_some() && words.all(|w| w.split_once('-').is_some_and(|(a, b)| hex(a) && hex(b)))
+}
+
 impl Key {
     /// One key, from whatever a site shows.
     pub fn read(text: &str) -> NexusResult<Key> {
@@ -101,6 +109,9 @@ impl Key {
         let plain = |secret: &str, steam: bool| -> NexusResult<Vec<Key>> {
             if (6..=8).contains(&secret.len()) && secret.bytes().all(|c| c.is_ascii_digit()) {
                 return Err(invalid("This is a code, not the key. The site shows the key as letters, next to its QR code."));
+            }
+            if recovery(secret) {
+                return Err(invalid("These are recovery codes, not the key. Each works once, in the place of the six numbers."));
             }
             let bytes = from_base32(secret).filter(|b| b.len() >= 5).ok_or_else(|| invalid("This is not a 2FA key. It is made of letters and the numbers from 2 to 7."))?;
             Ok(vec![Key { secret: Zeroizing::new(bytes), hash: Hash::Sha1, digits: if steam { 5 } else { 6 }, period: 30, steam, title: if steam { "Steam".into() } else { String::new() }, user: String::new() }])
@@ -367,7 +378,7 @@ mod tests {
         let s = Key::read("steam://JBSWY3DPEHPK3PXP").unwrap();
         assert!(s.at(0).code.len() == 5 && s.at(0).code.bytes().all(|c| STEAM.contains(&c)));
         assert_eq!(Key::read(&s.link()).unwrap().at(0).code, s.at(0).code);
-        for (t, why) in [("123456", "a code, not the key"), ("ciao!", "not a 2FA key"), ("otpauth://hotp/a?secret=JBSWY3DPEHPK3PXP&counter=1", "how often"), ("otpauth://totp/a", "no 2FA key"), ("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&digits=99", "make no sense"), ("", "not a 2FA key")] {
+        for (t, why) in [("123456", "a code, not the key"), ("abcde-12345`", "recovery codes"), ("0a1b2-98765\n abcde-23456", "recovery codes"), ("ciao!", "not a 2FA key"), ("otpauth://hotp/a?secret=JBSWY3DPEHPK3PXP&counter=1", "how often"), ("otpauth://totp/a", "no 2FA key"), ("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&digits=99", "make no sense"), ("", "not a 2FA key")] {
             let e = Key::read(t).err().map(|e| e.to_string()).unwrap_or_default();
             assert!(e.contains(why), "{t}: {e}");
         }

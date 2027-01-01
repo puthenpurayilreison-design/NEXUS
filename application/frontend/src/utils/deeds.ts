@@ -32,6 +32,8 @@ export const DEEDS: Deed[] = [
   d('pc-health', 'analyzer', 'health', 'See how the computer is', 'Disks, battery, updates, protection', 'health check problems salute stato batteria disco controlla problemi'),
   d('pc-start', 'analyzer', 'startup', 'What starts with Windows', 'And what need not', 'autostart boot programs avvio programmi partono automatico'),
   d('pc-live', 'analyzer', 'live', 'What uses the computer now', 'Program by program', 'task manager cpu ram slow processes lento processi consuma memoria'),
+  d('virus-file', 'virus', 'file', 'Check a file for viruses', 'Or a whole folder, before you open it', 'virus trojan malware antivirus scan miner controlla file sicuro pericoloso scansiona'),
+  d('virus-pc', 'virus', 'pc', 'Look for viruses on this PC', 'Where viruses, trojans and miners hide', 'virus trojan malware antivirus scan miner bitcoin controlla computer scansione nascosti'),
   d('safe-lock', 'security', 'lock', 'Lock files with a password', 'Or open what was locked', 'encrypt protect unlock cifra proteggi blocca sblocca'),
   d('safe-data', 'security', 'data', 'See what a file says about you', 'Place, camera, names, dates', 'metadata exif location gps metadati posizione dati foto'),
   d('safe-clean', 'security', 'clean', 'Take the private details out of a file', 'Before you send it', 'metadata exif remove scrub metadati togli pulisci privacy dati'),

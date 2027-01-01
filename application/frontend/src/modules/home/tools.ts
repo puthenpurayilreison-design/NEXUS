@@ -1,5 +1,5 @@
 /** Every tool as it is called on Home, in the groups of the dock. */
-import { ArrowDownToLine, Bot, Cpu, Globe, Hourglass, Layers, Lock, Mail, Minimize2, QrCode, RefreshCw, Send, Settings, ShieldCheck, Smartphone, Sparkles, Tv, WandSparkles } from 'lucide-react';
+import { ArrowDownToLine, Bot, Bug, Cpu, Globe, Hourglass, Layers, Lock, Mail, Minimize2, QrCode, RefreshCw, Send, Settings, ShieldCheck, Smartphone, Sparkles, Tv, WandSparkles } from 'lucide-react';
 import type { ModuleId } from '../../types/nexus';
 
 export interface Tool {
@@ -32,6 +32,7 @@ export const GROUPS: Tool[][] = [
   ],
   [
     { id: 'analyzer', label: 'Analyzer', hint: 'Hardware and benchmarks', icon: Cpu },
+    { id: 'virus', label: 'Viruses', hint: 'Look at files and at this PC', icon: Bug },
     { id: 'cleaner', label: 'Cleaner', hint: 'Free up space safely', icon: Sparkles },
     { id: 'settings', label: 'Settings', hint: 'Themes, limits, backup', icon: Settings },
   ],

@@ -30,7 +30,7 @@ use zeroize::Zeroizing;
 /// How often a copy is made by itself, in days.
 pub const EVERY: &[(&str, i64)] = &[("never", 0), ("day", 1), ("week", 7), ("month", 30)];
 const DB: &str = "nexus.db";
-const FOLDERS: &[&str] = &["Counts", "Home", "AI-Attachments", "TempMailAttachments", "Covers"];
+const FOLDERS: &[&str] = &["Counts", "Home", "AI-Attachments", "TempMailAttachments", "Covers", "VaultFiles"];
 const FILES: &[&str] = &["phones.json"];
 const ABOUT: &str = "about.json";
 const KEYS: &str = "keys";

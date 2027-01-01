@@ -81,6 +81,7 @@ pub mod tempnumber;
 mod transfers;
 mod unpack;
 pub mod vault;
+pub mod virus;
 pub mod vitals;
 pub mod weather;
 
@@ -331,6 +332,8 @@ pub struct NexusEngine {
     /// Your own AI services for NEXUS AI (`services.rs`).
     pub services: services::Services,
     pub security: security::Security,
+    /// Virus Total (`virus.rs`).
+    pub virus: virus::Virus,
     pub desk: inspect::desk::Desk,
     pub tempnumber: TempNumberManager,
     /// Countdowns (`count.rs`).
@@ -722,6 +725,7 @@ impl NexusEngine {
         let transfers =
             transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone(), data_dir)?;
         let services = services::Services::new(db.clone(), tempmail.keyring.clone())?;
+        let virus = virus::Virus::new(tempmail.keyring.clone(), logger.clone(), data_dir.to_path_buf())?;
         let security = security::Security::new(settings.clone(), data_dir.to_path_buf());
         let desk = inspect::desk::Desk::new(security.clone(), data_dir);
         ai.set_services(services.clone());
@@ -789,6 +793,7 @@ impl NexusEngine {
             transfers,
             services,
             security,
+            virus,
             desk,
             tempnumber,
             counts,
@@ -1999,6 +2004,29 @@ impl NexusEngine {
                 Ok(serde_json::to_value(res)?)
             }
             c if c.starts_with("myai_") => self.services.handle(c, &args).await,
+            // Virus Total: files the page brought, or chosen in a window of NEXUS or given from outside. Those are looked at where they lie.
+            "virus_check" => {
+                let staged = std::fs::canonicalize(self.data_dir.join("Staging")).ok();
+                let list = args["items"].as_array().ok_or_else(|| NexusError::Validation("Choose a file or a folder.".into()))?;
+                let chosen = list.iter().take(5000).filter_map(|i| {
+                    let (raw, name) = (i["path"].as_str()?, i["name"].as_str().unwrap_or(""));
+                    // An antivirus may have taken it away meanwhile: that is an answer too, so it stays in the list.
+                    let path = match self.validate_permitted_path(Path::new(raw)) {
+                        Ok(p) => p,
+                        Err(NexusError::NotFound(_)) if Path::new(raw).parent() == Some(&self.data_dir.join("Staging")) => PathBuf::from(raw),
+                        Err(_) => return None,
+                    };
+                    let copy = staged.as_deref() == path.parent() || path.starts_with(self.data_dir.join("Staging"));
+                    Some(virus::Chosen { name: if name.trim().is_empty() { given_name(&path) } else { name.to_string() }, path, copy })
+                }).collect();
+                Ok(serde_json::to_value(self.virus.check(chosen, args["online"].as_bool() == Some(true))?)?)
+            }
+            "virus_show" => {
+                let dir = self.virus.folder_of(args["id"].as_u64().unwrap_or(0))?;
+                self.open_directory_in_file_manager(&dir)?;
+                Ok(json!({ "opened": true }))
+            }
+            c if c.starts_with("virus_") => self.virus.handle(c, &args).await,
             c if c.starts_with("security_") => self.security.handle(c, &args).await,
             c if c.starts_with("inspect_") => self.desk.handle(c, &args).await,
             "pdf_ocr_layer" => {
@@ -2301,8 +2329,8 @@ impl NexusEngine {
                         chrono::Local::now().format("%Y%m%d_%H%M%S")
                     ))
                 };
-                let (path_str, left_out) = self.vault.export_encrypted_backup(pw, &out_path)?;
-                Ok(json!({ "backup_path": path_str, "left_out": left_out }))
+                let (path_str, left_out, too_large) = self.vault.export_encrypted_backup(pw, &out_path)?;
+                Ok(json!({ "backup_path": path_str, "left_out": left_out, "too_large": too_large }))
             }
             "vault_restore_backup" => {
                 let pw = args
@@ -2326,6 +2354,39 @@ impl NexusEngine {
                 let (restored, kept) = result?;
                 Ok(json!({ "restored_count": restored, "kept_count": kept }))
             }
+            // Private Vault › FILES. They come in piece by piece, never through a file that can be read.
+            "vault_files_list" => {
+                let (things, damaged) = self.vault.list_kept()?;
+                Ok(json!({ "things": things, "damaged": damaged }))
+            }
+            "vault_files_save" => Ok(serde_json::to_value(self.vault.save_kept(args["id"].as_str(), serde_json::from_value(args.get("about").cloned().unwrap_or_default())?)?)?),
+            "vault_files_begin" => Ok(json!({ "item": self.vault.kept_begin(need(&args, "id")?, need(&args, "path")?, args["size"].as_u64().ok_or_else(|| NexusError::Validation("How large is it?".into()))?)?, "piece": vault::files::PIECE })),
+            "vault_files_piece" => {
+                let text = args["data_b64"].as_str().unwrap_or("");
+                if text.len() > vault::files::PIECE * 4 / 3 + 8 {
+                    return Err(NexusError::Validation("This piece is too large.".into()));
+                }
+                let bytes = zeroize::Zeroizing::new(base64::Engine::decode(&base64::engine::general_purpose::STANDARD, text).map_err(|_| NexusError::Validation("This piece did not arrive whole.".into()))?);
+                let (vault, item, last) = (self.vault.clone(), need(&args, "item")?.to_owned(), args["last"].as_bool() == Some(true));
+                let done = tokio::task::spawn_blocking(move || vault.kept_piece(&item, &bytes, last)).await.map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "thing": done }))
+            }
+            "vault_files_stop" => {
+                self.vault.kept_stop(need(&args, "item")?)?;
+                Ok(json!({ "ok": true }))
+            }
+            "vault_files_picture" => {
+                let (vault, id, item, small) = (self.vault.clone(), need(&args, "id")?.to_owned(), need(&args, "item")?.to_owned(), args["small"].as_bool() == Some(true));
+                let (mime, bytes) = tokio::task::spawn_blocking(move || vault.kept_picture(&id, &item, small)).await.map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "mime": mime, "data_b64": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &*bytes) }))
+            }
+            "vault_files_export" => {
+                let dir = PathBuf::from(self.settings.get()?.download_dir).join("NEXUS Vault");
+                let (vault, id, item) = (self.vault.clone(), need(&args, "id")?.to_owned(), args["item"].as_str().map(str::to_owned));
+                let path = tokio::task::spawn_blocking(move || vault.export_kept(&id, item.as_deref(), &dir)).await.map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "path": path.to_string_lossy() }))
+            }
+            "vault_files_delete" => Ok(json!({ "thing": self.vault.delete_kept(need(&args, "id")?, args["item"].as_str())? })),
             // Private Vault › DOCUMENTS. Pictures travel in memory, never through a file.
             "vault_documents_list" => {
                 let (mut documents, damaged) = self.vault.list_documents()?;

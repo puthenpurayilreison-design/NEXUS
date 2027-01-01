@@ -75,12 +75,42 @@ fn walk(folder: &Path, most: usize) -> (Vec<(PathBuf, u64)>, bool) {
     (out, false)
 }
 
+/// For Virus Total: every file in a folder, however long it takes, also the ones that are not somebody's.
+pub(crate) fn walk_all(folder: &Path, most: usize) -> (Vec<PathBuf>, bool) {
+    let (mut out, mut todo) = (Vec::new(), vec![folder.to_path_buf()]);
+    while let Some(dir) = todo.pop() {
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() {
+                todo.push(e.path());
+            } else if t.is_file() {
+                if out.len() >= most {
+                    return (out, true);
+                }
+                out.push(e.path());
+            }
+        }
+    }
+    out.sort();
+    (out, false)
+}
+
 impl Given {
     pub fn new(events: tokio::sync::broadcast::Sender<Value>) -> Self {
         Self { kept: Arc::default(), events }
     }
     fn kept(&self) -> MutexGuard<'_, Vec<Kept>> {
         self.kept.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Chosen in a window NEXUS opened itself: it may read it, and nobody has to be asked what to do with it.
+    pub fn allow(&self, path: &Path) {
+        let Ok(real) = std::fs::canonicalize(path) else { return };
+        let mut kept = self.kept();
+        kept.retain(|k| k.at.elapsed() < KEPT && k.real != real);
+        let over = (kept.len() + 1).saturating_sub(MOST);
+        kept.drain(..over);
+        kept.push(Kept { thing: Thing { path: plain(&real), name: String::new(), size: 0, folder: real.is_dir(), files: 0, more: false }, at: Instant::now(), real, shown: true });
     }
 
     /// Takes what exists. Returns how many things that was.

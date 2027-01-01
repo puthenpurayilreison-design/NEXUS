@@ -1,15 +1,20 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 29 dicembre 2026: l'ultima versione è la 1.0.0.81 (Claude, branch `claude-1.0.0.81`), con la release chiesta da Reison il 29 dicembre alle 12:37. Se nella pagina Releases non c'è ancora, le prove di GitHub non sono finite: `./nexus wait`, poi `./nexus deliver`. Chi lavora a NEXUS (Arena, Claude, Antigravity o Muse) legge questa pagina all'inizio e la aggiorna dopo ogni passo.
+Aggiornata il 1 gennaio 2027: Claude lavora alla 1.0.0.82 (branch `claude-1.0.0.82`); `main` è la 1.0.0.81, pubblicata. Chi lavora a NEXUS (Arena, Claude, Antigravity o Muse) legge questa pagina all'inizio e la aggiorna dopo ogni passo.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, dopo la consegna della 1.0.0.81 (Claude). Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
+- **Adesso:** Claude, 1.0.0.82, branch `claude-1.0.0.82`. Nessuna release finché Reison non la chiede. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
 
 ## Dove siamo
+
+- **1.0.0.82 (Claude), branch `claude-1.0.0.82`, parte dalla 1.0.0.81.** Richieste di Reison (1 gennaio): Virus Total in versione NEXUS, immagini/file/cartelle nel Vault, Living Art storto dopo la chiusura, chiave 2FA rifiutata (erano codici di recupero). Niente di speciale per i cookies: l'ha tolto lui.
+  - **Virus Total:** `Weight::Bad` solo per quello che non ha una spiegazione onesta; «safe» non si scrive mai. Le parole cercate stanno nel programma girate di un numero (`words!` in `virus/signs.rs`), altrimenti un antivirus prenderebbe NEXUS per un virus. Il 2 di `MpCmdRun` vale solo se dà un nome. Il file va a VirusTotal solo con `virus_send` e un sì.
+  - **Da provare su un Windows vero:** firme (`WinVerifyTrust`), Defender, attività e servizi: qui non c'è Windows.
+  - **Vault › Files:** i pezzi stanno in `VaultFiles` accanto al database; la copia intera di NEXUS li porta tutti, quella del solo Vault fino a 300 MB.
 
 - **1.0.0.81 (Claude), branch `claude-1.0.0.81`, parte dalla 1.0.0.80.** Richieste di Reison: Muse nei crediti con la sua icona e passaggi più belli; poi controllare tutta l'app in ogni angolo, togliere il codice morto, correggere bug interni e grafici, aggiornare i componenti stabili. Difetti chiusi e aperti: `documentation/QUALITY.md`.
   - **Regola nata da qui, la più importante:** quello che uno strumento di NEXUS AI dice è mostrato come controllato, e per una domanda corta è tutta la risposta (`science::is_exact`). Quindi: **giusto o niente**. Uno strumento nuovo legge i numeri solo con `Ask` (`science/mod.rs`) o `calc.rs`, tace se una grandezza non è chiara, ed entra in `right_or_nothing` (`science/tests.rs`) con domande che deve capire e domande a cui deve tacere.

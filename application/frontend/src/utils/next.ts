@@ -2,7 +2,7 @@
  * What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs,
  * for the library and for the search. The most useful comes first, from the kind and the size of the file.
  */
-import { ArchiveRestore, BrushCleaning, CalendarDays, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, PackageOpen, QrCode, RefreshCw, ScanQrCode, ScanSearch, ScanText, Send, Signature, Smartphone, type LucideIcon, SlidersHorizontal } from 'lucide-react';
+import { ArchiveRestore, Bug, BrushCleaning, CalendarDays, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, PackageOpen, QrCode, RefreshCw, ScanQrCode, ScanSearch, ScanText, Send, Signature, Smartphone, type LucideIcon, SlidersHorizontal } from 'lucide-react';
 import type { ModuleId } from '../types/nexus';
 import { fileKind } from '../components/QuickLook';
 import { asFiles } from './given';
@@ -18,6 +18,7 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
   const total = files.reduce((n, f) => n + (f.size ?? 0), 0), one = files.length === 1;
   const smaller: Step = { id: 'smaller', label: 'Make smaller', icon: Minimize2, module: 'compressor' }, convert: Step = { id: 'convert', label: 'Convert', icon: RefreshCw, module: 'converter' };
   const lock: Step = { id: 'lock', label: 'Lock with a password', icon: LockKeyhole, module: 'security', intent: 'lock' }, zip: Step = { id: 'zip', label: 'Pack into a ZIP', icon: Minimize2, module: 'compressor', intent: 'zip' };
+  const virus: Step = { id: 'virus', label: 'Check for viruses', icon: Bug, module: 'virus' };
   const share: Step[] = [{ id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' }, { id: 'near', label: 'To a phone nearby', icon: Smartphone, module: 'transfers', intent: 'nearby' }];
   // What a photo or a document tells about you is worth a look before it goes to somebody.
   const about: Step[] = kinds.has('archive') || kinds.has('other') ? [] : [{ id: 'clean', label: 'Take out private details', icon: BrushCleaning, module: 'security', intent: 'clean' }, ...(one ? [{ id: 'says', label: 'See what it says about you', icon: ScanSearch, module: 'security' as ModuleId, intent: 'data' }] : [])];
@@ -34,8 +35,8 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
   else if (only('video')) list = [...(total > 40 * MB ? [smaller] : []), { id: 'sound', label: 'Take out the sound', icon: Music, module: 'converter', intent: 'mp3' }, convert, ...(total > 40 * MB ? [] : [smaller])];
   else if (only('audio')) list = [convert, smaller];
   else if (only('document')) list = [convert, ...rows, zip];
-  else if (files.every((f) => isArchive(f.name))) list = [{ id: 'unpack', label: one ? 'Unpack it' : 'Unpack them', icon: PackageOpen, module: 'compressor', intent: 'unpack' }];
-  else list = [zip];
+  else if (files.every((f) => isArchive(f.name))) list = [{ id: 'unpack', label: one ? 'Unpack it' : 'Unpack them', icon: PackageOpen, module: 'compressor', intent: 'unpack' }, virus];
+  else list = [virus, zip];
   // Heavy things are shared less gladly than made smaller first; a tool never proposes itself.
   return [...list, ...about, ...share, lock].filter((s, i, all) => s.module !== from && all.findIndex((x) => x.id === s.id) === i);
 }

@@ -64,7 +64,7 @@ export const LivingArtStage: React.FC = () => {
 
   // The picture lives in a box of its own that is moved, not made again, between Home and
   // the full window: the same scene goes on, and the pane grows into the page.
-  const slot = useRef<HTMLDivElement>(null);
+  const slot = useRef<HTMLDivElement>(null), pane = useRef<HTMLElement>(null);
   const [box] = useState(() => {
     const d = document.createElement('div');
     d.className = 'la-box';
@@ -197,21 +197,28 @@ export const LivingArtStage: React.FC = () => {
   const badgeLabel = failed ? STATE_LABEL.failed : STATE_LABEL[ui.state] ?? ui.state;
   /** It leans toward the pointer, a few degrees, and the light on it goes the other way. */
   const lean = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== 'mouse' || isMotionDisabled()) return;
-    const el = e.currentTarget, r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    // React hands on what happens in the whole window as well, because it is drawn from here: the hand is not over the pane then.
+    if (full || e.pointerType !== 'mouse' || isMotionDisabled()) return;
+    const at = (n: number, from: number, size: number) => Math.min(0.5, Math.max(-0.5, (n - from) / size - 0.5));
+    const el = e.currentTarget, r = el.getBoundingClientRect(), x = at(e.clientX, r.left, r.width), y = at(e.clientY, r.top, r.height);
     el.style.setProperty('--lx', x.toFixed(3));
     el.style.setProperty('--ly', y.toFixed(3));
     el.dataset.near = 'true';
   };
-  const level = (e: React.PointerEvent<HTMLElement>) => {
-    delete e.currentTarget.dataset.near;
-    e.currentTarget.style.setProperty('--lx', '0');
-    e.currentTarget.style.setProperty('--ly', '0');
+  const level = () => {
+    const el = pane.current;
+    if (!el) return;
+    delete el.dataset.near;
+    el.style.setProperty('--lx', '0');
+    el.style.setProperty('--ly', '0');
   };
+  // Opened while it was leaning, it lies flat again: nobody tells the pane that the hand has gone.
+  useEffect(level, [full]);
 
   return (
     <section
       className="la-pane"
+      ref={pane}
       onPointerMove={lean}
       onPointerLeave={level}
       data-testid="living-art-section"

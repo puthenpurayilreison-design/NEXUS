@@ -188,7 +188,7 @@ export const Editor: React.FC<{
             <span>Website</span>
             <input type="text" value={v.url} onChange={(e) => put({ url: e.target.value })} placeholder="example.com" autoComplete="off" spellCheck={false} />
           </label>
-          {v.kind !== 'access_key' && <KeyField value={v.otp} onBad={(m) => { keyWrong.current = m; }} onChange={(otp, k) => setD((x) => x && { ...x, otp, ...(k && !x.title ? { title: k.title } : {}), ...(k?.user && !x.username && !x.email ? (k.user.includes('@') ? { email: k.user } : { username: k.user }) : {}) })} />}
+          {v.kind !== 'access_key' && <KeyField value={v.otp} onRecovery={(c) => setD((x) => x && { ...x, notes: `${x.notes.trimEnd()}${x.notes.trim() ? '\n\n' : ''}Recovery codes, each works once:\n${c.join('\n')}` })} onBad={(m) => { keyWrong.current = m; }} onChange={(otp, k) => setD((x) => x && { ...x, otp, ...(k && !x.title ? { title: k.title } : {}), ...(k?.user && !x.username && !x.email ? (k.user.includes('@') ? { email: k.user } : { username: k.user }) : {}) })} />}
           <label className="pd-field" data-wide="true">
             <span>Notes</span>
             <textarea rows={3} value={v.notes} onChange={(e) => put({ notes: e.target.value })} data-testid="vault-item-notes" />

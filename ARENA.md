@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.82` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.83` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.82
+./nexus new 1.0.0.83
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -113,6 +113,8 @@ Percorsi da `application/frontend/src/`.
 | NX COUNT | `modules/NxCount.tsx`, `modules/count/` (scene in `Scene.tsx`, l'orologio unico in `model.ts`, `Dates.tsx`: date da calendari e rubriche), `styles/count.css` | `count.rs`, `count/when.rs` (fusi, ora legale, ricorrenze), `count/clocks.rs` (fusi cambiati dopo chrono-tz: da togliere quando si aggiorna), `count/calendar.rs` (iCalendar, vCard, tabelle), `count/movies.rs` (TMDB) |
 | Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` (`Codes.tsx`, `Checkup.tsx`) | `vault.rs`, `vault/codes.rs` (codici a sei cifre), `vault/leaks.rs` (furti noti: escono solo cinque lettere dell'impronta), `vault/words/` (password di parole) |
 | Private Vault › DOCUMENTS | `modules/vault/Documents.tsx`, `DocumentView.tsx`, `DocumentEditor.tsx`, `docs.ts`, `styles/documents.css` | `vault/documents.rs` |
+| Private Vault › Files (immagini, file, cartelle) | `modules/vault/Files.tsx`, `kept.ts`, `styles/vault-files.css` | `vault/files.rs` (pezzi cifrati uno per uno in `VaultFiles`, mai in chiaro sul disco) |
+| Virus Total | `modules/VirusTotal.tsx`, `modules/virus/` (`look.ts`, `Detail.tsx`, `KeySheet.tsx`), `styles/virus.css` | `virus.rs`; `virus/signs.rs` (che cosa mostra un file), `places.rs` (i nove posti), `defender.rs`, `trust.rs` (firme), `online.rs` (CIRCL e VirusTotal) |
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` (`TidyTab.tsx`, `RenameTab.tsx`, il piano in `order.ts`) | `cleaner.rs`, `order.rs` (riordina e rinomina, e torna indietro) |
 | Settings | `modules/SettingsCenter.tsx`, `modules/settings/`: `Outside.tsx` (tasti, Invia a, appunti, spegnere, giochi), `Copies.tsx`, `Smooth.tsx` (la prova è `components/SmoothTest.tsx`, i conti `utils/smooth.ts`) | `settings.rs`, `copies.rs` (tutto NEXUS in un file), `hotkey.rs`, `screens.rs` |
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |
@@ -298,6 +300,8 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `island` | Dynamic Island: coda, priorità, raffiche, fotogrammi |
 | `phone` | uso dal telefono: porta chiusa, abbinamento, aspetto iPhone, telefono rimosso, interruttore spento |
 | `vault_real` | Private Vault |
+| `vault_files` | Private Vault › Files: dentro, fuori uguale, niente di leggibile sul disco |
+| `virus` | Virus Total con VirusTotal, CIRCL e Defender finti (`virus_defender.sh`) |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
 | `hand` | bottoni di vetro, nessuna luce che segue la mano, lente, goccia della barra laterale fotogramma per fotogramma, perle della password |
 | `pc_real` | PC Analyzer col motore vero: programmi all'avvio di una casa finta, prova di velocità, salute, rapporto salvato senza indirizzi |

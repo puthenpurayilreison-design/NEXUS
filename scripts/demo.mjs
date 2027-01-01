@@ -21,7 +21,11 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 't
 const GB = 1024 ** 3;
 const drives = [['C:\\', 931, 604], ['D:\\', 1863, 1402]].map(([m, t, u]) => ({ mount_point: m, fs_type: 'NTFS', total_bytes: t * GB, used_bytes: u * GB, available_bytes: (t - u) * GB, used_pct: (100 * u) / t }));
 
+let look = { n: 0, what: '', state: '', stage: '', done: 0, of: 0, looked: 0, rows: [], places: [], defender: '', defender_why: '', more: false, online: true, began: 0, ended: null };
 const answers = {
+  virus_now: () => look, virus_stop: () => look, virus_clear: () => (look = { ...look, what: '', state: '', rows: [], places: [] }), virus_key: () => ({ there: false, defender: true }),
+  virus_sweep: () => (look = { ...look, what: 'pc', state: 'done', looked: 214, defender: 'clean', places: [['running', 181], ['startup', 9], ['tasks', 64], ['services', 212], ['hooks', 5], ['temp', 340], ['downloads', 58], ['appdata', 71], ['browsers', 6]].map(([id, looked]) => ({ id, state: 'done', looked, odd: 0, why: '' })) }),
+  vault_files_list: () => ({ things: [], damaged: 0 }),
   ...full,
   settings_change: (a) => (kept.settings_get = { ...kept.settings_get, ...a }),
   settings_save: (a) => (kept.settings_get = { ...kept.settings_get, ...(a.settings ?? a) }),

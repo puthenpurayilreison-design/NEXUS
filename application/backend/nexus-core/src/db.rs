@@ -28,6 +28,11 @@ pub struct Database {
 }
 
 impl Database {
+    /// Where it lies: what belongs to it is kept beside it.
+    pub(crate) fn folder(&self) -> &Path {
+        self.db_path.parent().unwrap_or(Path::new("."))
+    }
+
     /// Opens the database; a damaged one is repaired first (see `repair.rs`).
     pub fn open(db_path: &Path) -> NexusResult<Self> {
         if !repair::is_asked(db_path) {
@@ -116,6 +121,7 @@ impl Database {
     fn migrate(&self) -> NexusResult<()> {
         self.with_conn(|conn| {
             conn.execute_batch(crate::vault::documents::TABLES)?;
+            conn.execute_batch(crate::vault::files::TABLES)?;
             conn.execute_batch(
                 r#"
                 CREATE TABLE IF NOT EXISTS settings (

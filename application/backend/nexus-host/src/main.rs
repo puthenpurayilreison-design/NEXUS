@@ -173,7 +173,13 @@ async fn window_command(engine: &NexusEngine, cmd: &str, args: &Value) -> Option
             let (title, start) = (text("title"), text("start"));
             let picked = tokio::task::spawn_blocking(move || pick_folder(&title, &start)).await;
             match picked {
-                Ok(Ok(path)) => Ok(json!({ "path": path })),
+                Ok(Ok(path)) => {
+                    // Virus Total looks at the folder where it lies, so it has to be allowed in.
+                    if let Some(p) = path.as_ref().filter(|_| args["give"].as_bool() == Some(true)) {
+                        engine.given.allow(Path::new(p));
+                    }
+                    Ok(json!({ "path": path }))
+                }
                 Ok(Err(e)) => Err(NexusError::Validation(e)),
                 Err(e) => Err(NexusError::Internal(e.to_string())),
             }
@@ -326,7 +332,7 @@ fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
 /// What stays with the person at the computer, whatever phone is paired: who may come in, the computer around the window (its
 /// clipboard, its menus, files given from Explorer), and all of NEXUS in one file.
 fn only_here(cmd: &str) -> bool {
-    ["phone_", "window_", "clipboard_", "given_take", "given_inside", "copies_", "page_memory", "open_system_page"].iter().any(|p| cmd.starts_with(p)) && cmd != "window_info"
+    ["phone_", "window_", "clipboard_", "given_take", "given_inside", "copies_", "virus_", "page_memory", "open_system_page"].iter().any(|p| cmd.starts_with(p)) && cmd != "window_info"
 }
 
 async fn handle_rpc(

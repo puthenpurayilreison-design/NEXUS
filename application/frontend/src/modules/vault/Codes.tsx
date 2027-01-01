@@ -55,8 +55,11 @@ const b64 = async (f: Blob): Promise<string> => {
 export const readKeys = async (from: string | Blob): Promise<ReadKey[]> => nexusRpc<ReadKey[]>('vault_code_read', typeof from === 'string' ? { text: from } : { data_b64: await b64(from) });
 export const pictureIn = (e: React.ClipboardEvent): File | null => [...e.clipboardData.files].find((f) => f.type.startsWith('image/')) ?? null;
 
+/** "abcde-12345": for the day the phone is lost. They make no codes; each is typed once, in the place of the six numbers. */
+const recoveryIn = (text: string): string[] => { const w = text.toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean); return w.length && w.every((x) => /^[0-9a-f]{5}-[0-9a-f]{5}$/.test(x)) ? w : []; };
+
 /** The key of one entry: letters, a link, or the picture of a QR code. The code it makes is shown at once, because the site asks for it. */
-export const KeyField: React.FC<{ value: string; onChange: (otp: string, read: ReadKey | null) => void; onBad: (bad: string) => void }> = ({ value, onChange, onBad }) => {
+export const KeyField: React.FC<{ value: string; onChange: (otp: string, read: ReadKey | null) => void; onBad: (bad: string) => void; onRecovery: (codes: string[]) => void }> = ({ value, onChange, onBad, onRecovery }) => {
   const [text, setText] = useState(''), [now, setNow] = useState<ReadKey | null>(null), [end, setEnd] = useState<Live | null>(null), [bad, setBad] = useState('');
   const file = useRef<HTMLInputElement>(null), wrong = (m: string) => { setBad(m); onBad(m); };
   // The code of a key that is there already, and the next ones.
@@ -81,6 +84,7 @@ export const KeyField: React.FC<{ value: string; onChange: (otp: string, read: R
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
+  const spare = recoveryIn(text);
   return (
     <div className="pd-field" data-wide="true">
       <span>
@@ -95,6 +99,7 @@ export const KeyField: React.FC<{ value: string; onChange: (otp: string, read: R
         <input type="text" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const f = pictureIn(e); if (f) { e.preventDefault(); void take(f); } }} placeholder="Paste the key, its link or a picture of the QR code" data-testid="vault-item-otp" autoComplete="off" spellCheck={false} />
       )}
       {bad && <small data-tone="bad" role="alert">{bad}</small>}
+      {bad && spare.length > 0 && <GlassButton size="sm" testId="vault-otp-recovery" onClick={() => { onRecovery(spare); wrong(''); setText(''); }}>{spare.length === 1 ? 'Keep it in the notes' : `Keep the ${spare.length} codes in the notes`}</GlassButton>}
       <input ref={file} type="file" hidden accept="image/*" data-testid="vault-otp-picture" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f); }} />
     </div>
   );

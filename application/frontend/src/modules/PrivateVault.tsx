@@ -1,4 +1,4 @@
-/** Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. Parts in modules/vault/. */
+/** Private Vault page: the closed gate, then the passwords (groups, list, detail) the DOCUMENTS or the files. Parts in modules/vault/. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PageTitle } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -17,6 +17,7 @@ import { BringKeys, CodeFace, useCodes } from './vault/Codes';
 import { Avatar, Detail } from './vault/Detail';
 import { Editor } from './vault/Editor';
 import { Documents } from './vault/Documents';
+import { KeptFiles } from './vault/Files';
 import { dialPlace, Doors, type DialPlace } from './vault/Doors';
 import { Gate } from './vault/Gate';
 import { KeySheet, Sheets, type Sheet } from './vault/Sheets';
@@ -63,7 +64,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
     if (wasOpen.current && !open && !isMotionDisabled()) setDoors({ way: 'shut', from: null });
     wasOpen.current = open;
   }, [open]);
-  const [part, setPart] = useState<'passwords' | 'documents'>('passwords');
+  const [part, setPart] = useState<'passwords' | 'documents' | 'files'>('passwords');
   const [adding, setAdding] = useState(0);
   // A copy that was restored may have brought documents: they are read again.
   const [round, setRound] = useState(0);
@@ -306,19 +307,20 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
           <Win
             left={<div><PageTitle id="vault" /><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
             middle={
-              <SegmentedGlassBar<'passwords' | 'documents'>
+              <SegmentedGlassBar<'passwords' | 'documents' | 'files'>
                 layoutId="vault-part"
                 size="sm"
                 ariaLabel="Part of the vault"
                 value={part}
                 onChange={(p) => (setShowDoc(null), setPart(p))}
-                options={[{ id: 'passwords', label: 'Passwords', testId: 'vault-part-passwords' }, { id: 'documents', label: 'DOCUMENTS', testId: 'vault-part-documents' }]}
+                options={[{ id: 'passwords', label: 'Passwords', testId: 'vault-part-passwords' }, { id: 'documents', label: 'DOCUMENTS', testId: 'vault-part-documents' }, { id: 'files', label: 'Files', testId: 'vault-part-files' }]}
               />
             }
             right={
               <>
                 {part === 'documents'
                   ? <button type="button" className="nx-win-do" aria-label="New document" data-testid="doc-new" onClick={() => setAdding((n) => n + 1)}><Plus size={16} /> <span>New document</span></button>
+                  : part === 'files' ? <button type="button" className="nx-win-do" aria-label="Add files" data-testid="vf-new" onClick={() => setAdding((n) => n + 1)}><Plus size={16} /> <span>Add files</span></button>
                   : <button type="button" className="nx-win-do" aria-label="New entry" data-testid="vault-new-item-btn" onClick={() => setEditing({ item: null })}><Plus size={16} /> <span>New entry</span></button>}
                 <button type="button" className="nx-win-do" data-quiet="true" aria-label="Lock" data-testid="vault-lock-btn" onClick={() => void lock()}><Lock size={15} /> <span>Lock</span></button>
                 <ActionMenu
@@ -351,6 +353,8 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
 
           {part === 'documents' ? (
             <Documents key={round} hidden={settings.redact_previews} notify={notify} adding={adding} onCopy={onCopySensitive} onLocked={() => void locked()} first={showDoc} />
+          ) : part === 'files' ? (
+            <KeptFiles key={round} notify={notify} adding={adding} onLocked={() => void locked()} />
           ) : items.length === 0 ? (
             <div className="md-empty">
               <KeyRound className="w-9 h-9" strokeWidth={1.5} />

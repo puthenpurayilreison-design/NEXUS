@@ -39,6 +39,9 @@ for (const sc of scenes) {
   await mark('phase'); for (let i = 0; i < 3; i += 1) { await p.evaluate(() => window.__NVT_DEBUG.nextPhase()); await p.waitForTimeout(3200); }
   await mark('theme'); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(900); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await p.waitForTimeout(900);
   const seen = await p.evaluate(() => window.__stop()); const all = seen; const by = {};
+  // The hand far away in the whole window does not lean the small pane. Its own round: in the corner the camera of a scene looks elsewhere.
+  await p.mouse.click(at.x + 110, at.y + 110); await p.waitForSelector('[data-testid="la-full"]'); await p.waitForTimeout(700); await p.mouse.move(1380, 860, { steps: 4 }); await p.keyboard.press('Escape'); await p.waitForTimeout(1200);
+  const flat = await p.evaluate(() => { const e = document.querySelector('.la-pane'); return [e.style.getPropertyValue('--lx'), e.style.getPropertyValue('--ly'), getComputedStyle(document.querySelector('.la-artwork')).transform]; }); is(Number(flat[0] || 0) === 0 && Number(flat[1] || 0) === 0 && /^none$|^matrix\(1, 0, 0, 1, 0, 0\)$/.test(flat[2]), `${sc}: closed again, the picture lies flat in its place`, flat.join(' '));
   for (const [d, light, m] of all) { (by[m] ??= []).push(d); }
   is((by.alone ??= []).length > 0, `${sc}: draws while nobody touches it`); if (!by.alone.length) by.alone.push(0);
   const calm = [...by.alone].sort((x, y) => x - y)[Math.floor(by.alone.length * 0.9)];

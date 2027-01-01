@@ -1,6 +1,6 @@
 /** The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list.
  *  Your own order and names (Settings › Sidebar) are applied on top: types/sidebar.ts. */
-import { ArrowDownToLine, Bot, Cpu, Globe, Home, Hourglass, Layers, Lock, Mail, Minimize2, QrCode, RefreshCw, Send, Settings, WandSparkles, ShieldCheck, Smartphone, Sparkles, Tv } from 'lucide-react';
+import { ArrowDownToLine, Bot, Cpu, Globe, Home, Hourglass, Layers, Lock, Mail, Minimize2, QrCode, RefreshCw, Send, Settings, WandSparkles, ShieldCheck, Bug, Smartphone, Sparkles, Tv } from 'lucide-react';
 import type { NavGroupKey, SidebarNavItemSpec } from './components/SidebarNav';
 
 // Definitive sidebar hierarchy (user-mandated): 10 primary modules always
@@ -20,7 +20,8 @@ export const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
   { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
   { id: 'security', label: 'Security', subtitle: 'Hide what is private, lock your files', group: 'File & Document Studio', icon: ShieldCheck },
-  { id: 'vault', label: 'Private Vault', subtitle: 'Passwords, notes and documents', group: 'System & Security', icon: Lock },
+  { id: 'vault', label: 'Private Vault', subtitle: 'Passwords, documents and files', group: 'System & Security', icon: Lock },
+  { id: 'virus', label: 'Virus Total', subtitle: 'Viruses, trojans and miners', group: 'System & Security', icon: Bug },
   { id: 'cleaner', label: 'System Cleaner', subtitle: 'Free up space', group: 'System & Security', icon: Sparkles },
   { id: 'settings', label: 'Settings', subtitle: 'Preferences', group: 'System & Security', icon: Settings },
   // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER

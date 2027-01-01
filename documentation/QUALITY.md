@@ -4,7 +4,23 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 **VERIFIED** seen and reproduced, or proved by a test · **OBSERVED** read in the code or seen once · **HYPOTHESIS** likely, not proved · **BLOCKED** cannot be tried from here · **NOT TESTED** nobody has tried.
 
-## 1.0.0.81 (in preparation, not released)
+## 1.0.0.82 (in preparation, not released)
+
+### Closed
+
+| What | How sure |
+|---|---|
+| Living Art stays tilted after the whole window is closed: the mouse over the whole window leaned the small pane | VERIFIED, reproduced on 1.0.0.81 (-1.147, 0.866), flat now; `living` checks it for every scene |
+| Private Vault: recovery codes in the field of the 2FA key were only refused, and those without 0, 1, 8, 9 would have been taken for a key | VERIFIED, engine test and `vault_codes` |
+
+### Open
+
+| What | Why |
+|---|---|
+| Virus Total: signatures, Windows Defender, planned tasks and services on a real PC | The answers of Windows are read in tests from samples; the real ones need a Windows |
+| Virus Total: the real VirusTotal and CIRCL | Tried with stand-ins: the real ones cannot be reached from here |
+
+## 1.0.0.81 
 
 Asked by Reison on 28 December: Muse in the credits, then the whole application read and tried again. The release comes when he says so.
 

@@ -301,6 +301,14 @@ fn opened(command: &str, value: impl Fn(&str) -> Option<String>) -> Option<Strin
     Some(out + rest)
 }
 
+/// For Virus Total: the line with its variables opened, and the program it starts.
+pub(crate) fn line_opened(line: &str) -> String {
+    opened(line, |name| std::env::var(name).ok()).unwrap_or_else(|| line.to_string())
+}
+pub(crate) fn program_of_line(line: &str) -> Option<PathBuf> {
+    program_in(line)
+}
+
 /// Only a full path that leads nowhere counts: for anything else the system
 /// looks in more places than NEXUS.
 fn leads_nowhere(command: &str) -> bool {

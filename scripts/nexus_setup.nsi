@@ -1,9 +1,9 @@
-; NEXUS Setup 1.0.0.81
+; NEXUS Setup 1.0.0.82
 ; The Windows installer. `release.yml` makes ..\pack\NEXUS-Portable first (NEXUS.exe, icon, README, licence) and then runs
 ; makensis on this file; `./nexus bump` writes the version here.
 
 !define APP_NAME "NEXUS"
-!define APP_VERSION "1.0.0.81"
+!define APP_VERSION "1.0.0.82"
 !define APP_PUBLISHER "NEXUS Engineering"
 
 Name "${APP_NAME} ${APP_VERSION}"
@@ -13,7 +13,7 @@ InstallDirRegKey HKLM "Software\NEXUS" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-VIProductVersion 1.0.0.81
+VIProductVersion 1.0.0.82
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP_NAME} Setup"

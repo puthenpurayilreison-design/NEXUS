@@ -102,6 +102,7 @@ const MODULE_LOADERS = {
     })),
   'images-pdf': () =>
     import('./modules/PdfStudio').then((m) => ({ default: m.PdfStudio })),
+  virus: () => import('./modules/VirusTotal').then((m) => ({ default: m.VirusTotal })),
   security: () => import('./modules/Security').then((m) => ({ default: m.Security })),
   imgworkshop: () => import('./modules/ImgWorkshop').then((m) => ({ default: m.ImgWorkshop })),
   qr: () => import('./modules/QrStudio').then((m) => ({ default: m.QrStudio })),
@@ -132,6 +133,7 @@ const DownloadManager = React.memo(React.lazy(MODULE_LOADERS.downloads));
 const FileConverter = React.memo(React.lazy(MODULE_LOADERS.converter));
 const UniversalCompressor = React.memo(React.lazy(MODULE_LOADERS.compressor));
 const PdfStudio = React.memo(React.lazy(MODULE_LOADERS['images-pdf']));
+const VirusTotal = React.memo(React.lazy(MODULE_LOADERS.virus));
 const Security = React.memo(React.lazy(MODULE_LOADERS.security));
 const ImgWorkshop = React.memo(React.lazy(MODULE_LOADERS.imgworkshop));
 const QrStudio = React.memo(React.lazy(MODULE_LOADERS.qr));
@@ -209,6 +211,9 @@ function resolveRouteFromHash(rawHash: string): {
   }
   if (['count', 'nx-count', 'nxcount', 'countdown', 'countdowns'].includes(clean)) {
     return { moduleId: 'count' };
+  }
+  if (['virus', 'virus-total', 'virustotal', 'antivirus'].includes(clean)) {
+    return { moduleId: 'virus' };
   }
   if (clean === 'analyzer' || clean === 'pc-analyzer') {
     return { moduleId: 'analyzer' };
@@ -1501,6 +1506,7 @@ export const App: React.FC = () => {
                     initialTab={pdfInitialTab}
                   />
                 )}
+                {activeModule === 'virus' && <VirusTotal notify={notify} />}
                 {activeModule === 'security' && <Security notify={notify} />}
                 {activeModule === 'imgworkshop' && <ImgWorkshop notify={notify} />}
                 {activeModule === 'qr' && <QrStudio notify={notify} />}

@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, Bot, Clapperboard, Download, FolderTree, GraduationCap, Hourglass, LockKeyhole, Minimize2, PencilLine, QrCode, ScanSearch, Send, Smartphone, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, Bot, Bug, Clapperboard, Download, FolderTree, GraduationCap, Hourglass, LockKeyhole, Minimize2, PencilLine, QrCode, ScanSearch, Send, Smartphone, Sparkles, type LucideIcon } from 'lucide-react';
 import { formatBytes } from '../api/client';
 import { NAV_ITEMS } from '../navItems';
 import { quick } from '../modules/count/quick';
@@ -37,6 +37,7 @@ const forText = (text: string): Choice[] => [
 /** One folder can also be put in order; several, or a folder with files, are packed and sent. */
 const forFolders = (things: Thing[]): Choice[] => [
   { id: 'zip', label: 'Pack into a ZIP', icon: Minimize2, module: 'compressor', intent: 'zip' },
+  { id: 'virus', label: 'Check for viruses', icon: Bug, module: 'virus' },
   { id: 'lock', label: 'Lock with a password', icon: LockKeyhole, module: 'security', intent: 'lock' },
   ...(things.length === 1 ? [{ id: 'tidy', label: 'Put its files in order', icon: FolderTree, module: 'cleaner' as ModuleId, intent: 'tidy' }, { id: 'rename', label: 'Rename its files', icon: PencilLine, module: 'cleaner' as ModuleId, intent: 'rename' }, { id: 'xray', label: 'See where the space goes', icon: ScanSearch, module: 'cleaner' as ModuleId, intent: 'xray' }] : []),
   { id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' },
@@ -131,6 +132,7 @@ export const DropAnywhere: React.FC<{ onNavigate: (m: ModuleId) => void; notify:
       if ('link' in got) handOff(c.module === 'qr' ? { module: 'qr', text: got.link } : { module: c.module, intent: c.intent, url: got.link });
       else if ('text' in got) handOff({ module: c.module, intent: c.intent, text: got.text });
       else if ('files' in got) handOff({ module: c.module, intent: c.intent, files: got.files });
+      else if (c.module === 'virus') handOff({ module: 'virus', text: got.things.map((t) => t.path).join('\n') });
       else if (c.module === 'cleaner') handOff({ module: 'cleaner', intent: c.intent, text: got.things[0].path });
       else {
         setBusy(c.id);

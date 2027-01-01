@@ -18,6 +18,7 @@ export type ModuleId =
   | 'tempnumber'
   | 'analyzer'
   | 'cleaner'
+  | 'virus'
   | 'settings';
 
 export type CompressionPreset = 'high_quality' | 'balanced' | 'smallest_size';

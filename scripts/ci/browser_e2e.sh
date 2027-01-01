@@ -277,6 +277,13 @@ export NEXUS_LEAK_API="http://127.0.0.1:4194"
 start_host 4173 "$QA/d-codes"
 DATA="$QA/d-codes" run_suite vault_codes 300 1
 unset NEXUS_LEAK_API
+# Virus Total: a VirusTotal, a CIRCL and a Windows Defender that stand in for the real ones
+export NEXUS_VT_API="http://127.0.0.1:4193/vt" NEXUS_CIRCL_API="http://127.0.0.1:4193/circl" NEXUS_DEFENDER_TEST="$QA/virus_defender.sh" NEXUS_VIRUS_TEST=1
+start_host 4173 "$QA/d-virus"
+DATA="$QA/d-virus" run_suite virus 420 1
+unset NEXUS_VT_API NEXUS_CIRCL_API NEXUS_DEFENDER_TEST NEXUS_VIRUS_TEST
+start_host 4173 "$QA/d-vaultfiles"
+run_suite vault_files 300 1
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"
 run_suite vault_real 900
