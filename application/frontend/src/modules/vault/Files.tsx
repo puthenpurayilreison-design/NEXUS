@@ -93,7 +93,7 @@ const Editor: React.FC<{ open: boolean; thing: Thing | null; first: Incoming[]; 
         {field('name', 'Name', 'Whose it is, or what it belongs to')}
         <label className="pd-field" data-wide="true"><span>Description</span><textarea rows={3} maxLength={8000} value={a.note} onChange={(e) => setA({ ...a, note: e.target.value })} data-testid="vf-note" /></label>
         <div className="pd-field" data-wide="true">
-          <span>{thing ? 'More files' : 'Files'}{more.length > 0 && <em>{count(more.length)}, {formatBytes(total)}</em>}</span>
+          <span>{thing ? 'More files' : 'Files'}{more.length > 0 && <em className="vf-sum">{count(more.length)}, {formatBytes(total)}</em>}</span>
           {more.length > 0 && <ul className="vf-wait">{more.slice(0, 60).map((f, i) => { const I = iconOf(f.rel); return <li key={`${f.rel}${i}`}><I size={16} /><span>{f.rel}</span><small>{formatBytes(f.file.size)}</small><button type="button" className="nx-icon-btn" disabled={busy} aria-label={`Leave ${f.rel} out`} onClick={() => setMore(more.filter((x) => x !== f))}><X size={14} /></button></li>; })}{more.length > 60 && <li><span>And {count(more.length - 60)} more</span></li>}</ul>}
           <div className="vf-pick">
             <GlassButton size="sm" disabled={busy} onClick={() => files.current?.click()}><Plus className="w-4 h-4" /> Pictures or files</GlassButton>

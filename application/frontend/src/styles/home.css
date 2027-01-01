@@ -254,7 +254,8 @@ html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transiti
 /* The block can be wide or narrow: its names are never cut, it takes more lines instead. */
 .hw-panel { container: home-panel / inline-size; }
 /* All eighteen in one row only where every name is whole: "Downloads" is 70 pixels wide. */
-@container home-panel (max-width: 1355px) { .home-dock { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; } .home-dock-group { display: contents; } }
+@container home-panel (max-width: 1430px) { .home-dock { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; } .home-dock-group { display: contents; } }
+@container home-panel (max-width: 880px) { .home-dock { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 @container home-panel (max-width: 780px) { .home-dock { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 10px; gap: 5px; } }
 @container home-panel (max-width: 460px) { .home-dock { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @container home-panel (max-width: 400px) { .home-dock { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

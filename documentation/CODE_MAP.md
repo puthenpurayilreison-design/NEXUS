@@ -459,7 +459,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 89 | Glassmorphism. |
 | `home-widgets.css` | 730 | Home (modules/home/): the page the widgets lie on, their materials, and what is in them. |
-| `home.css` | 267 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `home.css` | 268 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 202 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 114 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
@@ -832,7 +832,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits_stills.mjs` | 18 | The four standing pictures of the credits (application/frontend/public/credits/scene-N.webp and -gold), drawn by the 3D itself, whole and in full quality however slow this computer is: seen while the  |
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `css_order.mjs` | 28 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
-| `deeds.mjs` | 74 | The search as a list of things to do (utils/deeds.ts): how people would ask for each, in Italian and in English, and that every one of them really opens its part of the tool. |
+| `deeds.mjs` | 75 | The search as a list of things to do (utils/deeds.ts): how people would ask for each, in Italian and in English, and that every one of them really opens its part of the tool. |
 | `demo_around.mjs` | 46 | Made-up answers for what is around NEXUS: copies of it, the computer that goes off by itself, the screens, what was copied, given and paired. |
 | `demo_data.mjs` | 97 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
@@ -1304,4 +1304,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-785 files, 225,214 lines. Made from the code of version 1.0.0.82.
+785 files, 225,216 lines. Made from the code of version 1.0.0.82.

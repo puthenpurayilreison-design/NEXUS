@@ -17,7 +17,7 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 | What | Why |
 |---|---|
-| Virus Total: signatures, Windows Defender, planned tasks and services on a real PC | The answers of Windows are read in tests from samples; the real ones need a Windows |
+| Virus Total: Windows Defender on a PC where it is switched on | On GitHub's Windows signatures (good, changed, none), planned tasks, services and running programs are read for real, and Defender never said "nothing" of the trial file; what it says on a normal PC was not seen |
 | Virus Total: the real VirusTotal and CIRCL | Tried with stand-ins: the real ones cannot be reached from here |
 
 ## 1.0.0.81 

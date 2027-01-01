@@ -20,7 +20,7 @@ html[data-user-motion-off='true'] .vf-card:hover .vf-face { translate: none; }
 .vf-wait li > svg { color: var(--text-muted); } .vf-wait li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vf-wait small { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .vf-pick { display: flex; flex-wrap: wrap; gap: 8px; }
-.pd-field > span > em { margin-left: auto; font-style: normal; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.vf-sum { margin-left: auto; font-style: normal; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .vf-way { grid-column: 1 / -1; height: 5px; border-radius: 3px; overflow: hidden; background: var(--nx-track); }
 .vf-way i { display: block; height: 100%; border-radius: inherit; background: var(--nexus-accent); transform-origin: 0 50%; }
 

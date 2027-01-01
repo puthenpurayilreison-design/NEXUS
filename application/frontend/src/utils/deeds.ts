@@ -54,7 +54,7 @@ export const DEEDS: Deed[] = [
 ];
 
 /** Words that say nothing about what is wanted. */
-const EMPTY = new Set('a an the my of to in on for with from at how do i can you want and or is it this that un uno una il lo la i gli le l di da del dello della dei delle dal dalla al allo alla ai alle in nel nella con per su sul e o ed mi mio mia miei mie come si vorrei voglio devo posso fare fai quando hai ho questo questa che all dell nell sull dall cosa quale quali quanto quanti quante tutto tutti tutte tutta due tre piu meno file files under some every'.split(' '));
+const EMPTY = new Set('se ha has whether a an the my of to in on for with from at how do i can you want and or is it this that un uno una il lo la i gli le l di da del dello della dei delle dal dalla al allo alla ai alle in nel nella con per su sul e o ed mi mio mia miei mie come si vorrei voglio devo posso fare fai quando hai ho questo questa che all dell nell sull dall cosa quale quali quanto quanti quante tutto tutti tutte tutta due tre piu meno file files under some every'.split(' '));
 const plain = (t: string): string => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** "firmare" finds "firma", "unisco" finds "unisci": the end of a verb says who, not what. */
 const like = (w: string, x: string): boolean => x.startsWith(w) || (w.length >= 5 && x.startsWith(w.slice(0, Math.max(4, w.length - 3)))) || (x.length >= 3 && w.length - x.length <= 3 && w.startsWith(x));

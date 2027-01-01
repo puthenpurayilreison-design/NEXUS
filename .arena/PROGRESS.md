@@ -13,7 +13,7 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 
 - **1.0.0.82 (Claude), branch `claude-1.0.0.82`, parte dalla 1.0.0.81.** Richieste di Reison (1 gennaio): Virus Total in versione NEXUS, immagini/file/cartelle nel Vault, Living Art storto dopo la chiusura, chiave 2FA rifiutata (erano codici di recupero). Niente di speciale per i cookies: l'ha tolto lui.
   - **Virus Total:** `Weight::Bad` solo per quello che non ha una spiegazione onesta; «safe» non si scrive mai. Le parole cercate stanno nel programma girate di un numero (`words!` in `virus/signs.rs`), altrimenti un antivirus prenderebbe NEXUS per un virus. Il 2 di `MpCmdRun` vale solo se dà un nome. Il file va a VirusTotal solo con `virus_send` e un sì.
-  - **Da provare su un Windows vero:** firme (`WinVerifyTrust`), Defender, attività e servizi: qui non c'è Windows.
+  - **Windows vero (GitHub):** firme, attività, servizi e processi provati da `windows_itself_answers`. Da vedere sul PC di Reison: Defender acceso, VirusTotal con una chiave vera.
   - **Vault › Files:** i pezzi stanno in `VaultFiles` accanto al database; la copia intera di NEXUS li porta tutti, quella del solo Vault fino a 300 MB.
 
 - **1.0.0.81 (Claude), branch `claude-1.0.0.81`, parte dalla 1.0.0.80.** Richieste di Reison: Muse nei crediti con la sua icona e passaggi più belli; poi controllare tutta l'app in ogni angolo, togliere il codice morto, correggere bug interni e grafici, aggiornare i componenti stabili. Difetti chiusi e aperti: `documentation/QUALITY.md`.
