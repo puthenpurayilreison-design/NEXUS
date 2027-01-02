@@ -1,0 +1,99 @@
+virus SMALL a. "CIRCL hashlookup" 104x15   [always]
+
+1 things to look at, 528 pictures
+Not opened, the demo has no engine for them: parts of count, transfers, compressor, images-pdf, imgworkshop, vault, cleaner, qr
+ai           1.01 x2   "Quanta energia serve per portare 2 litri" p.  390/classic-dark
+converter    2.55 x4   "MOV" b.  1440/classic-light
+home.off      3.9 x2   "Only the city you choose is sent, never " small.  1440/classic-light
+images-pdf   2.39 x3   "JPG" b.  1440/classic-light
+images-pdf   2.72 x2   "COPY" text.sc-mark  1440/classic-dark
+images-pdf   3.69 x1   "3" text.sc-chip  1440/classic-light
+images-pdf.write  2.72 x2   "COPY" text.sc-mark  1440/classic-dark
+images-pdf.write  3.69 x1   "3" text.sc-chip  1440/classic-light
+imgworkshop.erase  1.93 x2   "Aa" text.sc-a.sc-stamp  1440/classic-light
+settings     1.83 x4   "More tools" span.  1024/classic-light
+10 texts and signs hard to read
+0 chosen things that look like the others
+virus SMALL a. "CIRCL hashlookup" 104x15   [always]
+
+1 things to look at, 529 pictures
+Not opened, the demo has no engine for them: parts of count, transfers, compressor, images-pdf, imgworkshop, vault, cleaner, qr
+ai           1.04 x2   "Quanta energia serve per portare 2 litri" p.  390/glassmorphism-dark
+converter    2.61 x4   "MOV" b.  1440/glassmorphism-light
+home         3.54 x1   "Ctrl K" kbd.  1440/glassmorphism-dark
+home.off     3.65 x1   "Only the city you choose is sent, never " small.  1440/glassmorphism-light
+home.theme   1.03 x1   "Home" span.  1440/glassmorphism-dark
+images-pdf   2.42 x3   "JPG" b.  1440/glassmorphism-light
+images-pdf   2.72 x2   "COPY" text.sc-mark  1440/glassmorphism-dark
+images-pdf   3.69 x1   "3" text.sc-chip  1440/glassmorphism-light
+images-pdf.write  2.72 x2   "COPY" text.sc-mark  1440/glassmorphism-dark
+images-pdf.write  3.69 x1   "3" text.sc-chip  1440/glassmorphism-light
+imgworkshop.empty  4.08 x2   "Neon" button.  1440/glassmorphism-dark
+imgworkshop.erase  1.92 x2   "Aa" text.sc-a.sc-stamp  1440/glassmorphism-light
+qr            2.1 x1   "Save PNG" span.relative.z-10.inline-flex  1440/glassmorphism-light
+settings     1.94 x4   "More tools" span.  1024/glassmorphism-light
+tempmail     1.02 x1   "2 hidden trackers blocked, scripts remov" footer.  1440/glassmorphism-light
+tempmail     1.03 x1   "Read the newest" span.relative.z-10.inline-flex  1024/glassmorphism-dark
+tempmail     1.05 x1   "Copy address" span.relative.z-10.inline-flex  1024/glassmorphism-dark
+tempmail     1.11 x1   "quiet.river42@example-mail.org" p.  1024/glassmorphism-dark
+tempnumber.found  3.35 x1   "Your Discord verification code is 771204" small.  390/glassmorphism-dark
+19 texts and signs hard to read
+0 chosen things that look like the others
+virus SMALL a. "CIRCL hashlookup" 104x15   [always]
+
+1 things to look at, 529 pictures
+Not opened, the demo has no engine for them: parts of count, transfers, compressor, images-pdf, imgworkshop, vault, cleaner, qr
+ai            1.0 x2   "Quanta energia serve per portare 2 litri" p.  390/gold-dark
+converter    2.38 x4   "MOV" b.  1440/gold-light
+home.off     3.93 x1   "Only the city you choose is sent, never " small.  1440/gold-light
+home.theme   1.02 x1   "Home" span.  1440/gold-light
+images-pdf   2.21 x3   "JPG" b.  1440/gold-light
+images-pdf   2.51 x5   "COPY" text.sc-mark  1440/gold-dark
+images-pdf   3.69 x1   "3" text.sc-chip  1440/gold-light
+images-pdf.write  2.51 x4   "COPY" text.sc-mark  1440/gold-dark
+images-pdf.write  3.69 x1   "3" text.sc-chip  1440/gold-light
+imgworkshop.empty  4.08 x2   "Neon" button.  1440/gold-light
+imgworkshop.erase  1.88 x2   "Aa" text.sc-a.sc-stamp  390/gold-light
+live.dock    4.16 x1   "Start now" button.md-open  1440/gold-light
+settings     1.86 x4   "More tools" span.  1024/gold-light
+tempmail      1.0 x1   "2 hidden trackers blocked, scripts remov" footer.  1440/gold-light
+tempmail     3.97 x1   "Copy" b.  1440/gold-dark
+tempnumber.found  3.69 x1   "Your Discord verification code is 771204" small.  390/gold-dark
+16 texts and signs hard to read
+0 chosen things that look like the others
+virus SMALL a. "CIRCL hashlookup" 104x15   [always]
+
+1 things to look at, 528 pictures
+Not opened, the demo has no engine for them: parts of count, transfers, compressor, images-pdf, imgworkshop, vault, cleaner, qr
+ai           1.04 x2   "Quanta energia serve per portare 2 litri" p.  390/nexus-dark
+converter    2.55 x4   "MOV" b.  1440/nexus-light
+home          1.0 x1   "Media" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "Downloads" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "IPTV" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "PDF" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "AI" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "Count" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "Vault" span.home-app-label  1440/nexus-dark
+home          1.0 x1   "Security" span.home-app-label  1440/nexus-dark
+home          1.2 x1   "Temp SMS" span.home-app-label  1440/nexus-dark
+home          1.2 x1   "Analyzer" span.home-app-label  1440/nexus-dark
+home          1.2 x1   "Viruses" span.home-app-label  1440/nexus-dark
+home          1.2 x1   "Cleaner" span.home-app-label  1440/nexus-dark
+home          1.2 x1   "Settings" span.home-app-label  1440/nexus-dark
+home.off     3.95 x1   "Only the city you choose is sent, never " small.  1440/nexus-light
+images-pdf   2.39 x3   "JPG" b.  1440/nexus-light
+images-pdf   2.72 x2   "COPY" text.sc-mark  1440/nexus-dark
+images-pdf   3.69 x1   "3" text.sc-chip  1440/nexus-light
+images-pdf.write  2.72 x2   "COPY" text.sc-mark  1440/nexus-dark
+images-pdf.write  3.69 x1   "3" text.sc-chip  1440/nexus-light
+imgworkshop.empty  4.15 x1   "PNG" button.  1440/nexus-light
+imgworkshop.erase  1.94 x2   "Aa" text.sc-a.sc-stamp  1440/nexus-light
+settings     2.03 x4   "More tools" span.  1024/nexus-light
+tempmail      1.0 x1   "2 mails to read" h3.  1440/nexus-dark
+tempmail      1.0 x1   "quiet.river42@example-mail.org" p.  1440/nexus-dark
+tempmail      1.0 x1   "Copy address" span.relative.z-10.inline-flex  1440/nexus-dark
+tempmail      1.0 x1   "Read the newest" span.relative.z-10.inline-flex  1440/nexus-dark
+tempmail      1.0 x1   "2 hidden trackers blocked, scripts remov" footer.  1440/nexus-light
+tempnumber.found   3.7 x1   "Your Discord verification code is 771204" small.  390/nexus-dark
+30 texts and signs hard to read
+0 chosen things that look like the others
