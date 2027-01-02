@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.83` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.84` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.83
+./nexus new 1.0.0.84
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -114,7 +114,7 @@ Percorsi da `application/frontend/src/`.
 | Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` (`Codes.tsx`, `Checkup.tsx`) | `vault.rs`, `vault/codes.rs` (codici a sei cifre), `vault/leaks.rs` (furti noti: escono solo cinque lettere dell'impronta), `vault/words/` (password di parole) |
 | Private Vault › DOCUMENTS | `modules/vault/Documents.tsx`, `DocumentView.tsx`, `DocumentEditor.tsx`, `docs.ts`, `styles/documents.css` | `vault/documents.rs` |
 | Private Vault › Files (immagini, file, cartelle) | `modules/vault/Files.tsx`, `kept.ts`, `styles/vault-files.css` | `vault/files.rs` (pezzi cifrati uno per uno in `VaultFiles`, mai in chiaro sul disco) |
-| Virus Total | `modules/VirusTotal.tsx`, `modules/virus/` (`look.ts`, `Detail.tsx`, `KeySheet.tsx`, `scenes.tsx` (disegni), `threats.ts`), `styles/virus.css` | `virus.rs`; `virus/judge.rs` (chi si crede: niente falsi allarmi), `threat.rs` (i venti tipi), `signs.rs` (che cosa mostra un file), `places.rs` (i nove posti), `defender.rs`, `trust.rs` (firme), `online.rs` (CIRCL e VirusTotal) |
+| Virus Total | `modules/VirusTotal.tsx`, `modules/virus/` (`look.ts`, `Detail.tsx`, `KeySheet.tsx`, `InsideCard.tsx` (che cosa c'è in un archivio), `scenes.tsx` (disegni), `threats.ts`), `styles/virus.css` | `virus.rs`; `virus/judge.rs` (chi si crede: niente falsi allarmi), `inside.rs` (dentro gli archivi), `threat.rs` (i venti tipi), `signs.rs` (che cosa mostra un file), `places.rs` (i nove posti), `defender.rs`, `trust.rs` (firme), `online.rs` (CIRCL e VirusTotal) |
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` (`TidyTab.tsx`, `RenameTab.tsx`, il piano in `order.ts`) | `cleaner.rs`, `order.rs` (riordina e rinomina, e torna indietro) |
 | Settings | `modules/SettingsCenter.tsx`, `modules/settings/`: `Outside.tsx` (tasti, Invia a, appunti, spegnere, giochi), `Copies.tsx`, `Smooth.tsx` (la prova è `components/SmoothTest.tsx`, i conti `utils/smooth.ts`) | `settings.rs`, `copies.rs` (tutto NEXUS in un file), `hotkey.rs`, `screens.rs` |
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |

@@ -53,16 +53,19 @@ fn a_good_seal_explains_what_is_strange() {
 fn no_false_alarm_on_programs_everybody_uses() {
     let roots: &[&str] = if cfg!(windows) { &[r"C:\Program Files", r"C:\Program Files (x86)", r"C:\Windows\System32", r"C:\Windows\SysWOW64", r"C:\Strawberry", r"C:\msys64", r"C:\hostedtoolcache", r"C:\ProgramData\chocolatey"] } else { &["/usr", "/opt", "/home"] };
     let began = std::time::Instant::now();
-    let (mut read_, mut programs, mut signed, mut wrong, mut asked) = (0, 0, 0, vec![], vec![]);
+    let (mut read_, mut programs, mut signed, mut held, mut wrong, mut asked) = (0, 0, 0, 0, vec![], vec![]);
     for root in roots {
         let (all, _) = crate::given::walk_all(Path::new(root), 400_000);
         // Evenly through each place, not only its beginning.
-        let all: Vec<_> = all.into_iter().filter(|p| !p.components().any(|c| matches!(c.as_os_str().to_str(), Some("target" | "nexus")))).filter(|p| { let e = signs::ext(&p.to_string_lossy()); signs::runs_by_name(&p.to_string_lossy()) || matches!(e.as_str(), "py" | "pdf" | "zip" | "docx" | "jar" | "so") || e.is_empty() }).collect();
+        let all: Vec<_> = all.into_iter().filter(|p| !p.components().any(|c| matches!(c.as_os_str().to_str(), Some("target" | "nexus")))).filter(|p| { let e = signs::ext(&p.to_string_lossy()); signs::runs_by_name(&p.to_string_lossy()) || matches!(e.as_str(), "py" | "pdf" | "zip" | "docx" | "jar" | "so" | "html" | "svg" | "7z" | "rar" | "gz" | "tgz" | "xz" | "bz2" | "cab" | "nupkg" | "whl" | "xpi" | "rtf" | "chm") || e.is_empty() }).collect();
         let step = (all.len() / 6000).max(1);
         for p in all.iter().step_by(step) {
             if began.elapsed() > Duration::from_secs(900) { break; }
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let r = read(blank(name, p, ""), Some(p), true);
+            // An archive is opened as if it had been chosen alone: everything in it is read.
+            let alone = signs::packed_by_name(&name) || matches!(signs::ext(&name).as_str(), "nupkg" | "whl");
+            let r = read(blank(name, p, ""), Some(p), !alone);
+            held += r.inside.as_ref().map_or(0, |i| i.looked);
             read_ += 1;
             programs += usize::from(r.acts);
             signed += usize::from(matches!(r.seal, Some(Seal::Good { .. })));
@@ -70,7 +73,7 @@ fn no_false_alarm_on_programs_everybody_uses() {
             match r.level { Level::Danger => wrong.push(line()), Level::Watch => asked.push(line()), _ => {} }
         }
     }
-    println!("::notice title=Virus Total, false alarms::{read_} files read in {} s, {programs} of them can act, {signed} signed: {} false alarms, {} questions", began.elapsed().as_secs(), wrong.len(), asked.len());
+    println!("::notice title=Virus Total, false alarms::{read_} files read in {} s and {held} more inside archives, {programs} of them can act, {signed} signed: {} false alarms, {} questions", began.elapsed().as_secs(), wrong.len(), asked.len());
     for l in asked.iter().take(30) { println!("question: {l}"); }
     assert!(wrong.is_empty() && asked.is_empty(), "false alarms {}: {:#?} questions {}: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)], asked.len(), &asked[..asked.len().min(20)]);
 }

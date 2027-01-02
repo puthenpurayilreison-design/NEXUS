@@ -25,19 +25,43 @@ pub struct Sign {
     pub sure: bool,
     /// The kind of thing that does this.
     pub threat: Option<Threat>,
+    /// It keeps everybody from looking in: who finds nothing has not seen anything.
+    pub hides: bool,
 }
 pub fn sign(weight: Weight, text: impl Into<String>) -> Sign {
-    Sign { weight, text: text.into(), sure: false, threat: None }
+    Sign { weight, text: text.into(), sure: false, threat: None, hides: false }
 }
 fn does(threat: Threat, text: impl Into<String>) -> Sign {
-    Sign { weight: Weight::Bad, text: text.into(), sure: false, threat: Some(threat) }
+    Sign { weight: Weight::Bad, text: text.into(), sure: false, threat: Some(threat), hides: false }
 }
 fn certain(text: impl Into<String>) -> Sign {
-    Sign { weight: Weight::Bad, text: text.into(), sure: true, threat: None }
+    Sign { weight: Weight::Bad, text: text.into(), sure: true, threat: None, hides: false }
+}
+
+pub fn hidden(text: impl Into<String>) -> Sign {
+    Sign { weight: Weight::Odd, text: text.into(), sure: false, threat: None, hides: true }
+}
+/// The antivirus of this computer was faster than NEXUS.
+pub fn taken() -> Sign {
+    sign(Weight::Bad, "The antivirus of this computer does not let anybody open it: it says there is a virus in it")
+}
+/// From this size on most antiviruses give up, and that is why some programs are blown up to it.
+pub const BLOWN: u64 = 100 * 1024 * 1024;
+pub fn blown() -> Sign {
+    hidden("It has been blown up with nothing, until it is too large for many antiviruses to look at")
+}
+/// The same letter over and over.
+pub fn even(b: &[u8]) -> bool {
+    b.iter().all(|x| *x == b[0])
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind { Program, Script, Shortcut, Office, Pdf, Archive, Installer, Other }
+pub enum Kind {
+    Program, Script, Shortcut, Office, Pdf, Archive, Installer,
+    /// NEXUS cannot read it, and Windows or another program does something when it is opened.
+    Opens,
+    Other,
+}
 impl Kind {
     /// It can do something when it is opened.
     pub fn acts(self) -> bool {
@@ -94,6 +118,15 @@ const PROGRAMS: &[&str] = &["exe", "scr", "com", "pif", "cpl"];
 const SCRIPTS: &[&str] = &["bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "sh", "reg", "py", "jar"];
 /// What a person opens without a thought.
 const HARMLESS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp", "pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "mp3", "mp4", "mkv", "avi", "mov", "wav", "zip", "rar", "csv", "rtf", "html"];
+/// What does something in Windows or in the program it belongs to, though it does not look like a program.
+const OPENED: &[&str] = &[
+    "ocx", "drv", "dll", "sys", "url", "scf", "application", "appref-ms", "jnlp", "wsc", "sct", "inf", "chm", "hlp", "ahk", "au3", "lua", "pl", "rb", "php", "pyc", "pyw", "pyz", "class", "asar", "html", "htm", "svg", "mht", "mhtml", "xhtml", "one", "onepkg", "rtf", "msc",
+    "library-ms", "search-ms", "settingcontent-ms", "theme", "themepack", "gadget", "mdb", "accdb", "iqy", "slk", "xll", "xla", "ppam", "msu", "msp", "mst", "run", "command", "psd1", "ps1xml", "bash", "zsh", "desktop", "appx", "msix", "lnk", "msi", "swf",
+];
+const PACKED: &[&str] = &["zip", "rar", "7z", "gz", "tgz", "bz2", "tbz", "xz", "txz", "tar", "zst", "cab", "iso", "img", "vhd", "vhdx", "ace", "arj", "lzh", "lha", "z", "dmg", "pkg", "deb", "rpm", "jar", "apk", "xpi", "crx", "wim", "udf"];
+pub fn packed_by_name(name: &str) -> bool {
+    PACKED.contains(&ext(name).as_str())
+}
 /// Files that run or hold something that runs: the ones worth asking about.
 pub fn runs_by_name(name: &str) -> bool {
     let e = ext(name);
@@ -187,18 +220,35 @@ pub fn look(path: &Path, name: &str, many: bool) -> std::io::Result<Look> {
     let mut f = File::open(path)?;
     let size = f.metadata()?.len();
     let raw = parts(&mut f, size, if many { PART_OF_MANY } else { PART })?;
+    let mut l = of_bytes(&raw, name, size, Some(path));
+    if l.kind == Kind::Program && size >= BLOWN {
+        // Here and there, from one end to the other.
+        let (mut b, mut same) = ([0u8; 4096], 0);
+        for i in 0..64 {
+            f.seek(SeekFrom::Start((size - 4096) / 64 * i))?;
+            f.read_exact(&mut b)?;
+            same += u32::from(even(&b));
+        }
+        if same >= 48 {
+            l.signs.insert(0, blown());
+        }
+    }
+    Ok(l)
+}
+/// `raw` is the file, or its beginning and its end. Documents are opened once more where they lie.
+pub fn of_bytes(raw: &[u8], name: &str, size: u64, path: Option<&Path>) -> Look {
     let mut signs = by_name(name);
     let e = ext(name);
-    let (kind, label) = kind_of(&raw, &e);
-    let low = readable(&raw);
-    if raw.len() < 200 && find(&low, &open_word(TRIAL[0])) {
+    let (kind, label) = kind_of(raw, &e);
+    let low = readable(raw);
+    if size < 200 && find(&low, &open_word(TRIAL[0])) {
         signs.push(certain("It is the EICAR test file: harmless, made to see whether scanners are awake"));
     }
     if kind == Kind::Program {
         if HARMLESS.contains(&e.as_str()) {
             signs.push(sign(Weight::Bad, format!("It is called .{e}, but inside it is a program")));
         }
-        program(&raw, &mut signs);
+        program(raw, &mut signs);
     }
     if kind.acts() {
         let (pool, miner) = (holds(&low, POOL), holds(&low, MINER));
@@ -214,11 +264,13 @@ pub fn look(path: &Path, name: &str, many: bool) -> std::io::Result<Look> {
         behaviour(&low, kind, &mut signs);
     }
     if matches!(kind, Kind::Script | Kind::Shortcut) {
-        script(&low, kind, &mut signs);
+        script(&unwrapped(raw, &low), kind, &mut signs);
+    }
+    if kind == Kind::Opens && matches!(e.as_str(), "html" | "htm" | "svg" | "xhtml" | "mht") && smuggles(&low) {
+        signs.push(does(Threat::Dropper, "A program is hidden in this page, and the page puts it among your downloads by itself"));
     }
     match kind {
-        Kind::Office => office(path, &raw, &e, &mut signs),
-        Kind::Archive => archive(path, &mut signs),
+        Kind::Office => if let Some(p) = path { office(p, raw, &e, &mut signs) },
         Kind::Pdf => {
             let acts = find(&low, b"/openaction") || find(&low, b"/aa");
             if find(&low, b"/launch") {
@@ -233,10 +285,10 @@ pub fn look(path: &Path, name: &str, many: bool) -> std::io::Result<Look> {
         _ => {}
     }
     signs.sort_by(|a, b| b.weight.cmp(&a.weight));
-    Ok(Look { kind, label, signs })
+    Look { kind, label, signs }
 }
 
-fn kind_of(raw: &[u8], e: &str) -> (Kind, &'static str) {
+pub fn kind_of(raw: &[u8], e: &str) -> (Kind, &'static str) {
     match raw {
         [b'M', b'Z', ..] if raw.len() > 0x40 => (Kind::Program, if e == "dll" { "Program library" } else if e == "sys" { "Driver" } else { "Windows program" }),
         [0x7F, b'E', b'L', b'F', ..] => (Kind::Program, "Linux program"),
@@ -252,9 +304,21 @@ fn kind_of(raw: &[u8], e: &str) -> (Kind, &'static str) {
         },
         [b'7', b'z', 0xBC, 0xAF, ..] => (Kind::Archive, "7z archive"),
         [b'R', b'a', b'r', b'!', ..] => (Kind::Archive, "RAR archive"),
+        [0x1F, 0x8B, ..] => (Kind::Archive, "GZ archive"),
+        [b'B', b'Z', b'h', b'1'..=b'9', ..] => (Kind::Archive, "BZ2 archive"),
+        [0xFD, b'7', b'z', b'X', b'Z', 0, ..] => (Kind::Archive, "XZ archive"),
+        [0x28, 0xB5, 0x2F, 0xFD, ..] => (Kind::Archive, "ZST archive"),
+        [b'M', b'S', b'C', b'F', ..] => (Kind::Archive, "CAB archive"),
+        [b'P', b'K', 5, 6, ..] => (Kind::Archive, "ZIP archive"),
+        _ if raw.get(7..12) == Some(b"**ACE") => (Kind::Archive, "ACE archive"),
+        _ if raw.get(257..262) == Some(b"ustar") => (Kind::Archive, "TAR archive"),
+        _ if raw.get(0x8001..0x8006) == Some(b"CD001") => (Kind::Archive, "Disc image"),
         [b'#', b'!', ..] => (Kind::Script, "Script"),
         _ if SCRIPTS.contains(&e) => (Kind::Script, "Script"),
         _ if matches!(e, "iso" | "img") => (Kind::Archive, "Disc image"),
+        _ if PACKED.contains(&e) => (Kind::Archive, "Archive"),
+        _ if PROGRAMS.contains(&e) => (Kind::Opens, "Not a program Windows knows"),
+        _ if OPENED.contains(&e) => (Kind::Opens, match e { "html" | "htm" | "xhtml" | "mht" | "mhtml" => "Web page", "svg" => "Drawing", "rtf" => "Document", "url" => "Link to a page", _ => "File that can do something" }),
         _ => (Kind::Other, ""),
     }
 }
@@ -381,6 +445,9 @@ fn macros_of(path: &Path, raw: &[u8]) -> Vec<u8> {
     out
 }
 
+fn short_enough(low: &[u8]) -> bool {
+    low.len() < 20_000_000
+}
 fn script(low: &[u8], kind: Kind, signs: &mut Vec<Sign>) {
     let (locker, shield) = (holds(low, LOCKER) > 0, holds(low, SHIELD) > 0);
     let (fetch, secret, run) = (holds(low, FETCH) > 0 || find(low, b"mshta http"), holds(low, SECRET) > 0, holds(low, RUN) > 0);
@@ -402,6 +469,10 @@ fn script(low: &[u8], kind: Kind, signs: &mut Vec<Sign>) {
         signs.push(sign(Weight::Odd, "This shortcut takes something from the internet and runs it"));
     } else if secret && kind == Kind::Shortcut {
         signs.push(sign(Weight::Odd, "This shortcut hides what it runs"));
+    }
+    let prog: &[&[u8]] = words![b"tvqqaamaaaaeaaaa", b"tvpqaaiaaaaeaa8a"];
+    if short_enough(low) && holds(low, prog) > 0 && (find(low, b"assembly]::load(") || find(low, b"virtualalloc")) {
+        signs.push(does(Threat::Dropper, "A program is hidden in it, and runs without ever being a file that somebody could check"));
     }
     if short && WIPES.is_match(low) {
         signs.push(does(Threat::Wiper, "It deletes everything on the disk of Windows"));
@@ -431,18 +502,41 @@ fn names_in(path: &Path) -> Vec<(String, bool)> {
     let Some(mut z) = File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) else { return vec![] };
     (0..z.len().min(5000)).filter_map(|i| z.by_index_raw(i).ok().and_then(|f| Some((f.name().ok()?.into_owned(), f.encrypted())))).collect()
 }
-fn archive(path: &Path, signs: &mut Vec<Sign>) {
-    let all = names_in(path);
-    let short = |n: &str| n.rsplit(['/', '\\']).next().unwrap_or(n).to_string();
-    for (n, _) in &all {
-        if let Some(s) = by_name(&short(n)).into_iter().find(|s| s.weight == Weight::Bad) {
-            signs.push(sign(Weight::Bad, format!("Inside, {}: {}", short(n), s.text)));
-            break;
+/// What a script hides from who reads it: cut with ^ and `, put together from pieces, or written as letters and numbers only. Here it
+/// stands as it runs, beside the way it was written.
+fn unwrapped(raw: &[u8], low: &[u8]) -> Vec<u8> {
+    let mut out = low.to_vec();
+    if raw.len() > 2_000_000 {
+        return out;
+    }
+    let bare: Vec<u8> = low.iter().copied().filter(|b| !matches!(b, b'^' | b'`')).collect();
+    static JOIN: std::sync::LazyLock<regex::bytes::Regex> = std::sync::LazyLock::new(|| regex::bytes::Regex::new(r#"'\s*[+&]\s*'|"\s*[+&]\s*""#).expect("a pattern of ours"));
+    let joined = JOIN.replace_all(&bare, &b""[..]).into_owned();
+    if joined.len() != low.len() {
+        out.push(b'\n');
+        out.extend_from_slice(&joined);
+    }
+    // The letters must be as they were written: small ones mean something else here.
+    static CODED: std::sync::LazyLock<regex::bytes::Regex> = std::sync::LazyLock::new(|| regex::bytes::Regex::new(r"[A-Za-z0-9+/]{40,}={0,2}").expect("a pattern of ours"));
+    let wide: Vec<u8> = if raw.iter().skip(1).step_by(2).take(400).filter(|b| **b == 0).count() > 150 { raw.iter().copied().filter(|b| *b != 0).collect() } else { vec![] };
+    let text = if wide.is_empty() { raw } else { &wide };
+    use base64::{Engine, engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig}, engine::DecodePaddingMode, alphabet::STANDARD};
+    static PLAIN: GeneralPurpose = GeneralPurpose::new(&STANDARD, GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent).with_decode_allow_trailing_bits(true));
+    for m in CODED.find_iter(text).take(200) {
+        let Ok(b) = PLAIN.decode(m.as_bytes()) else { continue };
+        // Words, not a picture.
+        if b.iter().take(400).filter(|c| matches!(c, 0 | 9 | 10 | 13 | 0x20..=0x7E)).count() * 10 >= b.len().min(400) * 9 {
+            out.push(b'\n');
+            out.extend(readable(&b));
         }
     }
-    if all.iter().any(|(n, locked)| *locked && runs_by_name(n)) {
-        signs.push(sign(Weight::Odd, "There is a program in it, locked with a password: no scanner can look at it. Who sends viruses does that"));
-    }
+    out
+}
+/// A program written as text (the first letters of every program, in small ones), a place to put it together and a download that
+/// nobody has asked for.
+fn smuggles(low: &[u8]) -> bool {
+    let prog: &[&[u8]] = words![b"tvqqaamaaaaeaaaa", b"tvpqaaiaaaaeaa8a"];
+    holds(low, prog) > 0 && (find(low, b"new blob(") || find(low, b"mssaveoropenblob")) && (find(low, b".download") || find(low, b"mssaveoropenblob"))
 }
 
 #[cfg(test)]
@@ -525,9 +619,6 @@ mod tests {
         assert_eq!(worst(&seen("a.docm", &zip_of(m, false))), Some(Weight::Note));
         assert_eq!(worst(&seen("a.docx", &zip_of(m, false))), Some(Weight::Bad));
         assert_eq!(seen("a.docx", &zip_of(&m[..1], false)).signs, []);
-        assert!(seen("a.zip", &zip_of(&[("docs/bill.pdf.exe", b"MZ")], false)).signs[0].text.contains("bill.pdf.exe"));
-        assert_eq!(worst(&seen("a.zip", &zip_of(&[("setup.exe", b"MZ")], true))), Some(Weight::Odd));
-        assert_eq!(seen("a.zip", &zip_of(&[("setup.exe", b"MZ")], false)).signs, []);
         assert_eq!(worst(&seen("a.pdf", b"%PDF-1.7 /OpenAction << /S /JavaScript >>")), Some(Weight::Note));
         assert_eq!(seen("a.pdf", b"%PDF-1.7 hello").signs, []);
     }

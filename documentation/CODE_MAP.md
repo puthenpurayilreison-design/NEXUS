@@ -344,12 +344,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault/model.ts` | 202 | What is written on the entry, without the parts nobody types. |
 | `vault/SafeScene.tsx` | 26 | Private Vault › Files, with nothing in it yet: a picture, a page and a folder go into the safe, its door falls shut and the wheel turns. |
 | `vault/Sheets.tsx` | 296 | The key for the day the password is forgotten. |
-| `virus/Detail.tsx` | 86 | Virus Total › one file: what NEXUS saw in it, who else was asked and what they said, and what can be done with it. |
+| `virus/Detail.tsx` | 88 | Virus Total › one file: what NEXUS saw in it, who else was asked and what they said, and what can be done with it. |
+| `virus/InsideCard.tsx` | 46 | Virus Total › what lies in an archive: every file that can run with what was seen in it, and the field for the password of a locked one. |
 | `virus/KeySheet.tsx` | 44 | Virus Total › the key of VirusTotal: where it comes from, and the field for it. |
-| `virus/look.ts` | 81 | Virus Total on the page side: what the engine found (`virus.rs`), asked for while it works, and the files on their way to it. |
+| `virus/look.ts` | 85 | Virus Total on the page side: what the engine found (`virus.rs`), asked for while it works, and the files on their way to it. |
 | `virus/scenes.tsx` | 85 | The drawings of Virus Total. |
 | `virus/threats.ts` | 27 | Virus Total: the twenty kinds of bad things, each with its picture and one sentence that a person understands. |
-| `VirusTotal.tsx` | 204 | Virus Total: files, folders and this computer looked through for viruses, trojans and miners. |
+| `VirusTotal.tsx` | 208 | Virus Total: files, folders and this computer looked through for viruses, trojans and miners. |
 
 ### Page: shared pieces
 
@@ -498,7 +499,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault-door.css` | 83 | The hatch of the vault (modules/vault/Doors.tsx). |
 | `vault-files.css` | 58 | Private Vault › FILES: the cards, the form for a new one, and one thing open. |
 | `vault.css` | 223 | Private Vault |
-| `virus.css` | 125 | Virus Total: the verdict on top, the nine places of a computer, one file and what everybody says about it. |
+| `virus.css` | 136 | Virus Total: the verdict on top, the nine places of a computer, one file and what everybody says about it. |
 | `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
 
 ### Page: texts and data
@@ -778,22 +779,23 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers.rs` | 456 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `units.rs` | 469 | NEXUS AI's units: "converti 100 km/h in m/s", "quanti cm sono 6 ft?", "30 gradi celsius in fahrenheit", in Italian and English. |
 | `unpack/outside.rs` | 398 | What NEXUS does not read itself (RAR, ISO, CAB, archives cut into pieces, kinds nobody meets any more) through a program the computer has: 7-Zip or WinRAR when somebody installed them, else the tar th |
-| `unpack.rs` | 1116 | What is in an archive, and all or some of it taken out: ZIP, 7Z, TAR (also packed with GZ, BZ2 or XZ), one packed file, and with the help of other programs of the computer (`outside`) RAR, ISO, CAB an |
+| `unpack.rs` | 1120 | What is in an archive, and all or some of it taken out: ZIP, 7Z, TAR (also packed with GZ, BZ2 or XZ), one packed file, and with the help of other programs of the computer (`outside`) RAR, ISO, CAB an |
 | `vault/codes.rs` | 416 | Private Vault: the codes with six numbers that change every thirty seconds (2FA, RFC 6238). |
 | `vault/documents.rs` | 1006 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
 | `vault/files.rs` | 681 | Private Vault › FILES: pictures, files and whole folders, each with a title, a name and a description. |
 | `vault/leaks.rs` | 181 | Private Vault: are my passwords in the list of known leaks? |
 | `vault.rs` | 3430 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
-| `virus/cases.rs` | 203 | More than a hundred things that lie in the Downloads of somebody who tries out a lot, each with the answer it must get. |
+| `virus/cases.rs` | 466 | More than a hundred things that lie in the Downloads of somebody who tries out a lot, each with the answer it must get. |
 | `virus/defender.rs` | 96 | Virus Total › Windows Defender, asked to look at one place and to touch nothing (`-DisableRemediation`). |
-| `virus/judge.rs` | 207 | Virus Total › who is believed. |
-| `virus/online.rs` | 218 | Virus Total › who else knows this file. |
+| `virus/inside.rs` | 308 | Virus Total › what lies in an archive. |
+| `virus/judge.rs` | 274 | Virus Total › who is believed. |
+| `virus/online.rs` | 230 | Virus Total › who else knows this file. |
 | `virus/places.rs` | 532 | Virus Total › Check this PC: the places where viruses, trojans and miners settle down. |
-| `virus/signs.rs` | 535 | Virus Total › what a file shows by itself, without running it and without the internet: what it really is, what its name hides, and the words that only a miner, a downloader or a locker has a reason to hold. |
-| `virus/tests.rs` | 179 |  |
+| `virus/signs.rs` | 626 | Virus Total › what a file shows by itself, without running it and without the internet: what it really is, what its name hides, and the words that only a miner, a downloader or a locker has a reason to hold. |
+| `virus/tests.rs` | 182 |  |
 | `virus/threat.rs` | 52 | Virus Total › what kind of thing it is, in the words of the antiviruses. |
 | `virus/trust.rs` | 100 | Virus Total › who signed a program. |
-| `virus.rs` | 716 | Virus Total: is this file, this folder or this computer carrying something bad? |
+| `virus.rs` | 811 | Virus Total: is this file, this folder or this computer carrying something bad? |
 | `vitals/tests.rs` | 51 |  |
 | `vitals.rs` | 268 | PC Analyzer › Health: how worn the drives and the battery are. |
 | `weather.rs` | 263 | The weather of a place you choose, for Home. |
@@ -938,7 +940,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault_files.mjs` | 29 | Private Vault › Files: a picture, a folder and a large file go in with their words, can be seen, changed, brought out the same, and nothing of them lies readable on the disk. |
 | `vault_real.mjs` | 70 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
 | `virus_defender.sh` | 12 | Stands in for MpCmdRun.exe: a file with DEFENDERFIND in it is a find, one with DEFENDERGUESS only a guess ("!ml"), everything else is clean. |
-| `virus.mjs` | 55 | Virus Total: files, a folder and this computer, with a VirusTotal, a CIRCL and a Windows Defender that stand in for the real ones and keep what they were asked. |
+| `virus.mjs` | 65 | Virus Total: files, a folder and this computer, with a VirusTotal, a CIRCL and a Windows Defender that stand in for the real ones and keep what they were asked. |
 | `wallet.mjs` | 55 | Private Vault › DOCUMENTS as a wallet: every kind with its own form, cards that turn over (also pressed fast, interrupted, with the keyboard, in the list), pages, the missing back, the lock in the mid |
 | `walls.mjs` | 68 | Backgrounds (Settings), Living Art as a plain pane, glass that bends, and the player that brings its sound back. |
 | `widgets.mjs` | 140 | Home: its pages and widgets. |
@@ -1310,4 +1312,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-791 files, 226,134 lines. Made from the code of version 1.0.0.82.
+793 files, 227,054 lines. Made from the code of version 1.0.0.83.

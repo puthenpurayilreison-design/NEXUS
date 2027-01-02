@@ -130,7 +130,11 @@ impl<R: Read> Read for Seen<R> {
 }
 
 /// What lies inside a packed stream, unpacked while it is read.
-fn opened(path: &Path, kind: Kind, at: Option<Arc<AtomicU64>>) -> std::io::Result<Box<dyn Read>> {
+/// A ZIP lies behind something else, as in an installer that takes itself apart. Found by its end, where its list is.
+pub fn carries(path: &Path) -> bool {
+    File::open(path).ok().and_then(|f| zip::ZipArchive::new(BufReader::new(f)).ok()).is_some_and(|z| !z.is_empty())
+}
+pub fn opened(path: &Path, kind: Kind, at: Option<Arc<AtomicU64>>) -> std::io::Result<Box<dyn Read>> {
     let f = Seen { inner: File::open(path)?, at: at.unwrap_or_default() };
     let r = BufReader::with_capacity(256 * 1024, f);
     Ok(match kind {
@@ -366,13 +370,13 @@ pub fn stem(name: &str) -> String {
     if s.trim().is_empty() { "archive".into() } else { s.into() }
 }
 
-fn seven_open(path: &Path, password: &str) -> NexusResult<seven::ArchiveReader<File>> {
+pub fn seven_open(path: &Path, password: &str) -> NexusResult<seven::ArchiveReader<File>> {
     let word = if password.is_empty() { seven::Password::empty() } else { seven::Password::from(password) };
     let mut z = seven::ArchiveReader::open(path, word).map_err(|e| seven_said(&e, password))?;
     z.set_thread_count(threads() as u32);
     Ok(z)
 }
-fn seven_said(e: &seven::Error, password: &str) -> NexusError {
+pub fn seven_said(e: &seven::Error, password: &str) -> NexusError {
     match e {
         seven::Error::PasswordRequired => no(LOCKED),
         seven::Error::MaybeBadPassword(_) => no(if password.is_empty() { LOCKED } else { WRONG }),

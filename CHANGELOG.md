@@ -4,7 +4,21 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.82 (attuale)
+## 1.0.0.83 (attuale)
+
+Virus Total non scrive più «Safe» su un file che qualcuno segnala, e guarda dentro gli archivi.
+
+### Virus Total
+
+- **Corretto un «Safe» sbagliato:** uno zip segnalato da 8 antivirus su 66, di sette case diverse, risultava sicuro. NEXUS contava solo 14 case e ignorava le altre. Ora contano tutte, ognuna con il suo peso, e quel file è rosso.
+- **«Safe» solo senza dubbi:** basta un antivirus contrario, un file nuovissimo o qualcosa che non si riesce a leggere, e «Safe» non c'è più. Tra sicuro e pericoloso c'è **Not sure yet**: nessun allarme, ma meglio lasciarlo chiuso.
+- **Guarda dentro gli archivi:** ZIP, 7Z, TAR, GZ e, con Windows 11, 7-Zip o WinRAR, anche RAR, ISO e CAB. Anche un archivio dentro un archivio. Ogni file viene letto uno per uno senza avviarlo, e i programmi dentro hanno una loro domanda a VirusTotal.
+- **Archivi con password:** nessuno può guardarci dentro, quindi NEXUS non dice che sono puliti. Scrivi la password e ci guarda lui; non la tiene.
+- **«Look again»:** se l'ultimo controllo di VirusTotal è vecchio, NEXUS lo dice e con un clic gli fa riguardare il file con quello che sanno oggi.
+- **Trucchi riconosciuti:** programmi gonfiati per superare i limiti degli antivirus, comandi scritti in codice o a pezzi, programmi nascosti in una pagina web o in uno script.
+- **Un file di cui ti fidi** resta fidato anche quando l'unico a segnalarlo è VirusTotal.
+
+## 1.0.0.82
 
 Una sezione nuova contro i virus, file e cartelle nel Vault, e Living Art che torna dritto.
 

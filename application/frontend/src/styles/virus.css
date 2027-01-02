@@ -43,7 +43,7 @@
 .vx-signs li, .vx-calm, .vx-hint { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; font-size: var(--t-4); line-height: 1.45; }
 :is(.vx-signs, .vx-calm, .vx-hint) svg { margin-top: 3px; color: var(--text-muted); }
 .vx-signs li[data-weight='bad'] svg { color: var(--vx-danger); } .vx-signs li[data-weight='odd'] svg { color: #4a92c9; } .vx-signs li[data-weight='note'] { color: var(--text-secondary); }
-.vx-calm, .vx-hint { color: var(--text-secondary); } .vx-calm svg { color: var(--vx-quiet); }
+.vx-calm, .vx-hint { color: var(--text-secondary); } .vx-calm svg { color: var(--vx-quiet); } .vx-calm[data-open] svg { color: var(--vx-watch); }
 .vx-who > li:not(.vx-names) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
 .vx-who > li + li:not(.vx-names) { border-top: 1px solid var(--border-subtle); }
 .vx-who > li > svg { color: var(--text-muted); }
@@ -52,7 +52,18 @@
 .vx-who > li > div > b { display: block; font-size: var(--t-4); font-weight: 600; }
 .vx-who > li > div > span { font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
 .vx-bar { display: block; height: 5px; margin-top: 7px; border-radius: 3px; overflow: hidden; background: var(--nx-track); }
-.vx-bar em { display: block; height: 100%; border-radius: inherit; background: var(--vx-danger); } .vx-bar em[data-calm] { background: var(--vx-quiet); }
+.vx-bar em { display: block; height: 100%; border-radius: inherit; background: var(--vx-danger); } .vx-bar em[data-soft] { background: var(--vx-watch); }
+.vx-ends { display: flex; align-items: center; gap: 8px; }
+/* What lies in an archive: one line for each, the worst first. */
+.vx-in { display: grid; }
+.vx-in li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 9px 0; }
+.vx-in li + li { border-top: 1px solid var(--border-subtle); }
+.vx-in svg { margin-top: 2px; color: var(--text-muted); } .vx-in li[data-tone='bad'] svg { color: var(--vx-danger); } .vx-in li[data-tone='odd'] svg { color: var(--vx-watch); } .vx-in li[data-tone='good'] svg { color: var(--vx-quiet); }
+.vx-in b { display: block; font-size: var(--t-4); font-weight: 500; overflow-wrap: anywhere; } .vx-in small { display: block; font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
+:is(.vx-lock, .vx-key) label { display: grid; gap: 6px; font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }
+:is(.vx-lock, .vx-key) input { width: 100%; min-width: 0; height: 40px; padding: 0 13px; border-radius: var(--r-sm); font-size: var(--t-4); color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--glass-border-strong); outline: none; }
+:is(.vx-lock, .vx-key) input:focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
+.vx-lock { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-top: 12px; max-width: 460px; } .vx-lock p { grid-column: 1 / -1; }
 .vx-names { padding: 2px 0 6px 30px; }
 .vx-names ul { display: grid; gap: 5px; }
 .vx-names ul li { display: grid; grid-template-columns: minmax(90px, 30%) minmax(0, 1fr); gap: 12px; font-size: var(--t-3); }

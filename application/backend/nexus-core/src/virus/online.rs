@@ -27,6 +27,8 @@ pub struct Opinion {
     pub known_as: String,
     /// Seconds since 1970.
     pub at: Option<i64>,
+    /// They looked in the first days it was seen anywhere: many learn a new one later.
+    pub fresh: bool,
     pub why: String,
     pub link: String,
 }
@@ -133,12 +135,22 @@ impl Online {
             Err(o) => return o,
         };
         let a = &v["data"]["attributes"];
+        let at = a["last_analysis_date"].as_i64();
         Opinion {
+            fresh: matches!((at, a["first_submission_date"].as_i64()), (Some(at), Some(first)) if at - first < 2 * 86_400),
             known_as: a["meaningful_name"].as_str().unwrap_or("").chars().take(160).collect(),
-            at: a["last_analysis_date"].as_i64(),
+            at,
             link: page(sha256),
             ..counted(&a["last_analysis_stats"], &a["last_analysis_results"])
         }
+    }
+
+    /// They have the file already and look at it once more, with what they know today. Nothing leaves this computer.
+    pub async fn again(&self, key: &str, sha256: &str) -> Result<String, Opinion> {
+        self.turn().await;
+        let r = self.http.post(format!("{}/files/{sha256}/analyse", vt())).header("x-apikey", key).timeout(Duration::from_secs(25)).send().await.map_err(|e| said(format!("VirusTotal could not be asked: {}", crate::error::net(&e)), "failed"))?;
+        let v = Self::answer(r).await?;
+        v["data"]["id"].as_str().map(str::to_owned).ok_or_else(|| said("VirusTotal did not say where the answer will be", "failed"))
     }
 
     /// Asks for a file nobody has: only whether the key is good.

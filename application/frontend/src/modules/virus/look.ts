@@ -8,11 +8,14 @@ import type { Threat } from './threats';
 export type Level = 'quiet' | 'unread' | 'watch' | 'danger';
 export interface Sign { weight: 'note' | 'odd' | 'bad'; text: string }
 export type Seal = { state: 'good' | 'stranger'; by: string } | { state: 'broken' | 'none' };
-export interface Opinion { state: 'known' | 'unknown' | 'busy' | 'key' | 'failed' | 'waiting'; bad: number; odd: number; of: number; names: [string, string][]; known_as: string; at: number | null; why: string; link: string }
+export interface Opinion { state: 'known' | 'unknown' | 'busy' | 'key' | 'failed' | 'waiting'; bad: number; odd: number; of: number; names: [string, string][]; known_as: string; at: number | null; fresh: boolean; why: string; link: string }
+/** One file in an archive: what can run, or is strange. */
+export interface Thing { name: string; size: number; kind: string; sha256: string; signs: Sign[]; listed: Listed | null; virustotal: Opinion | null }
+export interface Inside { looked: number; whole: boolean; locked: boolean; why: string; things: Thing[] }
 export interface Listed { state: 'known' | 'bad' | 'unknown' | 'failed'; name: string; from: string; trust: number | null }
 export interface Row {
   id: number; name: string; path: string; place: string; line: string; size: number; kind: string; sha256: string; level: Level; why: string; threat: Threat | null; safe: boolean; trusted: boolean; signs: Sign[]; seal: Seal | null;
-  defender: string | null; listed: Listed | null; virustotal: Opinion | null; sent: number | null; copy: boolean; binned: boolean; wrong: string;
+  defender: string | null; listed: Listed | null; virustotal: Opinion | null; inside: Inside | null; sent: number | null; copy: boolean; binned: boolean; wrong: string;
 }
 export interface Place { id: string; state: 'waiting' | 'looking' | 'done' | 'closed' | 'none'; looked: number; odd: number; why: string }
 export interface Job {
@@ -75,6 +78,7 @@ export const WORDS: Record<Level, { short: string; title: string }> = {
   unread: { short: 'Not read', title: 'NEXUS could not read it' },
   quiet: { short: 'Looks safe', title: 'Looks safe' },
 };
-/** "Safe" only where somebody vouches for it: a seal, seventy antiviruses, you, or a file that cannot do anything by itself. */
+/** "Safe" only where somebody vouches for it: a seal, seventy antiviruses that all found nothing, you, or a file that cannot do anything by itself. */
+export const hitsOf = (v: Opinion | null): number => (v?.state === 'known' ? v.bad + v.odd : 0);
 export const wordOf = (r: Row): string => (r.binned ? 'In the Recycle Bin' : r.trusted ? 'Trusted by you' : r.safe ? 'Safe' : r.level === 'watch' && r.threat ? 'Unwanted' : WORDS[r.level].short);
 export const titleOf = (r: Row): string => (r.binned ? 'In the Recycle Bin' : r.trusted ? 'You trust it' : r.safe ? 'Safe' : r.level === 'watch' && r.threat ? 'Not a virus, but unwanted' : WORDS[r.level].title);

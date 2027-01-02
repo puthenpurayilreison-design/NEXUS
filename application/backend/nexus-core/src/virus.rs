@@ -3,10 +3,11 @@
 //! what Windows Defender says (`virus/defender.rs`), and who else knows its fingerprint (`virus/online.rs`). The file itself leaves
 //! this computer only after a yes for that one file. `virus/places.rs` knows where such things hide on a computer.
 //!
-//! NEXUS never says that a file is safe, only that nothing was found, and by whom. It takes nothing away by itself: the Recycle Bin is
+//! NEXUS says "safe" only where somebody vouches for a file, otherwise that nothing was found, and by whom. It takes nothing away by itself: the Recycle Bin is
 //! asked for by hand, file by file.
 
 mod defender;
+mod inside;
 mod judge;
 mod online;
 mod places;
@@ -19,6 +20,7 @@ use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
 use crate::tempmail::keyring::CredentialVault;
 use defender::Said;
+use inside::Inside;
 use online::{Listed, Online, Opinion};
 use places::{PLACES, Place, Seen, Spot};
 use serde::Serialize;
@@ -43,6 +45,8 @@ const MOST_LISTED: usize = 60;
 const MOST_ASKED: usize = 4;
 /// And as often as this for what has something to clear up.
 const MOST_CLEARED: usize = 20;
+/// Programs inside archives that are asked about by themselves.
+const MOST_INNER: usize = 4;
 const TRUSTED: &str = "virus_trusted.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -75,6 +79,8 @@ pub struct Row {
     pub defender: Option<String>,
     pub listed: Option<Listed>,
     pub virustotal: Option<Opinion>,
+    /// What lies in it, for an archive.
+    pub inside: Option<Inside>,
     /// How much of it has gone to VirusTotal.
     pub sent: Option<u64>,
     /// A copy the page brought: the file of the user is somewhere else.
@@ -173,6 +179,14 @@ fn read(mut r: Row, path: Option<&Path>, many: bool) -> Row {
         r.acts = l.kind.acts();
         r.kind = l.label.into();
         r.signs.extend(l.signs);
+        // A program can carry an archive behind it and take it apart by itself.
+        let carries = l.kind == Kind::Program && !many && crate::unpack::carries(path);
+        if (l.kind == Kind::Archive || carries) && let Ok((mut i, more)) = inside::open(path, &r.name, many, "") {
+            // Apps and packages run as they are, whatever lies in them.
+            i.runs |= ["jar", "apk", "xpi", "crx", "deb", "rpm", "pkg", "dmg"].contains(&signs::ext(&r.name).as_str());
+            r.signs.extend(more);
+            r.inside = Some(i).filter(|i| !carries || i.looked > 0);
+        }
         if l.kind == Kind::Program || l.kind == Kind::Installer || signs::ext(&r.name) == "ps1" {
             r.seal = trust::seal(path);
         }
@@ -216,7 +230,7 @@ fn weigh(r: &mut Row) {
 fn blank(name: String, path: &Path, place: &str) -> Row {
     Row {
         id: 0, name, path: if path.as_os_str().is_empty() { String::new() } else { crate::given::plain(path) }, place: place.into(), line: String::new(), size: 0, kind: String::new(), sha256: String::new(), level: Level::Quiet, why: String::new(), threat: None, safe: false, trusted: false, signs: vec![], seal: None,
-        defender: None, listed: None, virustotal: None, sent: None, copy: false, binned: false, wrong: String::new(), acts: false,
+        defender: None, listed: None, virustotal: None, inside: None, sent: None, copy: false, binned: false, wrong: String::new(), acts: false,
     }
 }
 
@@ -329,7 +343,7 @@ impl Virus {
     }
 
     fn add(&self, n: u64, mut r: Row, show: bool) {
-        if r.signs.iter().any(|s| s.weight > Weight::Note) && !r.sha256.is_empty() && self.trusted().contains(&r.sha256) {
+        if r.acts && !r.sha256.is_empty() && self.trusted().contains(&r.sha256) {
             r.trusted = true;
             weighed(&mut r);
         }
@@ -424,6 +438,10 @@ impl Virus {
                         let known = self.with(n, |j| j.rows.iter().find(|r| r.path.eq_ignore_ascii_case(&file)).map(|r| r.id)).flatten();
                         if let Some(id) = known {
                             self.row(id, |r| r.defender = Some(name));
+                            // With a fingerprint it can be asked about, and trusted.
+                            if let Ok(r) = self.printed(id).await && self.trusted().contains(&r.sha256) {
+                                self.row(id, |r| r.trusted = true);
+                            }
                         } else {
                             let p = PathBuf::from(&file);
                             let mut r = blank(p.file_name().map_or_else(|| file.clone(), |f| f.to_string_lossy().into_owned()), &p, "");
@@ -474,7 +492,32 @@ impl Virus {
             let o = self.online.virustotal(&key, sha).await;
             let over = matches!(o.state.as_str(), "busy" | "key" | "failed");
             self.row(*id, |r| r.virustotal = Some(o));
-            if over { break; }
+            if over { return; }
+        }
+        self.ask_inside(n, &key).await;
+    }
+    /// Seventy antiviruses know an archive seldom, and what is in it often.
+    async fn ask_inside(&self, n: u64, key: &str) {
+        let Some(ask) = self.with(n, |j| {
+            let mut all: Vec<(Weight, u64, String)> = j.rows.iter().filter(|r| r.level < Level::Danger && !r.trusted).flat_map(|r| r.inside.iter().flat_map(|i| &i.things).filter(|t| !t.sha256.is_empty() && t.virustotal.is_none()).filter_map(|t| {
+                let worst = t.signs.iter().map(|s| s.weight).max().unwrap_or(Weight::Note);
+                (t.program || worst > Weight::Note).then(|| (worst, r.id, t.sha256.clone()))
+            })).collect();
+            all.sort_by(|a, b| b.0.cmp(&a.0));
+            let mut had = std::collections::HashSet::new();
+            all.retain(|x| had.insert(x.2.clone()));
+            all.truncate(MOST_INNER);
+            (j.stage, j.done, j.of) = ("Asking VirusTotal about what is inside".into(), 0, all.len());
+            all
+        }) else { return };
+        for (i, (_, id, sha)) in ask.iter().enumerate() {
+            if self.with(n, |j| j.done = i).is_none() {
+                return;
+            }
+            let o = self.online.virustotal(key, sha).await;
+            let over = matches!(o.state.as_str(), "busy" | "key" | "failed");
+            self.row(*id, |r| for t in r.inside.iter_mut().flat_map(|i| &mut i.things).filter(|t| t.sha256 == *sha) { t.virustotal = Some(o.clone()); });
+            if over { return; }
         }
     }
 
@@ -626,20 +669,70 @@ impl Virus {
                 let (him, size) = (me.clone(), r.size);
                 match me.online.send(&key, &path, &r.name, move |n| { him.row(id, |r| r.sent = Some(n.min(size))); }).await {
                     Err(o) => o,
-                    Ok(a) => {
-                        let mut out = None;
-                        // A queue: minutes as a rule, and then NEXUS stops asking.
-                        for _ in 0..80 {
-                            if !me.row(id, |_| ()) { return; }
-                            out = me.online.finished(&key, &a, &r.sha256).await;
-                            if out.is_some() { break; }
-                        }
-                        out.unwrap_or_else(|| Opinion { state: "failed".into(), why: "VirusTotal is still looking. Ask it again later".into(), ..Opinion::default() })
-                    }
+                    // Nobody had it before: who has learnt nothing about it yet says nothing.
+                    Ok(a) => match me.look_ended(id, &key, &a, &r.sha256).await { Some(o) => Opinion { fresh: true, ..o }, None => return },
                 }
             };
             me.row(id, |r| { r.virustotal = Some(o); r.sent = None; });
         });
+        Ok(self.now())
+    }
+
+    /// A queue: minutes as a rule, and then NEXUS stops asking. Nothing when the row has gone.
+    async fn look_ended(&self, id: u64, key: &str, look: &str, sha: &str) -> Option<Opinion> {
+        for _ in 0..80 {
+            if !self.row(id, |_| ()) { return None; }
+            if let Some(o) = self.online.finished(key, look, sha).await { return Some(o); }
+        }
+        Some(Opinion { state: "failed".into(), why: "VirusTotal is still looking. Ask it again later".into(), ..Opinion::default() })
+    }
+
+    /// VirusTotal looks once more at a file it has, with what the antiviruses know today.
+    pub async fn again(&self, id: u64) -> NexusResult<Job> {
+        let key = self.key().ok_or_else(|| invalid("VirusTotal wants a key. It is free: add it with the button at the top."))?;
+        let r = self.printed(id).await?;
+        let Some(old) = r.virustotal.clone().filter(|v| v.state == "known") else { return Err(invalid("VirusTotal does not have this file yet.")) };
+        self.row(id, |r| r.virustotal = Some(Opinion { state: "waiting".into(), ..old.clone() }));
+        let me = self.clone();
+        tokio::spawn(async move {
+            let o = match me.online.again(&key, &r.sha256).await {
+                Ok(a) => match me.look_ended(id, &key, &a, &r.sha256).await { Some(o) => o, None => return },
+                Err(o) => o,
+            };
+            // What was known stays when the new look did not come about.
+            me.row(id, |r| r.virustotal = Some(if o.state == "known" { Opinion { known_as: old.known_as.clone(), ..o } } else { Opinion { why: o.why, ..old } }));
+        });
+        Ok(self.now())
+    }
+
+    /// Looks into a locked archive. The password is used for this and kept nowhere.
+    pub async fn unlock(&self, id: u64, password: String) -> NexusResult<Job> {
+        let r = self.of(id)?;
+        if !r.inside.as_ref().is_some_and(|i| i.locked) {
+            return Err(invalid("This one is not locked."));
+        }
+        if password.is_empty() {
+            return Err(invalid("Write the password first."));
+        }
+        let (path, name) = (PathBuf::from(&r.path), r.name.clone());
+        let got = tokio::task::spawn_blocking(move || inside::open(&path, &name, false, &password)).await.map_err(|e| NexusError::Internal(e.to_string()))?;
+        let Ok((i, more)) = got else { return Err(invalid("This password does not open it.")) };
+        self.row(id, |r| {
+            r.signs.retain(|s| !s.hides && !s.text.starts_with("Inside, "));
+            r.signs.extend(more);
+            r.signs.sort_by(|a, b| b.weight.cmp(&a.weight));
+            r.inside = Some(i);
+        });
+        // What came to light is asked about, while the page is already told.
+        if let (Some(key), true) = (self.key(), self.now().online) {
+            let (me, found) = (self.clone(), self.of(id)?);
+            tokio::spawn(async move {
+                for t in found.inside.iter().flat_map(|i| &i.things).filter(|t| t.program).take(MOST_INNER) {
+                    let o = me.online.virustotal(&key, &t.sha256).await;
+                    if !me.row(id, |r| for x in r.inside.iter_mut().flat_map(|i| &mut i.things).filter(|x| x.sha256 == t.sha256) { x.virustotal = Some(o.clone()); }) { return; }
+                }
+            });
+        }
         Ok(self.now())
     }
 
@@ -684,6 +777,8 @@ impl Virus {
             "virus_clear" => serde_json::to_value(self.clear())?,
             "virus_sweep" => serde_json::to_value(self.sweep(args["online"].as_bool() == Some(true))?)?,
             "virus_ask" => serde_json::to_value(self.ask(id()?).await?)?,
+            "virus_again" => serde_json::to_value(self.again(id()?).await?)?,
+            "virus_unlock" => serde_json::to_value(self.unlock(id()?, args["password"].as_str().unwrap_or("").to_string()).await?)?,
             "virus_trust" => serde_json::to_value(self.trust(id()?, args["on"].as_bool() == Some(true)).await?)?,
             "virus_send" => serde_json::to_value(self.send(id()?, yes).await?)?,
             "virus_bin" => {

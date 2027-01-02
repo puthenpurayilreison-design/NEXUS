@@ -7,9 +7,13 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno. La 1.0.0.82 (Claude) è uscita il 2 gennaio 2027. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
+- **Adesso:** nessuno. La 1.0.0.83 (Claude) è uscita il 2 gennaio 2027. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
 
 ## Dove siamo
+
+- **1.0.0.83 (Claude), branch `claude-1.0.0.83`, parte dalla 1.0.0.82.** Richiesta di Reison (2 gennaio): uno zip segnalato da 8 antivirus su 66 era «Safe»; correggere, andare oltre e provare anche l'improbabile.
+  - **Regola nata da qui:** un falso «Safe» è peggio di un falso allarme. «Safe» mai accanto a una voce contraria; in mezzo c'è `Word::Some` («Not sure yet»). Solo chi non ha trovato niente scagiona, mai chi ha trovato poco. Chi nasconde (`Sign.hides`: password, file gonfiato) non è mai pulito.
+  - `virus/inside.rs` legge gli archivi, anche uno dentro l'altro, con limiti di tempo e di byte; RAR, ISO e CAB passano da `unpack::take` in una cartella temporanea. `unwrapped` in `signs.rs` scioglie i comandi in codice.
 
 - **1.0.0.82 (Claude), branch `claude-1.0.0.82`, parte dalla 1.0.0.81.** Richieste di Reison (1 gennaio): Virus Total in versione NEXUS, immagini/file/cartelle nel Vault, Living Art storto dopo la chiusura, chiave 2FA rifiutata (erano codici di recupero). Niente di speciale per i cookies: l'ha tolto lui.
   - **Virus Total, regola di Reison: mai un falso allarme.** Chi decide è `virus/judge.rs`: rosso solo se riconosciuto da più case diverse, da Defender con un nome vero, o se non può essere altro. Due stranezze insieme sono una domanda, non un allarme. «Safe» solo se qualcuno garantisce (`safe`). Ogni cambio passa da `virus/cases.rs` (111 casi) e da `no_false_alarm` (su Windows vero, in `windows.yml`: 12.490 file, 0 falsi allarmi, 0 dubbi). Le parole cercate stanno nel programma girate di un numero (`words!` in `virus/signs.rs`), altrimenti un antivirus prenderebbe NEXUS per un virus. Il 2 di `MpCmdRun` vale solo se dà un nome. Il file va a VirusTotal solo con `virus_send` e un sì.

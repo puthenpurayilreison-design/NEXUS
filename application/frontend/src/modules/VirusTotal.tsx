@@ -16,7 +16,7 @@ import { said, type Notify } from './files/JobList';
 import { Detail, FACE } from './virus/Detail';
 import { KeySheet } from './virus/KeySheet';
 import { Ending, FindScene, PcScene, Radar } from './virus/scenes';
-import { bring, many, tell, useJob, wordOf, type Job, type Place, type Row, type Way } from './virus/look';
+import { bring, hitsOf, many, tell, useJob, wordOf, type Job, type Place, type Row, type Way } from './virus/look';
 
 const PLACE: Record<string, { label: string; text: string; icon: LucideIcon }> = {
   running: { label: 'Running now', text: 'And who works the processor and the graphics card', icon: Activity },
@@ -47,12 +47,14 @@ const Tile: React.FC<{ p: Place }> = ({ p }) => {
 /** One sentence for everything, and never more than is known. */
 const verdict = (j: Job): { level: Row['level']; safe: boolean; title: string; text: string } => {
   const live = j.rows.filter((r) => !r.binned), bad = live.filter((r) => r.level === 'danger').length, open = live.filter((r) => r.level === 'watch' && !r.threat).length, extra = live.filter((r) => r.level === 'watch' && r.threat).length, shut = live.filter((r) => r.level === 'unread').length;
-  const rest = [extra && `${many(extra, 'unwanted program')}, no virus.`, open && `${open === 1 ? 'One is' : `${open} are`} not known to anybody yet: no alarm, ask VirusTotal to be sure.`, shut && `${open || extra ? 'And ' : ''}${many(shut, 'file')} could not be read.`].filter(Boolean).join(' ');
+  const rest = [extra && `${many(extra, 'unwanted program')}, no virus.`, open && `${open === 1 ? 'One is' : `${open} are`} not certain: no alarm, but leave ${open === 1 ? 'it' : 'them'} closed until you know more.`, shut && `${open || extra ? 'And ' : ''}${many(shut, 'file')} could not be read.`].filter(Boolean).join(' ');
   if (bad) return { level: 'danger', safe: false, title: bad === 1 ? 'One is dangerous' : `${bad} are dangerous`, text: `Do not open ${bad === 1 ? 'it' : 'them'}. ${rest}`.trim() };
   if (!j.looked && !live.length) return { level: 'unread', safe: false, title: 'There was nothing to look at', text: 'The folder is empty.' };
   if (live.length && shut === live.length && j.what === 'files') return { level: 'unread', safe: false, title: 'It could not be read', text: 'Another program holds it, or an antivirus has taken it away.' };
+  // One file that nobody is sure about gets no green shield.
+  if (j.what === 'files' && (open || extra)) return { level: 'watch', safe: false, title: live.length === 1 ? (open ? 'Not sure yet' : 'Not a virus, but unwanted') : open ? 'Nothing dangerous, but not all is certain' : 'Nothing dangerous', text: live.length === 1 ? (open ? 'No alarm, but leave it closed until you know more.' : 'Many antiviruses do not want it. Keep it only if you know what it is.') : rest };
   const safe = j.what === 'files' && live.length === j.looked && live.every((r) => r.safe);
-  return { level: 'quiet', safe, title: j.what === 'pc' ? 'Nothing dangerous on this PC' : safe ? (j.looked === 1 ? 'Safe' : `All ${j.looked.toLocaleString('en-GB')} are safe`) : extra || open ? 'Nothing dangerous' : j.looked === 1 ? 'Looks safe' : `${many(j.looked, 'file')}, and they look safe`, text: rest || (safe ? 'There is somebody who vouches for it, or it cannot do anything by itself.' : 'Nobody who was asked found anything.') };
+  return { level: 'quiet', safe, title: j.what === 'pc' ? 'Nothing dangerous on this PC' : safe ? (j.looked === 1 ? 'Safe' : `All ${j.looked.toLocaleString('en-GB')} are safe`) : j.looked === 1 ? 'Looks safe' : `${many(j.looked, 'file')}, and they look safe`, text: rest || (safe ? 'There is somebody who vouches for it, or it cannot do anything by itself.' : live.some((r) => hitsOf(r.virustotal) > 0) ? 'A few antiviruses speak against it, and they only guess. That is a false alarm as a rule, not always.' : 'Nobody who was asked found anything, and nobody vouches for it either.') };
 };
 
 const List: React.FC<{ rows: Row[]; chosen: number | null; onChoose: (id: number) => void; rest: number }> = ({ rows, chosen, onChoose, rest }) => (
@@ -179,6 +181,8 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
           <div className="xb-view">
             <Detail key={row.id} r={row} job={mine} keyThere={there} busy={asking} onKey={() => setKeyOpen(true)}
               onAsk={() => { setAsking(true); void act('virus_ask', { id: row.id }, 'VirusTotal could not be asked.').finally(() => setAsking(false)); }}
+              onAgain={() => void act('virus_again', { id: row.id }, 'VirusTotal could not be asked.')}
+              onUnlock={async (password) => { try { await tell('virus_unlock', { id: row.id, password }); return ''; } catch (e) { return said(e, 'It could not be opened.'); } }}
               onSend={() => setAsk({ what: 'send', r: row })} onBin={() => setAsk({ what: 'bin', r: row })} onTrust={(on) => (on && row.level === 'danger' ? setAsk({ what: 'trust', r: row }) : void act('virus_trust', { id: row.id, on }, 'It could not be written down.'))}
               onShow={() => void nexusRpc('virus_show', { id: row.id }).catch((e) => wrong(e, 'The folder could not be opened.'))}
               onCopy={() => void copyTextToClipboard(row.sha256).then((ok) => notify(ok ? 'Fingerprint copied' : 'It could not be copied', ok ? 'success' : 'error'))} />
