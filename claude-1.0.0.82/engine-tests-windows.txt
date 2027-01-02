@@ -1,0 +1,32 @@
+D:\a\_temp/nexus-core-tests.txt:error: test failed, to rerun pass `-p nexus-core --lib`
+failures:
+
+---- virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told stdout ----
+
+thread 'virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told' (4524) panicked at nexus-core\src\virus\tests.rs:112:73:
+called `Result::unwrap()` on an `Err` value: Validation("VirusTotal does not accept this key. Copy it again from your profile.")
+
+
+failures:
+    virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told
+
+test result: FAILED. 646 passed; 1 failed; 14 ignored; 0 measured; 0 filtered out; finished in 109.07s
+
+error: test failed, to rerun pass `-p nexus-core --lib`
+---- virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told stdout ----
+
+thread 'virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told' (4524) panicked at nexus-core\src\virus\tests.rs:112:73:
+called `Result::unwrap()` on an `Err` value: Validation("VirusTotal does not accept this key. Copy it again from your profile.")
+
+
+failures:
+    virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told
+
+test virus::tests::others_are_asked_with_the_fingerprint_alone_and_the_file_goes_only_when_told ... FAILED
+test result: FAILED. 646 passed; 1 failed; 14 ignored; 0 measured; 0 filtered out; finished in 109.07s
+error: test failed, to rerun pass `-p nexus-core --lib`
+
+test result: FAILED. 646 passed; 1 failed; 14 ignored; 0 measured; 0 filtered out; finished in 109.07s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.81s
+
+Process completed with exit code 101.
