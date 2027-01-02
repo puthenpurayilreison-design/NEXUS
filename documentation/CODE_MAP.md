@@ -198,7 +198,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/RecentShelf.tsx` | 133 | The last finished files, with a picture where there is one. |
 | `home/Sheet.tsx` | 71 | A panel at the side of Home: what is changed in it is seen at once on the page behind, which goes on working. |
 | `home/store.ts` | 184 | Home as it is now, for whoever draws a part of it. |
-| `home/tidy.ts` | 147 | The button that puts Home in order. |
+| `home/tidy.ts` | 165 | The button that puts Home in order. |
 | `home/tools.ts` | 42 | Every tool as it is called on Home, in the groups of the dock. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
 | `HomeDashboard.tsx` | 338 | What the blocks can do. |
@@ -925,7 +925,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `study.mjs` | 53 | NEXUS AI › Study with a pretend teacher (mock_teacher.mjs) and without any: notes, a photo and a list of questions become a set, one question at a time, "non so" explained, the day it comes back, card |
 | `switch.mjs` | 28 | How smooth it is to go from one tool to the next with the sidebar: the longest pause between two pictures and the work that blocked the page, in the second after the click. |
 | `table.mjs` | 208 | NEXUS Security: Metadata, Clean, Extract and AI check, with files whose data are known (files.mjs) and stand-ins for the web and for OpenStreetMap (mock_map.mjs). |
-| `tidy.mjs` | 45 | The button that puts Home in order (modules/home/tidy.ts), without a browser: many made-up Homes, and for each of the four ways nothing may lie on anything, nothing outside, nothing lost, and always the same answer. |
+| `tidy.mjs` | 50 | The button that puts Home in order (modules/home/tidy.ts), without a browser: many made-up Homes, and for each of the four ways nothing may lie on anything, nothing outside, nothing lost, and always the same answer. |
 | `together.mjs` | 20 | The computer and a phone have NEXUS open at the same time: what one changes stays, whatever the other does afterwards. |
 | `tool3d.mjs` | 18 | Pictures of the 3D scenes of the tools, step by step: node qa/tool3d.mjs press WxH '[[data, seconds], ...]' [background] Needs vite on 5199, like world.mjs. |
 | `transfers.mjs` | 96 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
@@ -1310,4 +1310,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-791 files, 226,111 lines. Made from the code of version 1.0.0.82.
+791 files, 226,134 lines. Made from the code of version 1.0.0.82.

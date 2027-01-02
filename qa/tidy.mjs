@@ -32,6 +32,11 @@ for (const names of [['next', 'ring', 'list', 'art', 'telemetry', 'downloads', '
   const out = tidy(names.map(piece)); ok(empty(out) < 0.02, `${names.length} real ones: ${(empty(out) * 100).toFixed(1)}% empty`);
   ok(Math.min(...out.filter((b) => ['next', 'telemetry', 'art', 'weather', 'clock'].includes(b.id)).map((b) => b.y)) === 0, 'what matters most is at the top');
 }
+// The everyday page on other computers: the blocks of NEXUS are as high as what is in them, and with some heights a way left a hole (until 1.0.0.81).
+for (const way of ['best', 'used', 'small', 'topic']) for (let t = 16; t < 30; t += 1) for (const d of [5, 7, 9]) for (const v of [4, 6, 8]) for (const q of [5, 7, 9]) {
+  const P = (id, widths, like, high, give, weight, topic) => ({ id, widths, like, high: typeof high === 'number' ? () => high : high, give, weight, used: 0, topic }), out = tidy([P('art', [4], 4, 20, 16, 88, 1), P('telemetry', [6, 7, 8, 9, 10, 12], 8, (w) => (w < 8 ? t + 2 : t), 10, 86, 2), P('next', [2, 3, 4, 5, 6], 4, 8, 6, 80, 0), P('weather', [2, 3, 4, 5, 6], 4, 8, 6, 70, 0), P('clock', [2, 3, 4], 2, 8, 4, 62, 0), P('focus', [2, 3, 4], 2, 8, 4, 54, 0), P('downloads', [4, 5, 6, 8, 12], 6, d, 6, 57, 4), P('vault', [3, 4, 5, 6, 8, 12], 6, v, 5, 34, 3), P('quick', [6, 8, 10, 12], 12, (w) => (w < 8 ? q + 6 : w < 12 ? q + 4 : q), 2, 48, 3), P('recent', [4, 6, 8, 12], 12, 9, 3, 45, 4)], way);
+  ok(empty(out) < 0.06, `everyday, ${way}, heights ${t} ${d} ${v} ${q}: ${(empty(out) * 100).toFixed(1)}% empty`);
+}
 ok(tidy([]).length === 0, 'an empty Home stays empty');
 // The hand: whatever is moved where, nothing ends on anything else.
 for (let k = 0; k < 400; k += 1) {

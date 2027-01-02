@@ -13,6 +13,7 @@ Kept from version to version: what was found, how sure we are, what is still ope
 | Living Art stays tilted after the whole window is closed: the mouse over the whole window leaned the small pane | VERIFIED, reproduced on 1.0.0.81 (-1.147, 0.866), flat now; `living` checks it for every scene |
 | Private Vault: recovery codes in the field of the 2FA key were only refused, and those without 0, 1, 8, 9 would have been taken for a key | VERIFIED, engine test and `vault_codes` |
 | Virus Total: false alarms. One odd sign, one guess of Defender or one maker under many names was enough for red | MEASURED on GitHub's Windows: 12,490 files of Program Files, Windows and the tools (12,017 can act, 8,062 signed), 0 false alarms, 0 doubts; on Linux, without signatures, 15,203 files, the same. Repeated at every change of the engine (`no_false_alarm`) |
+| Home put in order with «small»: a hole stayed on some computers, where the blocks of NEXUS are higher | MEASURED on 1,134 sets of heights of the everyday page: 75 had more than 6% empty (worst 11.7%), now none (worst 2.5%); fixed test in `tidy` |
 | Virus Total: the twenty kinds of threat | 111 cases in `virus/cases.rs`, made with the names that antivirus makers use and with harmless stand-in files. No real malware was run or read |
 
 ### Open

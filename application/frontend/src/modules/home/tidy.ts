@@ -42,18 +42,36 @@ function lowest(sky: number[], cols: number): { x: number; y: number; w: number;
   return { x, y: sky[x], w, wall };
 }
 
+/** How much of the page is empty above its end, from 0 to 1. */
+const empty = (out: Placed[], cols: number): number => 1 - out.reduce((a, b) => a + b.w * b.h, 0) / (cols * Math.max(1, ...out.map((b) => b.y + b.h)));
+/** More than this is a hole that is seen. */
+const SEEN = 0.02;
+
 export function tidy(pieces: Piece[], way: Way = 'best', cols = COLS): Placed[] {
   if (!pieces.length) return [];
+  const first = arrange(pieces, way, cols, false);
+  if (empty(first, cols) <= SEEN) return first;
+  // With some heights a hole was left: looked for again in every width and among more arrangements, and the fuller page is kept.
+  let out = first;
+  for (const w of way === 'small' ? [way, 'best' as Way] : [way]) {
+    const again = arrange(pieces, w, cols, true);
+    if (empty(again, cols) < empty(out, cols)) out = again;
+    if (empty(out, cols) <= SEEN) break;
+  }
+  return out;
+}
+
+function arrange(pieces: Piece[], way: Way, cols: number, more: boolean): Placed[] {
   const small = way === 'small', worth = (p: Piece) => (way === 'used' ? p.used * 4 + p.weight * 0.25 : p.weight + p.used * 0.35);
   const list = pieces
     .map((p) => {
       const able = [...new Set(p.widths.map((w) => Math.min(cols, w)))].sort((a, b) => a - b);
       // Compact is made of the least: the narrow widths, and nothing wider than it must be.
       const like = small ? able[0] : Math.min(cols, p.like);
-      return { p, like, able: small ? able.slice(0, Math.max(1, Math.ceil(able.length / 2))) : able, worth: worth(p) };
+      return { p, like, able: small && !more ? able.slice(0, Math.max(1, Math.ceil(able.length / 2))) : able, worth: worth(p) };
     })
     .sort((a, b) => (way === 'topic' ? a.p.topic - b.p.topic : 0) || b.worth - a.worth || (a.p.id < b.p.id ? -1 : 1));
-  const most = list.length > 24 ? 22 : 44, reach = Math.min(list.length, list.length > 24 ? 5 : 7);
+  const many = list.length > 24, most = (many ? 22 : 44) * (more && !many ? 2 : 1), reach = Math.min(list.length, many ? 5 : more ? 8 : 7);
   let beam: Try[] = [{ sky: Array<number>(cols).fill(0), left: list.map((_, i) => i), parts: [], lines: 1, cost: 0 }];
   const ended: Try[] = [];
 

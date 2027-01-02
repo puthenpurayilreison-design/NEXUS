@@ -27,6 +27,10 @@ Una sezione nuova contro i virus, file e cartelle nel Vault, e Living Art che to
 
 - **Non resta più storto:** aperto a tutta finestra e richiuso, il riquadro rimaneva inclinato. Ora torna sempre dritto.
 
+### Home
+
+- **In ordine senza buchi:** su alcuni computer il modo «Small» lasciava un vuoto in mezzo alla pagina, perché i riquadri erano un po' più alti. Ora NEXUS cerca ancora e tiene la pagina più piena.
+
 ## 1.0.0.81
 
 Muse entra nei crediti, e tutta l'app è stata riletta e riprovata: niente più risultati sbagliati dati per controllati, scritte che si leggono in ogni tema, meno pezzi inutili, componenti aggiornati.
