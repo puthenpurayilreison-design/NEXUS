@@ -1,0 +1,104 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+photo: PASS (53 ok, 0 failed) in 223 s
+odd: PASS (23 ok, 0 failed) in 35 s
+clip: PASS (23 ok, 0 failed) in 83 s
+unpack: PASS (35 ok, 0 failed) in 45 s
+ai_widgets: PASS (96 ok, 0 failed) in 38 s
+tidy: PASS (5609 ok, 0 failed) in 12 s
+drops: PASS (8 ok, 0 failed) in 73 s
+codes: PASS (23 ok, 0 failed) in 111 s
+media_real: PASS (49 ok, 0 failed) in 103 s
+media_api: PASS (61 ok, 0 failed) in 43 s
+credits_life: PASS (47 ok, 0 failed) in 216 s
+island: PASS (45 ok, 0 failed) in 51 s
+around: PASS (50 ok, 0 failed) in 197 s
+virus: attempts=2
+virus: CRASH exit=1 in 146 s
+--- the end of virus ---
+  ok   trusted, and no more red 
+  ok   also the next time 
+  ok   and taken back 
+# It stays when you go away
+  ok   the last look is still there 
+# Nobody is asked when you say so
+  ok   not one question 
+# This computer
+  ok   nine places 
+  ok   you see where it is looking 
+  ok   it comes to an end 
+  ok   it has been everywhere 
+  ok   the one that was hidden in the temporary folder is found 
+  FAIL and it is the only alarm on this computer Asking VirusTotal
+
+2 of 3, 4 files read
+
+Stop
+  ok   with a yes it goes 
+  ok   and the list says where it is 
+# In every theme
+  ok   nothing sticks out at 820 
+  ok   nothing sticks out at 390 
+  ok   the console is quiet 
+!!   FAIL and it is the only alarm on this computer Asking VirusTotal
+   first try |   ok   and the list says where it is 
+   first try | # In every theme
+   first try |   ok   nothing sticks out at 820 
+   first try |   ok   nothing sticks out at 390 
+   first try |   ok   the console is quiet 
+   first try | 38 ok, 1 failed
+2 of 3, 4 files read
+
+Stop
+  ok   with a yes it goes 
+  ok   and the list says where it is 
+# In every theme
+  ok   nothing sticks out at 820 
+  ok   nothing sticks out at 390 
+  ok   the console is quiet 
+38 ok, 1 failed
+!!   FAIL and it is the only alarm on this computer Asking VirusTotal
+=== E2E SUMMARY ===
+photo: PASS (53 ok, 0 failed) in 223 s
+odd: PASS (23 ok, 0 failed) in 35 s
+clip: PASS (23 ok, 0 failed) in 83 s
+unpack: PASS (35 ok, 0 failed) in 45 s
+ai_widgets: PASS (96 ok, 0 failed) in 38 s
+tidy: PASS (5609 ok, 0 failed) in 12 s
+drops: PASS (8 ok, 0 failed) in 73 s
+codes: PASS (23 ok, 0 failed) in 111 s
+media_real: PASS (49 ok, 0 failed) in 103 s
+media_api: PASS (61 ok, 0 failed) in 43 s
+credits_life: PASS (47 ok, 0 failed) in 216 s
+island: PASS (45 ok, 0 failed) in 51 s
+around: PASS (50 ok, 0 failed) in 197 s
+virus: attempts=2
+virus: CRASH exit=1 in 146 s
+--- the end of virus ---
+  ok   trusted, and no more red 
+  ok   also the next time 
+  ok   and taken back 
+# It stays when you go away
+  ok   the last look is still there 
+# Nobody is asked when you say so
+  ok   not one question 
+# This computer
+  ok   nine places 
+  ok   you see where it is looking 
+  ok   it comes to an end 
+  ok   it has been everywhere 
+  ok   the one that was hidden in the temporary folder is found 
+  FAIL and it is the only alarm on this computer Asking VirusTotal
+
+2 of 3, 4 files read
+
+Stop
+  ok   with a yes it goes 
+  ok   and the list says where it is 
+# In every theme
+  ok   nothing sticks out at 820 
+  ok   nothing sticks out at 390 
+  ok   the console is quiet 
+38 ok, 1 failed
+E2E_FAIL_TOTAL=1
+

@@ -1,0 +1,104 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed) in 25 s
+send_more: PASS (53 ok, 0 failed) in 60 s
+security: PASS (25 ok, 0 failed) in 86 s
+count: PASS (42 ok, 0 failed) in 333 s
+widgets: attempts=2
+widgets: CRASH exit=1 in 230 s
+hand: PASS (31 ok, 0 failed) in 144 s
+menu: PASS (4 ok, 0 failed) in 16 s
+pages: PASS (58 ok, 0 failed) in 193 s
+copies: PASS (29 ok, 0 failed) in 51 s
+smooth: PASS (30 ok, 0 failed) in 173 s
+looks: PASS (276 ok, 0 failed) in 731 s
+pc_real: PASS (36 ok, 0 failed) in 46 s
+clean_real: PASS (30 ok, 0 failed) in 55 s
+--- the end of widgets ---
+  ok it shows the nearest event by itself
+  ok a nearer one takes its place at once
+  ok the wheel goes on to the one after it
+-- a page to begin with, and everything in order
+  ok the everyday page has its ten widgets 
+  ok a mess, made on purpose (70% empty)
+  ok one press, and there is no hole left (0.0%)
+  ok nothing on anything 
+  ok pressed again, it stays as it is
+  ok the way “used”: in order, too (0.0% empty) 
+FAIL the way “small”: in order, too (6.3% empty) 
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('home-way-topic')
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/widgets.mjs:47:76 {
+  log: [ "  - waiting for getByTestId('home-way-topic')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0
+!! FAIL the way “small”: in order, too (6.3% empty) 
+  ok  a report was saved 
+  ok  without addresses 
+  ok  with the speed test 
+  ok  data was saved 
+  ok  a quiet console 
+
+36 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok a single file comes back
+  ok while it is emptied the page says so, and nobody can press twice
+  ok the bin is empty
+  ok the list says what is gone
+  ok deleted for good and free at once
+  ok nothing of it lies in the bin
+  ok documents are untouched
+  ok looking again finds nothing of it
+
+30 ok, 0 failed
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed) in 25 s
+send_more: PASS (53 ok, 0 failed) in 60 s
+security: PASS (25 ok, 0 failed) in 86 s
+count: PASS (42 ok, 0 failed) in 333 s
+widgets: attempts=2
+widgets: CRASH exit=1 in 230 s
+hand: PASS (31 ok, 0 failed) in 144 s
+menu: PASS (4 ok, 0 failed) in 16 s
+pages: PASS (58 ok, 0 failed) in 193 s
+copies: PASS (29 ok, 0 failed) in 51 s
+smooth: PASS (30 ok, 0 failed) in 173 s
+looks: PASS (276 ok, 0 failed) in 731 s
+pc_real: PASS (36 ok, 0 failed) in 46 s
+clean_real: PASS (30 ok, 0 failed) in 55 s
+--- the end of widgets ---
+  ok it shows the nearest event by itself
+  ok a nearer one takes its place at once
+  ok the wheel goes on to the one after it
+-- a page to begin with, and everything in order
+  ok the everyday page has its ten widgets 
+  ok a mess, made on purpose (70% empty)
+  ok one press, and there is no hole left (0.0%)
+  ok nothing on anything 
+  ok pressed again, it stays as it is
+  ok the way “used”: in order, too (0.0% empty) 
+FAIL the way “small”: in order, too (6.3% empty) 
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('home-way-topic')
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/widgets.mjs:47:76 {
+  log: [ "  - waiting for getByTestId('home-way-topic')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0
+E2E_FAIL_TOTAL=1
+
