@@ -859,7 +859,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
 | `lib.mjs` | 131 | THEME_ID=glassmorphism: every test in this theme, whatever it asks for. |
 | `live.mjs` | 55 | NEXUS LIVE against a made-up provider (mock_tv.mjs): plays what the page can play and, through the engine, what it cannot; two channels beside each other; the small window over other tools; the timer; |
-| `living.mjs` | 75 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
+| `living.mjs` | 77 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
 | `looks.mjs` | 11 | The parts of the pages that begin with a file or a password, photographed with the real engine behind them (ui.mjs does the rest of the pages with the demo): an archive from inside, a form to fill in, |
 | `media_api.mjs` | 70 | engine job through the throttled server |
@@ -1304,4 +1304,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-785 files, 225,216 lines. Made from the code of version 1.0.0.82.
+785 files, 225,218 lines. Made from the code of version 1.0.0.82.

@@ -65,9 +65,11 @@ for (const sc of scenes) {
 { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const look = (p) => p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d', { willReadFrequently: true }); for (const x of document.querySelectorAll('[data-testid="living-art-stage"] canvas')) { const a = Number(getComputedStyle(x).opacity); if (a > 0.01 && x.width > 2) { g.globalAlpha = a; g.drawImage(x, 0, 0, 32, 32); } } const d = g.getImageData(0, 0, 32, 32).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i] + d[i + 1] + d[i + 2]); return { span: Math.max(...v) - Math.min(...v), all: v.join() }; });
   for (const sc of scenes) { const p = await ctx.newPage(); await p.addInitScript((s) => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: s, intensity: 'balanced', quality: 'auto', autoEvolve: true, reducedMotion: true })), sc);
+    // The wolf comes after its hill. It is held back until the hill has been looked at: on a slow computer it was there before the first look.
+    let free = () => undefined, held = 0; if (sc === 'wolf') { const gate = new Promise((go) => { free = go; }); await p.route(/assets\/coatKit-/, async (r) => { held += 1; await gate; return r.continue(); }); }
     await p.goto(`${BASE}/?still${sc}`); const there = await p.waitForSelector('[data-testid="living-art-stage"][data-shown]', { timeout: 40000 }).then(() => true, () => false); await p.waitForTimeout(400); const first = await look(p);
     is(there && first.span > 60, `${sc}: standing still it is a picture, not an empty pane`, `from the darkest to the lightest point ${first.span}`);
-    if (sc === 'wolf') is(await soon(async () => (await look(p)).all !== first.all, 60000), 'wolf: and when the wolf is there, it is in the picture');
+    if (sc === 'wolf') { free(); is(held > 0 && await soon(async () => (await look(p)).all !== first.all, 60000), 'wolf: and when the wolf is there, it is in the picture', `held ${held}`); }
     const a = await p.evaluate(() => window.__NEXUS_LA_DEBUG); await p.waitForTimeout(700); const z = await p.evaluate(() => window.__NEXUS_LA_DEBUG); is(z.state === 'paused-motion' && z.frames === a.frames, `${sc}: it stands still`, z.renderer);
     await p.locator('[data-testid="living-art-stage"]').screenshot({ path: `living/still-${sc}.png` }); await p.close(); }
   await ctx.close(); }
