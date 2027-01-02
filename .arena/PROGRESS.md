@@ -1,13 +1,13 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 2 gennaio 2027: Claude lavora alla 1.0.0.82 (branch `claude-1.0.0.82`); `main` è la 1.0.0.81, pubblicata. Chi lavora a NEXUS (Arena, Claude, Antigravity o Muse) legge questa pagina all'inizio e la aggiorna dopo ogni passo.
+Aggiornata il 2 gennaio 2027: `main` è la 1.0.0.82, pubblicata. Chi lavora a NEXUS (Arena, Claude, Antigravity o Muse) legge questa pagina all'inizio e la aggiorna dopo ogni passo.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.82, branch `claude-1.0.0.82`. Release chiesta da Reison il 2 gennaio alle 02:18. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
+- **Adesso:** nessuno. La 1.0.0.82 (Claude) è uscita il 2 gennaio 2027. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
 
 ## Dove siamo
 
