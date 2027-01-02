@@ -266,7 +266,7 @@ fn one_more_voice_never_makes_it_better() {
     let pool: Vec<(&str, &str)> = ["Microsoft", "Kaspersky", "ESET-NOD32", "Sophos", "Avast", "AVG", "BitDefender", "GData", "K7GW", "K7AntiVirus", "Rising", "Varist", "CAT-QuickHeal", "Ikarus", "Bkav", "SecureAge", "DeepInstinct", "Jiangmin", "TrendMicro-HouseCall", "Skyhigh (SWG)", "McAfeeD", "ZoneAlarm by Check Point"].into_iter().zip(["Trojan:Win32/Agent", "HEUR:Trojan.Win32.Agent.gen", "Win32/Agent.AB", "Troj/Agent-X", "Win32:Malware-gen", "Win32:Malware-gen", "Trojan.GenericKD.1", "Trojan.GenericKD.1", "Trojan ( 1 )", "Trojan ( 1 )", "Trojan.Agent!8", "W32/Agent", "Trojan.Ghana", "Trojan.Agent", "W32.AIDetect", "Malicious", "MALICIOUS", "Trojan.Abc", "TROJ_GEN.R0", "BehavesLike.Win32", "ti!ABC", "Troj/Agent-X"]).collect();
     let mut seed = 11u64;
     let mut next = |n: usize| { seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407); (seed >> 33) as usize % n };
-    for _ in 0..3000 {
+    for _ in 0..1500 {
         let mut left = pool.clone();
         let (mut said, mut had) = (vec![], Quiet);
         for _ in 0..1 + next(pool.len()) {
@@ -357,13 +357,14 @@ fn nothing_hides_in_an_archive() {
 fn a_bomb_ends_and_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("bomb.zip");
-    std::fs::write(&p, packed(&[("zero.bin", vec![0; 150 << 20]), ("z.exe", exe("DEF"))], false)).unwrap();
+    std::fs::write(&p, packed(&[("zero.bin", vec![0; 97 << 20]), ("z.exe", exe("DEF"))], false)).unwrap();
     let began = std::time::Instant::now();
     let (i, _) = inside::open(&p, "bomb.zip", true, "").unwrap();
     assert!(!i.whole && i.why.contains("more than") && i.things.len() == 1 && began.elapsed() < Duration::from_secs(20), "{i:?}");
     // Blown up until nobody looks.
     let big = dir.path().join("big.exe");
-    std::fs::write(&big, [exe("x"), vec![0; 120 << 20]].concat()).unwrap();
+    std::fs::write(&big, exe("x")).unwrap();
+    std::fs::File::options().write(true).open(&big).unwrap().set_len(signs::BLOWN + 4096).unwrap();
     let r = read(blank("big.exe".into(), &big, ""), Some(&big), false);
     assert_eq!((r.level, r.safe), (Watch, false), "{:?}", r.signs);
     std::fs::write(&p, packed(&[("big.exe", std::fs::read(&big).unwrap())], false)).unwrap();

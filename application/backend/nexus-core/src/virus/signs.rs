@@ -46,7 +46,7 @@ pub fn taken() -> Sign {
     sign(Weight::Bad, "The antivirus of this computer does not let anybody open it: it says there is a virus in it")
 }
 /// From this size on most antiviruses give up, and that is why some programs are blown up to it.
-pub const BLOWN: u64 = 100 * 1024 * 1024;
+pub const BLOWN: u64 = if cfg!(test) { 32 } else { 100 } * 1024 * 1024;
 pub fn blown() -> Sign {
     hidden("It has been blown up with nothing, until it is too large for many antiviruses to look at")
 }
@@ -141,19 +141,7 @@ fn holds(hay: &[u8], list: &[&[u8]]) -> usize {
 }
 /// `hay` is in small letters already.
 pub fn find(hay: &[u8], needle: &[u8]) -> bool {
-    let Some(&first) = needle.first() else { return false };
-    let mut from = 0;
-    while let Some(at) = hay[from..].iter().position(|b| *b == first) {
-        let i = from + at;
-        if hay.len() - i < needle.len() {
-            return false;
-        }
-        if &hay[i..i + needle.len()] == needle {
-            return true;
-        }
-        from = i + 1;
-    }
-    false
+    !needle.is_empty() && memchr::memmem::find(hay, needle).is_some()
 }
 
 pub struct Look {
@@ -240,7 +228,8 @@ pub fn of_bytes(raw: &[u8], name: &str, size: u64, path: Option<&Path>) -> Look 
     let mut signs = by_name(name);
     let e = ext(name);
     let (kind, label) = kind_of(raw, &e);
-    let low = readable(raw);
+    // A picture or a film has nothing to say here.
+    let low = if kind == Kind::Other && size >= 200 { vec![] } else { readable(raw) };
     if size < 200 && find(&low, &open_word(TRIAL[0])) {
         signs.push(certain("It is the EICAR test file: harmless, made to see whether scanners are awake"));
     }

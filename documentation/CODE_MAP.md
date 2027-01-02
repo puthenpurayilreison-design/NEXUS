@@ -779,19 +779,19 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers.rs` | 456 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `units.rs` | 469 | NEXUS AI's units: "converti 100 km/h in m/s", "quanti cm sono 6 ft?", "30 gradi celsius in fahrenheit", in Italian and English. |
 | `unpack/outside.rs` | 398 | What NEXUS does not read itself (RAR, ISO, CAB, archives cut into pieces, kinds nobody meets any more) through a program the computer has: 7-Zip or WinRAR when somebody installed them, else the tar th |
-| `unpack.rs` | 1120 | What is in an archive, and all or some of it taken out: ZIP, 7Z, TAR (also packed with GZ, BZ2 or XZ), one packed file, and with the help of other programs of the computer (`outside`) RAR, ISO, CAB an |
+| `unpack.rs` | 1129 | What is in an archive, and all or some of it taken out: ZIP, 7Z, TAR (also packed with GZ, BZ2 or XZ), one packed file, and with the help of other programs of the computer (`outside`) RAR, ISO, CAB an |
 | `vault/codes.rs` | 416 | Private Vault: the codes with six numbers that change every thirty seconds (2FA, RFC 6238). |
 | `vault/documents.rs` | 1006 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
 | `vault/files.rs` | 681 | Private Vault › FILES: pictures, files and whole folders, each with a title, a name and a description. |
 | `vault/leaks.rs` | 181 | Private Vault: are my passwords in the list of known leaks? |
 | `vault.rs` | 3430 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
-| `virus/cases.rs` | 466 | More than a hundred things that lie in the Downloads of somebody who tries out a lot, each with the answer it must get. |
+| `virus/cases.rs` | 467 | More than a hundred things that lie in the Downloads of somebody who tries out a lot, each with the answer it must get. |
 | `virus/defender.rs` | 96 | Virus Total › Windows Defender, asked to look at one place and to touch nothing (`-DisableRemediation`). |
 | `virus/inside.rs` | 308 | Virus Total › what lies in an archive. |
 | `virus/judge.rs` | 274 | Virus Total › who is believed. |
 | `virus/online.rs` | 230 | Virus Total › who else knows this file. |
 | `virus/places.rs` | 532 | Virus Total › Check this PC: the places where viruses, trojans and miners settle down. |
-| `virus/signs.rs` | 626 | Virus Total › what a file shows by itself, without running it and without the internet: what it really is, what its name hides, and the words that only a miner, a downloader or a locker has a reason to hold. |
+| `virus/signs.rs` | 615 | Virus Total › what a file shows by itself, without running it and without the internet: what it really is, what its name hides, and the words that only a miner, a downloader or a locker has a reason to hold. |
 | `virus/tests.rs` | 182 |  |
 | `virus/threat.rs` | 52 | Virus Total › what kind of thing it is, in the words of the antiviruses. |
 | `virus/trust.rs` | 100 | Virus Total › who signed a program. |
@@ -1312,4 +1312,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-793 files, 227,054 lines. Made from the code of version 1.0.0.83.
+793 files, 227,053 lines. Made from the code of version 1.0.0.83.

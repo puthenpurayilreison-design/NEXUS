@@ -132,7 +132,16 @@ impl<R: Read> Read for Seen<R> {
 /// What lies inside a packed stream, unpacked while it is read.
 /// A ZIP lies behind something else, as in an installer that takes itself apart. Found by its end, where its list is.
 pub fn carries(path: &Path) -> bool {
-    File::open(path).ok().and_then(|f| zip::ZipArchive::new(BufReader::new(f)).ok()).is_some_and(|z| !z.is_empty())
+    // The list ends near the end, with room for a signature behind it. Without this the whole of a large file would be searched.
+    let near = || -> std::io::Result<bool> {
+        let mut f = File::open(path)?;
+        let size = f.metadata()?.len();
+        f.seek(SeekFrom::Start(size.saturating_sub(1 << 20)))?;
+        let mut end = Vec::new();
+        f.read_to_end(&mut end)?;
+        Ok(memchr::memmem::find(&end, b"PK\x05\x06").is_some())
+    };
+    near().unwrap_or(false) && File::open(path).ok().and_then(|f| zip::ZipArchive::new(BufReader::new(f)).ok()).is_some_and(|z| !z.is_empty())
 }
 pub fn opened(path: &Path, kind: Kind, at: Option<Arc<AtomicU64>>) -> std::io::Result<Box<dyn Read>> {
     let f = Seen { inner: File::open(path)?, at: at.unwrap_or_default() };

@@ -10,11 +10,11 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 | What | How sure |
 |---|---|
-| Virus Total wrote "Safe" on a ZIP that 8 of 66 antiviruses of seven makers speak against: only fourteen makers were counted, and a few voices cleared everything else | VERIFIED: that answer is a fixed case (`the_file_that_was_called_safe`) and a browser test; 3,000 random mixtures of engines: one more voice never makes a file better and never leaves "Safe" |
+| Virus Total wrote "Safe" on a ZIP that 8 of 66 antiviruses of seven makers speak against: only fourteen makers were counted, and a few voices cleared everything else | VERIFIED: that answer is a fixed case (`the_file_that_was_called_safe`) and a browser test; 1,500 random mixtures of engines: one more voice never makes a file better and never leaves "Safe" |
 | Archives were judged by their names alone | VERIFIED for ZIP, 7Z, TAR, GZ, RAR, nested and locked ones, with harmless stand-ins |
 | Files NEXUS cannot read (`.com`, `.cab`, `.chm`, web pages…) were "Safe" because they "cannot do anything" | VERIFIED, 18 kinds |
 | A file trusted by the user was red again at the next look when only VirusTotal spoke against it | VERIFIED |
-| False alarms after all this | MEASURED on Linux: 14,427 files and 31,101 more inside archives, 0 alarms, 0 doubts. On GitHub's Windows at every change of the engine |
+| False alarms after all this | MEASURED on Linux: 14,427 files and 31,101 more inside archives, 0 alarms, 0 doubts. On GitHub's Windows: 11,393 files (6,421 signed) and 122,793 inside archives, 0 alarms, 0 doubts; the quarter of an hour it has was used up, so not every folder was reached |
 
 ### Open
 
