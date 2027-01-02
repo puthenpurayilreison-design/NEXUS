@@ -244,7 +244,7 @@ run_suite credits 200 1
 run_suite credits_life 900 1
 # every picture of the film, with a clock the test moves
 run_suite credits_film 1800 1
-run_suite living 1500 1  # 17 scenes since 1.0.0.67
+run_suite living 2400 1  # 17 scenes since 1.0.0.67, each also opened and closed since 1.0.0.82: a slow computer of GitHub needed more than 25 minutes
 run_suite analyzer 200 1
 # the speed of a line that is known: only a program built for tests asks this computer instead of Cloudflare
 export NEXUS_SPEED_API="http://127.0.0.1:4193"

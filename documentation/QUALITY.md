@@ -4,7 +4,7 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 **VERIFIED** seen and reproduced, or proved by a test · **OBSERVED** read in the code or seen once · **HYPOTHESIS** likely, not proved · **BLOCKED** cannot be tried from here · **NOT TESTED** nobody has tried.
 
-## 1.0.0.82 (in preparation, not released)
+## 1.0.0.82
 
 ### Closed
 
@@ -12,12 +12,15 @@ Kept from version to version: what was found, how sure we are, what is still ope
 |---|---|
 | Living Art stays tilted after the whole window is closed: the mouse over the whole window leaned the small pane | VERIFIED, reproduced on 1.0.0.81 (-1.147, 0.866), flat now; `living` checks it for every scene |
 | Private Vault: recovery codes in the field of the 2FA key were only refused, and those without 0, 1, 8, 9 would have been taken for a key | VERIFIED, engine test and `vault_codes` |
+| Virus Total: false alarms. One odd sign, one guess of Defender or one maker under many names was enough for red | MEASURED on GitHub's Windows: 12,490 files of Program Files, Windows and the tools (12,017 can act, 8,062 signed), 0 false alarms, 0 doubts; on Linux, without signatures, 15,203 files, the same. Repeated at every change of the engine (`no_false_alarm`) |
+| Virus Total: the twenty kinds of threat | 111 cases in `virus/cases.rs`, made with the names that antivirus makers use and with harmless stand-in files. No real malware was run or read |
 
 ### Open
 
 | What | Why |
 |---|---|
 | Virus Total: Windows Defender on a PC where it is switched on | On GitHub's Windows signatures (good, changed, none), planned tasks, services and running programs are read for real, and Defender never said "nothing" of the trial file; what it says on a normal PC was not seen |
+| Virus Total: a virus that nobody knows yet | No antivirus can promise to find it. NEXUS says «Looks safe» and not «Safe» when nobody vouches for a file |
 | Virus Total: the real VirusTotal and CIRCL | Tried with stand-ins: the real ones cannot be reached from here |
 
 ## 1.0.0.81 

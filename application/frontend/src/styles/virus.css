@@ -71,7 +71,7 @@
 .vx-bad { font-size: var(--t-3); color: var(--status-danger-text); }
 
 /* One file alone: the verdict on top is about it, so there is no list and no second drawing. */
-.vx .xb[data-one] { grid-template-columns: minmax(0, 1fr); } .vx .xb[data-one] > .vx-list, .xb[data-one] .vx-head > .vs-end { display: none; }
+.vx > [data-one] { grid-template-columns: minmax(0, 1fr); } .vx > [data-one] > .vx-list, .vx > [data-one] .vx-head > .vs-end { display: none; }
 
 /* ---- the drawings ---- */
 .vs-body { fill: none; stroke: #2f9e63; stroke-width: 5; stroke-linejoin: round; } .vs-shield[data-solid] .vs-body { fill: #2f9e63; stroke: none; }

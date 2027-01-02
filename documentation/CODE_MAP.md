@@ -937,7 +937,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault_codes.mjs` | 42 | Private Vault: 2FA codes held against the arithmetic of the standard, keys from letters, links, pictures and Google Authenticator, the check-up, the look into known leaks (a stand-in answers and keeps |
 | `vault_files.mjs` | 29 | Private Vault › Files: a picture, a folder and a large file go in with their words, can be seen, changed, brought out the same, and nothing of them lies readable on the disk. |
 | `vault_real.mjs` | 70 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
-| `virus_defender.sh` | 12 | Stands in for MpCmdRun.exe: a file with DEFENDERFIND in it is a find, everything else is clean. |
+| `virus_defender.sh` | 12 | Stands in for MpCmdRun.exe: a file with DEFENDERFIND in it is a find, one with DEFENDERGUESS only a guess ("!ml"), everything else is clean. |
 | `virus.mjs` | 55 | Virus Total: files, a folder and this computer, with a VirusTotal, a CIRCL and a Windows Defender that stand in for the real ones and keep what they were asked. |
 | `wallet.mjs` | 55 | Private Vault › DOCUMENTS as a wallet: every kind with its own form, cards that turn over (also pressed fast, interrupted, with the keyboard, in the list), pages, the missing back, the lock in the mid |
 | `walls.mjs` | 68 | Backgrounds (Settings), Living Art as a plain pane, glass that bends, and the player that brings its sound back. |
