@@ -1,0 +1,173 @@
+moon moved after 1007 ms
+moon {"state":"running","r":"nvt3d","frames":10,"gl":"ready","tier":"low","err":0}
+  ok   moon: it moves, also with Windows animations off 5 frames waited for
+  ok   moon: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   moon: draws while nobody touches it 
+  ok   moon: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 1.12, worst {"alone":1.12,"pointer":0.63,"full":4.93,"size":2.03,"phase":0.19,"theme":0.02}, frames 125
+  ok   moon: never goes black 0.77
+  ok   moon: no errors 
+  ok   moon: moves again after another page 7899 ms
+sun moved after 506 ms
+sun {"state":"running","r":"nvt3d","frames":11,"gl":"ready","tier":"low","err":0}
+  ok   sun: it moves, also with Windows animations off 3 frames waited for
+  ok   sun: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   sun: draws while nobody touches it 
+  ok   sun: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 1.29, worst {"alone":1.29,"pointer":0.75,"full":6.26,"size":1.53,"phase":0.72,"theme":0.11}, frames 114
+  ok   sun: never goes black 0.76
+  ok   sun: no errors 
+  ok   sun: moves again after another page 6849 ms
+jellyfish moved after 1006 ms
+jellyfish {"state":"running","r":"nvt3d","frames":11,"gl":"ready","tier":"low","err":0}
+  ok   jellyfish: it moves, also with Windows animations off 5 frames waited for
+  ok   jellyfish: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   jellyfish: draws while nobody touches it 
+  ok   jellyfish: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.96, worst {"alone":1.11,"pointer":0.83,"full":2.51,"size":1.56,"phase":0.88,"theme":0.37}, frames 132
+  ok   jellyfish: never goes black 0.76
+  ok   jellyfish: no errors 
+  ok   jellyfish: moves again after another page 7580 ms
+planets moved after 1010 ms
+planets {"state":"running","r":"nvt3d","frames":9,"gl":"ready","tier":"low","err":0}
+  ok   planets: it moves, also with Windows animations off 3 frames waited for
+  ok   planets: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   planets: draws while nobody touches it 
+  ok   planets: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.08, worst {"alone":0.08,"pointer":1.01,"full":2.47,"size":0.37,"phase":0.34,"theme":0.03}, frames 139
+  ok   planets: never goes black 0.95
+  ok   planets: no errors 
+  ok   planets: moves again after another page 8789 ms
+butterflies moved after 504 ms
+butterflies {"state":"running","r":"nvt2d","frames":16,"gl":"unavailable","tier":"low","err":0}
+  ok   butterflies: it moves, also with Windows animations off 3 frames waited for
+  ok   butterflies: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   butterflies: draws while nobody touches it 
+  ok   butterflies: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.23, worst {"alone":0.23,"pointer":0.4,"full":0.8,"size":0.4,"phase":0.78,"theme":0.53}, frames 122
+  ok   butterflies: never goes black 0.98
+  ok   butterflies: no errors 
+  ok   butterflies: moves again after another page 2830 ms
+lifeforms moved after 2018 ms
+lifeforms {"state":"running","r":"nvt2d","frames":22,"gl":"unavailable","tier":"low","err":0}
+  ok   lifeforms: it moves, also with Windows animations off 5 frames waited for
+  ok   lifeforms: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   lifeforms: draws while nobody touches it 
+  ok   lifeforms: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.09, worst {"alone":0.09,"pointer":0.08,"full":0.66,"size":0.33,"phase":0.23,"theme":0.04}, frames 120
+  ok   lifeforms: never goes black 0.97
+  ok   lifeforms: no errors 
+  ok   lifeforms: moves again after another page 2123 ms
+aurora moved after 1512 ms
+aurora {"state":"running","r":"nvt2d","frames":19,"gl":"unavailable","tier":"low","err":0}
+  ok   aurora: it moves, also with Windows animations off 3 frames waited for
+  ok   aurora: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   aurora: draws while nobody touches it 
+  ok   aurora: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.05, worst {"alone":0.05,"pointer":0.05,"full":0.6,"size":0.29,"phase":0.09,"theme":0.04}, frames 121
+  ok   aurora: never goes black 0.99
+  ok   aurora: no errors 
+  ok   aurora: moves again after another page 3149 ms
+nebula moved after 2015 ms
+nebula {"state":"running","r":"nvt2d","frames":20,"gl":"unavailable","tier":"low","err":0}
+  ok   nebula: it moves, also with Windows animations off 3 frames waited for
+  ok   nebula: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   nebula: draws while nobody touches it 
+  ok   nebula: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.02, worst {"alone":0.02,"pointer":0.02,"full":0.76,"size":0.33,"phase":0.08,"theme":0.01}, frames 121
+  ok   nebula: never goes black 1.00
+  ok   nebula: no errors 
+  ok   nebula: moves again after another page 2817 ms
+koi moved after 1515 ms
+koi {"state":"running","r":"nvt2d","frames":22,"gl":"unavailable","tier":"low","err":0}
+  ok   koi: it moves, also with Windows animations off 4 frames waited for
+  ok   koi: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   koi: draws while nobody touches it 
+  ok   koi: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.05, worst {"alone":0.05,"pointer":0.11,"full":0.78,"size":0.61,"phase":0.12,"theme":0.06}, frames 117
+  ok   koi: never goes black 0.99
+  ok   koi: no errors 
+  ok   koi: moves again after another page 2833 ms
+whale moved after 503 ms
+whale {"state":"running","r":"nvt2d","frames":19,"gl":"unavailable","tier":"low","err":0}
+  ok   whale: it moves, also with Windows animations off 3 frames waited for
+  ok   whale: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   whale: draws while nobody touches it 
+  ok   whale: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.04, worst {"alone":0.04,"pointer":0.13,"full":0.41,"size":0.09,"phase":0.11,"theme":0.06}, frames 126
+  ok   whale: never goes black 0.99
+  ok   whale: no errors 
+  ok   whale: moves again after another page 2839 ms
+starlings moved after 505 ms
+starlings {"state":"running","r":"nvt2d","frames":18,"gl":"unavailable","tier":"low","err":0}
+  ok   starlings: it moves, also with Windows animations off 3 frames waited for
+  ok   starlings: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   starlings: draws while nobody touches it 
+  ok   starlings: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.15, worst {"alone":0.15,"pointer":0.24,"full":0.87,"size":0.3,"phase":0.26,"theme":0.19}, frames 120
+  ok   starlings: never goes black 0.99
+  ok   starlings: no errors 
+  ok   starlings: moves again after another page 2823 ms
+forest moved after 1006 ms
+forest {"state":"running","r":"nvt2d","frames":18,"gl":"unavailable","tier":"low","err":0}
+  ok   forest: it moves, also with Windows animations off 3 frames waited for
+  ok   forest: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   forest: draws while nobody touches it 
+  ok   forest: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.01, worst {"alone":0.01,"pointer":0.01,"full":0.56,"size":0.23,"phase":0.03,"theme":0.01}, frames 120
+  ok   forest: never goes black 0.99
+  ok   forest: no errors 
+  ok   forest: moves again after another page 2128 ms
+crystal moved after 1013 ms
+crystal {"state":"running","r":"nvt2d","frames":16,"gl":"unavailable","tier":"low","err":0}
+  ok   crystal: it moves, also with Windows animations off 3 frames waited for
+  ok   crystal: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   crystal: draws while nobody touches it 
+  ok   crystal: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.39, worst {"alone":0.39,"pointer":0.49,"full":1.39,"size":0.68,"phase":0.63,"theme":0.49}, frames 124
+  ok   crystal: never goes black 0.96
+  ok   crystal: no errors 
+  ok   crystal: moves again after another page 2824 ms
+stardust moved after 1514 ms
+stardust {"state":"running","r":"nvt2d","frames":21,"gl":"unavailable","tier":"low","err":0}
+  ok   stardust: it moves, also with Windows animations off 4 frames waited for
+  ok   stardust: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   stardust: draws while nobody touches it 
+  ok   stardust: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.04, worst {"alone":0.04,"pointer":0.05,"full":0.21,"size":0.16,"phase":0.09,"theme":0.03}, frames 117
+  ok   stardust: never goes black 0.99
+  ok   stardust: no errors 
+  ok   stardust: moves again after another page 2130 ms
+wolf moved after 1011 ms
+wolf {"state":"running","r":"nvt3d","frames":11,"gl":"ready","tier":"low","err":0}
+  ok   wolf: it moves, also with Windows animations off 3 frames waited for
+  ok   wolf: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   wolf: draws while nobody touches it 
+  ok   wolf: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.98, worst {"alone":0.98,"pointer":0.87,"full":1.73,"size":1.54,"phase":0.86,"theme":0.16}, frames 108
+  ok   wolf: never goes black 0.83
+  ok   wolf: no errors 
+  ok   wolf: moves again after another page 6609 ms
+blackhole moved after 505 ms
+blackhole {"state":"running","r":"nvt3d","frames":11,"gl":"ready","tier":"low","err":0}
+  ok   blackhole: it moves, also with Windows animations off 3 frames waited for
+  ok   blackhole: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   blackhole: draws while nobody touches it 
+  ok   blackhole: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.60, worst {"alone":0.6,"pointer":0.37,"full":0.89,"size":0.38,"phase":0.5,"theme":0.1}, frames 99
+  ok   blackhole: never goes black 0.96
+  ok   blackhole: no errors 
+  ok   blackhole: moves again after another page 5202 ms
+clockwork moved after 1008 ms
+clockwork {"state":"running","r":"nvt3d","frames":11,"gl":"ready","tier":"low","err":0}
+  ok   clockwork: it moves, also with Windows animations off 4 frames waited for
+  ok   clockwork: closed again, the picture lies flat in its place 0 0 matrix(1, 0, 0, 1, 0, 0)
+  ok   clockwork: draws while nobody touches it 
+  ok   clockwork: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 1.63, worst {"alone":1.63,"pointer":1.08,"full":2.97,"size":1.84,"phase":1.06,"theme":0.26}, frames 115
+  ok   clockwork: never goes black 0.68
+  ok   clockwork: no errors 
+  ok   clockwork: moves again after another page 10181 ms
+  ok   moon: standing still it is a picture, not an empty pane from the darkest to the lightest point 522
+  ok   moon: it stands still nvt3d
+  ok   sun: standing still it is a picture, not an empty pane from the darkest to the lightest point 718
+  ok   sun: it stands still nvt3d
+  ok   jellyfish: standing still it is a picture, not an empty pane from the darkest to the lightest point 654
+  ok   jellyfish: it stands still nvt3d
+  ok   planets: standing still it is a picture, not an empty pane from the darkest to the lightest point 765
+  ok   planets: it stands still nvt3d
+  ok   butterflies: standing still it is a picture, not an empty pane from the darkest to the lightest point 706
+  ok   butterflies: it stands still nvt2d
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForTimeout: Target page, context or browser has been closed
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/living.mjs:70:187 {
+  log: []
+}
+
+Node.js v24.24.0

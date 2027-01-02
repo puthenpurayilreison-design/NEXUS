@@ -1,0 +1,54 @@
+# A file that holds nothing
+  ok   a page of words cannot do anything: safe 
+  ok   and the file itself says so too 
+  ok   one question, with the fingerprint alone 
+# Several, with something bad among them
+  ok   the two bad ones are counted 
+  ok   they stand on top 
+  ok   why: it only looks like a PDF, and that is what a trojan does 
+  ok   Windows Defender has given it a name 
+  ok   who signed it, and VirusTotal waits for a key 
+  ok   nothing to take away, nothing to send 
+# The key
+  ok   half a key is refused 
+  ok   a wrong one too, by VirusTotal 
+  ok   the right one is kept 
+  ok   and is not in the page 
+# VirusTotal, asked and sent
+  ok   VirusTotal does not know it 
+  ok   the file has not left 
+  ok   before it goes, it is said what that means 
+  ok   a no is a no 
+  ok   sent, and the answer comes back 
+  ok   once, and without its name 
+  ok   now it counts as dangerous 
+  ok   and what kind it is 
+  ok   every engine can be read 
+# A false alarm stays quiet
+  ok   Windows Defender guesses, one of seventy agrees: safe, and why 
+# Your own word counts
+  ok   trusted, and no more red 
+  ok   also the next time 
+  ok   and taken back 
+# It stays when you go away
+  ok   the last look is still there 
+# Nobody is asked when you say so
+  ok   not one question 
+# This computer
+  ok   nine places 
+  ok   you see where it is looking 
+  ok   it comes to an end 
+  ok   it has been everywhere 
+  ok   the one that was hidden in the temporary folder is found 
+  FAIL and it is the only alarm on this computer Windows Defender is looking
+
+1 of 4, 4 files read
+
+Stop
+  ok   with a yes it goes 
+  ok   and the list says where it is 
+# In every theme
+  ok   nothing sticks out at 820 
+  ok   nothing sticks out at 390 
+  ok   the console is quiet 
+38 ok, 1 failed
