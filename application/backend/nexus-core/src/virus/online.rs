@@ -41,7 +41,7 @@ pub struct Listed {
 
 fn base(env: &str, real: &str) -> String {
     // Only a program built for tests listens to this.
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, test))]
     if let Ok(v) = std::env::var(env) {
         return v;
     }
@@ -159,7 +159,7 @@ impl Online {
         }
         let to = if size < MOST_PLAIN { format!("{}/files", vt()) } else {
             let v = self.ask(key, "/files/upload_url").await?;
-            v["data"].as_str().filter(|u| u.starts_with("https://") || cfg!(debug_assertions)).ok_or_else(|| said("VirusTotal gave no place for a file this large", "failed"))?.to_string()
+            v["data"].as_str().filter(|u| u.starts_with("https://") || cfg!(any(debug_assertions, test))).ok_or_else(|| said("VirusTotal gave no place for a file this large", "failed"))?.to_string()
         };
         let f = tokio::fs::File::open(path).await.map_err(gone)?;
         // Read piece by piece: the file need not fit in the memory.
@@ -210,7 +210,7 @@ fn vt() -> String {
     base("NEXUS_VT_API", "https://www.virustotal.com/api/v3")
 }
 fn pause() -> Duration {
-    if cfg!(debug_assertions) && std::env::var_os("NEXUS_VT_API").is_some() { Duration::from_millis(50) } else { PAUSE }
+    if cfg!(any(debug_assertions, test)) && std::env::var_os("NEXUS_VT_API").is_some() { Duration::from_millis(50) } else { PAUSE }
 }
 fn page(sha256: &str) -> String {
     format!("https://www.virustotal.com/gui/file/{sha256}")

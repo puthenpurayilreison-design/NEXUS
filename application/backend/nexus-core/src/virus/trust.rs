@@ -19,7 +19,7 @@ pub enum Seal {
 #[cfg(not(windows))]
 pub fn seal(_path: &Path) -> Option<Seal> {
     // Only a program built for tests listens to this.
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, test))]
     if std::env::var_os("NEXUS_VIRUS_TEST").is_some() {
         let n = _path.to_string_lossy().to_lowercase();
         return Some(if n.contains("signed") { Seal::Good { by: "Example Software".into() } } else { Seal::None });

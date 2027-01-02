@@ -16,7 +16,7 @@ pub enum Said {
 }
 
 fn program() -> Option<PathBuf> {
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, test))]
     if let Some(p) = std::env::var_os("NEXUS_DEFENDER_TEST") {
         return Some(p.into());
     }
