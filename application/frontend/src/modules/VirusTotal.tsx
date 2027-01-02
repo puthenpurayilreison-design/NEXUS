@@ -15,7 +15,8 @@ import { asList, filesIn, usePageDrop, type Incoming } from './files/bench';
 import { said, type Notify } from './files/JobList';
 import { Detail, FACE } from './virus/Detail';
 import { KeySheet } from './virus/KeySheet';
-import { bring, many, tell, useJob, WORDS, type Job, type Place, type Row, type Way } from './virus/look';
+import { Ending, FindScene, PcScene, Radar } from './virus/scenes';
+import { bring, many, tell, useJob, wordOf, type Job, type Place, type Row, type Way } from './virus/look';
 
 const PLACE: Record<string, { label: string; text: string; icon: LucideIcon }> = {
   running: { label: 'Running now', text: 'And who works the processor and the graphics card', icon: Activity },
@@ -31,25 +32,9 @@ const PLACE: Record<string, { label: string; text: string; icon: LucideIcon }> =
 const ONLINE = 'nexus.virus.online';
 const readOnline = () => { try { return localStorage.getItem(ONLINE) !== 'no'; } catch { return true; } };
 
-/** A sheet of paper, and something in it that does not belong there. */
-const Scene: React.FC = () => (
-  <div className="fw-scene sx-scene" aria-hidden="true">
-    <svg viewBox="0 0 240 200" width="240" height="200">
-      <rect x="58" y="26" width="112" height="146" rx="13" className="sx-paper" />
-      {[46, 60, 74, 88, 102, 116, 130, 144].map((y, i) => <rect key={y} x="72" y={y} width={[84, 66, 78, 58, 84, 70, 80, 46][i]} height="6" rx="3" className="sx-ink" />)}
-      <circle cx="146" cy="104" r="42" className="vx-lens" />
-      <g className="vx-bug" transform="translate(146 104)">
-        <path d="M-17-9l-9-6M-18 1h-11M-16 10l-9 7M17-9l9-6M18 1h11M16 10l9 7M-5-17l-4-8M5-17l4-8" />
-        <ellipse rx="14" ry="17" /><path d="M0-16V16M-13-5h26" />
-      </g>
-      <circle cx="146" cy="104" r="42" className="vx-rim" /><path d="M177 135l25 26" className="vx-grip" />
-    </svg>
-  </div>
-);
-
 const Tile: React.FC<{ p: Place }> = ({ p }) => {
   const { label, text, icon: Icon } = PLACE[p.id] ?? { label: p.id, text: '', icon: AppWindow };
-  const said = p.state === 'looking' ? 'Looking' : p.state === 'done' ? (p.odd ? `${many(p.odd, 'thing')} to look at` : p.looked ? `${many(p.looked, 'thing')}, nothing strange` : 'Nothing there') : p.state === 'closed' ? p.why : p.state === 'none' ? 'Not on this computer' : text;
+  const said = p.state === 'looking' ? 'Looking' : p.state === 'done' ? (p.odd ? `${many(p.odd, 'dangerous thing')}` : p.looked ? `${many(p.looked, 'thing')}, all well` : 'Nothing there') : p.state === 'closed' ? p.why : p.state === 'none' ? 'Not on this computer' : text;
   return (
     <li data-state={p.state} data-odd={p.odd > 0 || undefined}>
       <i><Icon size={19} /></i>
@@ -60,31 +45,33 @@ const Tile: React.FC<{ p: Place }> = ({ p }) => {
 };
 
 /** One sentence for everything, and never more than is known. */
-const verdict = (j: Job): { level: Row['level']; title: string; text: string } => {
-  const n = (l: Row['level']) => j.rows.filter((r) => r.level === l && !r.binned).length, bad = n('danger'), odd = n('watch');
-  const all = j.what === 'pc' ? 'this computer' : many(j.looked, 'file');
-  if (bad) return { level: 'danger', title: bad === 1 ? 'One is dangerous' : `${bad} are dangerous`, text: `Do not open ${bad === 1 ? 'it' : 'them'}.${odd ? ` ${odd === 1 ? 'Another one needs' : `${odd} more need`} a look.` : ''}` };
-  if (odd) return { level: 'watch', title: odd === 1 ? 'One needs a look' : `${odd} need a look`, text: 'Strange is not bad: open each one to see why, and decide.' };
-  return { level: 'quiet', title: j.looked || j.what === 'pc' ? `Nothing found in ${all}` : 'There was nothing to look at', text: 'Nobody who was asked found anything. A virus that is new today can still get past everybody.' };
+const verdict = (j: Job): { level: Row['level']; safe: boolean; title: string; text: string } => {
+  const live = j.rows.filter((r) => !r.binned), bad = live.filter((r) => r.level === 'danger').length, open = live.filter((r) => r.level === 'watch' && !r.threat).length, extra = live.filter((r) => r.level === 'watch' && r.threat).length, shut = live.filter((r) => r.level === 'unread').length;
+  const rest = [extra && `${many(extra, 'unwanted program')}, no virus.`, open && `${open === 1 ? 'One is' : `${open} are`} not known to anybody yet: no alarm, ask VirusTotal to be sure.`, shut && `${open || extra ? 'And ' : ''}${many(shut, 'file')} could not be read.`].filter(Boolean).join(' ');
+  if (bad) return { level: 'danger', safe: false, title: bad === 1 ? 'One is dangerous' : `${bad} are dangerous`, text: `Do not open ${bad === 1 ? 'it' : 'them'}. ${rest}`.trim() };
+  if (!j.looked && !live.length) return { level: 'unread', safe: false, title: 'There was nothing to look at', text: 'The folder is empty.' };
+  if (live.length && shut === live.length && j.what === 'files') return { level: 'unread', safe: false, title: 'It could not be read', text: 'Another program holds it, or an antivirus has taken it away.' };
+  const safe = j.what === 'files' && live.length === j.looked && live.every((r) => r.safe);
+  return { level: 'quiet', safe, title: j.what === 'pc' ? 'Nothing dangerous on this PC' : safe ? (j.looked === 1 ? 'Safe' : `All ${j.looked.toLocaleString('en-GB')} are safe`) : extra || open ? 'Nothing dangerous' : j.looked === 1 ? 'Looks safe' : `${many(j.looked, 'file')}, and they look safe`, text: rest || (safe ? 'There is somebody who vouches for it, or it cannot do anything by itself.' : 'Nobody who was asked found anything.') };
 };
 
 const List: React.FC<{ rows: Row[]; chosen: number | null; onChoose: (id: number) => void; rest: number }> = ({ rows, chosen, onChoose, rest }) => (
   <aside className="nx-card sf vx-list" aria-label="What was looked at" data-testid="vx-list">
     <ul>
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const Icon = FACE[r.level];
         return (
-          <li key={r.id} className="sf-row" data-on={r.id === chosen || undefined} data-level={r.level} data-testid="vx-row">
+          <li key={r.id} className="sf-row" data-on={r.id === chosen || undefined} data-level={r.level} data-safe={r.safe || undefined} data-testid="vx-row" style={{ '--n': Math.min(i, 14) } as React.CSSProperties}>
             <button type="button" aria-current={r.id === chosen || undefined} title={r.line || r.path} onClick={() => onChoose(r.id)}>
               <span className="sf-thumb" style={{ width: 36, height: 36 }} aria-hidden="true"><Icon size={18} /></span>
-              <span className="sf-text"><b>{r.name}</b><small>{r.binned ? 'In the Recycle Bin' : [WORDS[r.level].short, PLACE[r.place]?.label ?? r.place].filter(Boolean).join(', ')}</small></span>
+              <span className="sf-text"><b>{r.name}</b><small>{[wordOf(r), PLACE[r.place]?.label ?? r.place].filter(Boolean).join(', ')}</small></span>
               {r.virustotal?.state === 'waiting' ? <ProgressRing value={null} size={18} stroke={2.4} label="Waiting for VirusTotal" /> : <span />}
             </button>
           </li>
         );
       })}
     </ul>
-    {rest > 0 && <p className="vx-rest">And {many(rest, 'file')} where nothing was found</p>}
+    {rest > 0 && <p className="vx-rest">And {many(rest, 'file')} more that look safe</p>}
   </aside>
 );
 
@@ -93,7 +80,7 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
   const job = useJob();
   const [part, setPart] = useState<Part>('files'), [over, setOver] = useState<string[] | null>(null), [way, setWay] = useState<Way | null>(null);
   const [online, setOnline] = useState(readOnline), [there, setThere] = useState(false), [keyOpen, setKeyOpen] = useState(false);
-  const [chosen, setChosen] = useState<number | null>(null), [asking, setAsking] = useState(false), [ask, setAsk] = useState<{ what: 'send' | 'bin'; r: Row } | null>(null), lastAsk = useRef(ask);
+  const [chosen, setChosen] = useState<number | null>(null), [asking, setAsking] = useState(false), [ask, setAsk] = useState<{ what: 'send' | 'bin' | 'trust'; r: Row } | null>(null), lastAsk = useRef(ask);
   if (ask) lastAsk.current = ask;
   const stop = useRef<AbortController | null>(null);
   useEffect(() => { void nexusRpc<{ there: boolean }>('virus_key').then((r) => setThere(r.there)).catch(() => undefined); }, []);
@@ -136,7 +123,6 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
   const order = useMemo(() => { const w = { danger: 0, watch: 1, unread: 2, quiet: 3 }; return [...(mine?.rows ?? [])].sort((a, b) => Number(a.binned) - Number(b.binned) || w[a.level] - w[b.level] || a.id - b.id); }, [mine]);
   const row = order.find((r) => r.id === chosen) ?? order[0] ?? null;
   const end = mine && mine.state !== 'working' && mine.state !== '' ? verdict(mine) : null;
-  const Face = end ? FACE[end.level] : ScanSearch;
   const flip = (on: boolean) => { setOnline(on); try { localStorage.setItem(ONLINE, on ? 'yes' : 'no'); } catch { /* only for this time */ } };
 
   return (
@@ -150,15 +136,15 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
 
       {way ? (
         <section className="nx-card vx-now" aria-live="polite">
-          <ProgressRing value={way.share * 100} size={54} stroke={4} label="Bringing the files in" />
+          <Radar share={way.share} label="Bringing the files in" />
           <div><h3>Bringing {many(way.of, 'file')} in</h3><p>{way.of > 1 ? `${way.done} of ${way.of}` : 'NEXUS looks at a copy. Yours stays as it is'}</p></div>
           <GlassButton size="sm" onClick={() => stop.current?.abort()}><Square className="w-4 h-4" /> Stop</GlassButton>
         </section>
       ) : mine && mine.state !== '' ? (
         <section className="nx-card vx-now" data-level={end?.level} aria-live="polite" data-testid="vx-verdict">
-          {working ? <ProgressRing value={mine.of > 1 ? (mine.done / mine.of) * 100 : null} size={54} stroke={4} label={mine.stage} /> : <i><Face size={28} /></i>}
+          {working ? <Radar share={mine.of > 1 ? mine.done / mine.of : null} label={mine.stage} /> : <Ending key={`${mine.n}${end!.level}${end!.safe}`} level={end!.level} safe={end!.safe} />}
           <div>
-            <h3>{working ? mine.stage : mine.state === 'stopped' && end!.level === 'quiet' ? 'Stopped before the end' : end!.title}</h3>
+            <h3>{working ? mine.stage : mine.state === 'stopped' && end!.level !== 'danger' ? 'Stopped before the end' : end!.title}</h3>
             <p>{working ? [mine.of > 1 && `${mine.done} of ${mine.of}`, mine.looked > 0 && `${many(mine.looked, 'file')} read`].filter(Boolean).join(', ') || 'One moment' : mine.state === 'stopped' ? `${many(mine.looked, 'file')} read, the rest was left out.` : end!.text}{mine.more && !working ? ' The folder has more than 20,000 files: only those were looked at.' : ''}</p>
           </div>
           {working ? <GlassButton size="sm" onClick={() => void act('virus_stop', {}, 'It could not be stopped.')} testId="vx-stop"><Square className="w-4 h-4" /> Stop</GlassButton>
@@ -167,7 +153,7 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
         </section>
       ) : part === 'files' ? (
         <>
-          <DropCard scene={<Scene />} title="Is it safe to open?" text="Drop anything: a program, a document, an archive, a whole folder. As large as you like. NEXUS looks inside without opening it, and asks others who know it." over={over !== null} folders={!picks} onFiles={(l) => void add(l)} testId="vx-drop">
+          <DropCard scene={<FindScene />} title="Is it safe to open?" text="Drop anything: a program, a document, an archive, a whole folder. As large as you like. NEXUS looks inside without opening it, and asks others who know it." over={over !== null} folders={!picks} onFiles={(l) => void add(l)} testId="vx-drop">
             {picks && <div className="fw-drop-do"><GlassButton onClick={() => void folder()}>Choose a folder</GlassButton></div>}
           </DropCard>
           <ul className="sx-facts">
@@ -176,6 +162,7 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
         </>
       ) : (
         <section className="nx-card vx-start">
+          <PcScene />
           <div><h3>Look where they hide</h3><p>Nine places where viruses, trojans and miners settle down. Nothing is changed and nothing is deleted.</p></div>
           <GlassButton variant="primary" disabled={busy} onClick={sweep} testId="vx-sweep"><ScanSearch className="w-4 h-4" /> Look at this PC</GlassButton>
         </section>
@@ -187,12 +174,12 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
       )}
 
       {row && mine && !way && (
-        <div className="xb">
+        <div className="xb" data-one={order.length === 1 && mine.looked < 2 && part === 'files' ? true : undefined}>
           <List rows={order} chosen={row.id} onChoose={setChosen} rest={Math.max(0, mine.what === 'files' ? mine.looked - mine.rows.length : 0)} />
           <div className="xb-view">
             <Detail key={row.id} r={row} job={mine} keyThere={there} busy={asking} onKey={() => setKeyOpen(true)}
               onAsk={() => { setAsking(true); void act('virus_ask', { id: row.id }, 'VirusTotal could not be asked.').finally(() => setAsking(false)); }}
-              onSend={() => setAsk({ what: 'send', r: row })} onBin={() => setAsk({ what: 'bin', r: row })}
+              onSend={() => setAsk({ what: 'send', r: row })} onBin={() => setAsk({ what: 'bin', r: row })} onTrust={(on) => (on && row.level === 'danger' ? setAsk({ what: 'trust', r: row }) : void act('virus_trust', { id: row.id, on }, 'It could not be written down.'))}
               onShow={() => void nexusRpc('virus_show', { id: row.id }).catch((e) => wrong(e, 'The folder could not be opened.'))}
               onCopy={() => void copyTextToClipboard(row.sha256).then((ok) => notify(ok ? 'Fingerprint copied' : 'It could not be copied', ok ? 'success' : 'error'))} />
           </div>
@@ -203,13 +190,13 @@ export const VirusTotal: React.FC<{ notify: Notify }> = ({ notify }) => {
       <KeySheet open={keyOpen} there={there} notify={notify} onClose={() => setKeyOpen(false)} onChanged={setThere} />
       <ConfirmDialog
         open={ask !== null}
-        danger={lastAsk.current?.what === 'bin'}
-        title={lastAsk.current?.what === 'bin' ? 'Move it to the Recycle Bin?' : 'Send this file to VirusTotal?'}
-        message={lastAsk.current?.what === 'bin' ? `${lastAsk.current.r.name} goes to the Recycle Bin, where you can get it back. Close the program first if it is running.` : `${lastAsk.current?.r.name ?? ''}, ${formatBytes(lastAsk.current?.r.size ?? 0)}. Those who work with VirusTotal can read it and keep it, and it cannot be taken back. Do not send documents, photos or anything with your data in it.`}
-        confirmLabel={lastAsk.current?.what === 'bin' ? 'Move it' : 'Send it'}
+        danger={lastAsk.current?.what !== 'send'}
+        title={{ bin: 'Move it to the Recycle Bin?', send: 'Send this file to VirusTotal?', trust: 'Trust a file that was found dangerous?' }[lastAsk.current?.what ?? 'send']}
+        message={lastAsk.current?.what === 'bin' ? `${lastAsk.current.r.name} goes to the Recycle Bin, where you can get it back. Close the program first if it is running.` : lastAsk.current?.what === 'trust' ? `${lastAsk.current.r.why}. NEXUS will call ${lastAsk.current.r.name} safe from now on. Do it only if you made it yourself, or know very well where it comes from.` : `${lastAsk.current?.r.name ?? ''}, ${formatBytes(lastAsk.current?.r.size ?? 0)}. Those who work with VirusTotal can read it and keep it, and it cannot be taken back. Do not send documents, photos or anything with your data in it.`}
+        confirmLabel={{ bin: 'Move it', send: 'Send it', trust: 'Trust it' }[lastAsk.current?.what ?? 'send']}
         confirmTestId="vx-yes"
         onCancel={() => setAsk(null)}
-        onConfirm={() => { const a = ask; setAsk(null); if (a) void act(a.what === 'bin' ? 'virus_bin' : 'virus_send', { id: a.r.id, confirmed: true }, a.what === 'bin' ? 'It could not be moved.' : 'It could not be sent.'); }}
+        onConfirm={() => { const a = ask; setAsk(null); if (a) void act({ bin: 'virus_bin', send: 'virus_send', trust: 'virus_trust' }[a.what], { id: a.r.id, confirmed: true, on: true }, { bin: 'It could not be moved.', send: 'It could not be sent.', trust: 'It could not be written down.' }[a.what]); }}
       />
     </div>
   );

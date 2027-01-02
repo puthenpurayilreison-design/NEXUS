@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { nexusRpc, stageWorkspaceFile } from '../../api/client';
 import { placeOf } from '../../utils/places';
 import type { Incoming } from '../files/bench';
+import type { Threat } from './threats';
 
 export type Level = 'quiet' | 'unread' | 'watch' | 'danger';
 export interface Sign { weight: 'note' | 'odd' | 'bad'; text: string }
@@ -10,7 +11,7 @@ export type Seal = { state: 'good' | 'stranger'; by: string } | { state: 'broken
 export interface Opinion { state: 'known' | 'unknown' | 'busy' | 'key' | 'failed' | 'waiting'; bad: number; odd: number; of: number; names: [string, string][]; known_as: string; at: number | null; why: string; link: string }
 export interface Listed { state: 'known' | 'bad' | 'unknown' | 'failed'; name: string; from: string; trust: number | null }
 export interface Row {
-  id: number; name: string; path: string; place: string; line: string; size: number; kind: string; sha256: string; level: Level; signs: Sign[]; seal: Seal | null;
+  id: number; name: string; path: string; place: string; line: string; size: number; kind: string; sha256: string; level: Level; why: string; threat: Threat | null; safe: boolean; trusted: boolean; signs: Sign[]; seal: Seal | null;
   defender: string | null; listed: Listed | null; virustotal: Opinion | null; sent: number | null; copy: boolean; binned: boolean; wrong: string;
 }
 export interface Place { id: string; state: 'waiting' | 'looking' | 'done' | 'closed' | 'none'; looked: number; odd: number; why: string }
@@ -70,7 +71,10 @@ export async function bring(list: Incoming[], told: (w: Way) => void, stop: Abor
 export const many = (n: number, one: string, more = `${one}s`): string => `${n.toLocaleString('en-GB')} ${n === 1 ? one : more}`;
 export const WORDS: Record<Level, { short: string; title: string }> = {
   danger: { short: 'Dangerous', title: 'Do not open it' },
-  watch: { short: 'Look at it', title: 'This needs a look' },
+  watch: { short: 'Not sure yet', title: 'Nobody can say yet' },
   unread: { short: 'Not read', title: 'NEXUS could not read it' },
-  quiet: { short: 'Nothing found', title: 'Nothing found' },
+  quiet: { short: 'Looks safe', title: 'Looks safe' },
 };
+/** "Safe" only where somebody vouches for it: a seal, seventy antiviruses, you, or a file that cannot do anything by itself. */
+export const wordOf = (r: Row): string => (r.binned ? 'In the Recycle Bin' : r.trusted ? 'Trusted by you' : r.safe ? 'Safe' : r.level === 'watch' && r.threat ? 'Unwanted' : WORDS[r.level].short);
+export const titleOf = (r: Row): string => (r.binned ? 'In the Recycle Bin' : r.trusted ? 'You trust it' : r.safe ? 'Safe' : r.level === 'watch' && r.threat ? 'Not a virus, but unwanted' : WORDS[r.level].title);

@@ -10,14 +10,17 @@ Una sezione nuova contro i virus, file e cartelle nel Vault, e Living Art che to
 
 ### Virus Total, la versione di NEXUS
 
-- **Un file, una cartella, un programma:** lo trascini e NEXUS ci guarda dentro senza aprirlo. Nessun limite di grandezza suo. Dice che cos'è davvero (un programma che si finge una foto o un PDF), chi l'ha firmato, se contiene le parole di un miner o di un virus che blocca i file, e che cosa ne pensa Windows Defender.
-- **Questo PC:** nove posti dove virus, trojan e miner si nascondono: quello che gira adesso e quanto usa processore e scheda grafica, l'avvio, le attività pianificate, i servizi, le modifiche a Windows, le cartelle temporanee, i download, le cartelle nascoste, le estensioni dei browser.
+- **Un file, una cartella, un programma:** lo trascini e NEXUS ci guarda dentro senza aprirlo. Nessun limite di grandezza suo. Dice che cos'è davvero, chi l'ha firmato, che cosa fa e che cosa ne pensa Windows Defender.
+- **Rosso solo quando è pericoloso davvero:** tanti antivirus sono lo stesso motore con nomi diversi e contano una volta; un nome come «generic» o «!ml» è un sospetto, non una prova. Un programma firmato, o che settanta antivirus trovano pulito, resta verde anche se Windows Defender tira a indovinare. Quando c'è chi garantisce, c'è scritto **Safe**.
+- **Venti tipi di minaccia, ognuno spiegato in una frase:** virus, worm, trojan, ransomware, spyware, keylogger, infostealer, adware, rootkit, backdoor, RAT, dropper, downloader, miner, wiper, bot, macro, bootkit, scareware, programmi indesiderati. Da solo, senza internet, NEXUS riconosce chi ruba le password dei browser, chi scrive i tasti, chi chiede un riscatto, chi fa lavorare il PC per le monete, chi cancella il disco e le macro che scaricano programmi.
+- **Questo PC:** nove posti dove si nascondono: quello che gira adesso e quanto usa processore e scheda grafica, l'avvio, le attività pianificate, i servizi, le modifiche a Windows, le cartelle temporanee, i download, le cartelle nascoste, le estensioni dei browser.
 - **Chiede anche agli altri, con la sola impronta del file:** l'elenco pubblico CIRCL, senza bisogno di niente, e VirusTotal con la tua chiave gratuita. Il file parte solo se dici sì per quel file, fino a 650 MB, e senza il suo nome.
-- **Non promette quello che non sa:** dice «non è stato trovato niente», mai «è sicuro». Non cancella niente da solo: con un sì, un file va nel Cestino.
+- **La tua parola conta:** «I know it, trust it», e quel file non dà più avvisi. Niente viene cancellato da solo: con un sì, un file va nel Cestino.
+- **Disegni che raccontano:** la lente cerca nella pagina, il radar gira finché lavora, lo scudo si chiude su quello che è sicuro e una campana di vetro scende su quello che è pericoloso.
 
 ### Private Vault
 
-- **Parte nuova «Files»:** immagini, file e cartelle intere, ognuno con titolo, nome e descrizione. Tutto cifrato, anche i nomi, fino a 4 GB per file. Mentre entrano non vengono mai scritti in chiaro sul disco. Le immagini si guardano grandi dentro il Vault, e una cartella esce con la stessa forma.
+- **Parte nuova «Files»:** immagini, file e cartelle intere, ognuno con titolo, nome e descrizione. Tutto cifrato, anche i nomi, fino a 4 GB per file. Mentre entrano non vengono mai scritti in chiaro sul disco. Le immagini si guardano grandi dentro il Vault, e una cartella esce con la stessa forma. Quando è vuota, una cassaforte mostra come funziona.
 - **Codici di recupero:** messi nel campo della chiave 2FA (per esempio `abcde-12345`), NEXUS li riconosce e con un clic li tiene nelle note della voce. Prima diceva solo che non erano una chiave.
 
 ### Living Art

@@ -40,18 +40,39 @@ async fn a_folder_is_looked_through_and_the_worst_comes_first() {
 }
 
 #[test]
-fn what_counts_as_danger() {
-    let r = || blank("a.exe".into(), Path::new("/a.exe"), "");
-    let vt = |bad, odd| Some(Opinion { state: "known".into(), bad, odd, of: 70, ..Opinion::default() });
-    assert_eq!(level(&r()), Level::Quiet);
-    assert_eq!(level(&Row { virustotal: vt(1, 0), ..r() }), Level::Watch);
-    assert_eq!(level(&Row { virustotal: vt(3, 0), ..r() }), Level::Danger);
-    assert_eq!(level(&Row { defender: Some("Trojan".into()), ..r() }), Level::Danger);
-    assert_eq!(level(&Row { wrong: "no".into(), ..r() }), Level::Unread);
-    // A good seal explains a strange place, never a miner or a lie.
-    let mut a = Row { seal: Some(Seal::Good { by: "X".into() }), signs: vec![sign(Weight::Odd, "loose"), sign(Weight::Odd, "mines coins"), sign(Weight::Bad, "lie")], ..r() };
+fn a_good_seal_explains_what_is_strange() {
+    let mut a = Row { seal: Some(Seal::Good { by: "X".into() }), signs: vec![sign(Weight::Odd, "loose"), sign(Weight::Odd, "mines coins"), sign(Weight::Bad, "lie")], ..blank("a.exe".into(), Path::new("/a.exe"), "") };
     weigh(&mut a);
-    assert_eq!(a.signs.iter().map(|s| s.weight).collect::<Vec<_>>(), [Weight::Note, Weight::Odd, Weight::Bad]);
+    assert_eq!(a.signs.iter().map(|s| s.weight).collect::<Vec<_>>(), [Weight::Note, Weight::Odd, Weight::Note]);
+}
+
+/// Programs, libraries and scripts that thousands of people use every day, as they lie on this computer: not one of them may raise
+/// anything. By hand, and on GitHub's Windows at every change: `cargo test no_false_alarm -- --ignored --nocapture`.
+#[test]
+#[ignore = "reads thousands of files"]
+fn no_false_alarm_on_programs_everybody_uses() {
+    let roots: &[&str] = if cfg!(windows) { &[r"C:\Program Files", r"C:\Program Files (x86)", r"C:\Windows\System32", r"C:\Windows\SysWOW64", r"C:\Strawberry", r"C:\msys64", r"C:\hostedtoolcache", r"C:\ProgramData\chocolatey"] } else { &["/usr", "/opt", "/home"] };
+    let began = std::time::Instant::now();
+    let (mut read_, mut programs, mut signed, mut wrong, mut asked) = (0, 0, 0, vec![], vec![]);
+    for root in roots {
+        let (all, _) = crate::given::walk_all(Path::new(root), 400_000);
+        // Evenly through each place, not only its beginning.
+        let all: Vec<_> = all.into_iter().filter(|p| !p.components().any(|c| matches!(c.as_os_str().to_str(), Some("target" | "nexus")))).filter(|p| { let e = signs::ext(&p.to_string_lossy()); signs::runs_by_name(&p.to_string_lossy()) || matches!(e.as_str(), "py" | "pdf" | "zip" | "docx" | "jar" | "so") || e.is_empty() }).collect();
+        let step = (all.len() / 6000).max(1);
+        for p in all.iter().step_by(step) {
+            if began.elapsed() > Duration::from_secs(900) { break; }
+            let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let r = read(blank(name, p, ""), Some(p), true);
+            read_ += 1;
+            programs += usize::from(r.acts);
+            signed += usize::from(matches!(r.seal, Some(Seal::Good { .. })));
+            let line = || format!("{} {:?}", r.path, r.signs.iter().filter(|s| s.weight > Weight::Note).map(|s| &s.text).collect::<Vec<_>>());
+            match r.level { Level::Danger => wrong.push(line()), Level::Watch => asked.push(line()), _ => {} }
+        }
+    }
+    println!("::notice title=Virus Total, false alarms::{read_} files read in {} s, {programs} of them can act, {signed} signed: {} false alarms, {} questions", began.elapsed().as_secs(), wrong.len(), asked.len());
+    for l in asked.iter().take(30) { println!("question: {l}"); }
+    assert!(wrong.is_empty() && asked.is_empty(), "false alarms {}: {:#?} questions {}: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)], asked.len(), &asked[..asked.len().min(20)]);
 }
 
 /// A VirusTotal and a CIRCL of our own, on this computer.

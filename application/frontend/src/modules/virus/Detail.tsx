@@ -1,14 +1,16 @@
 /** Virus Total › one file: what NEXUS saw in it, who else was asked and what they said, and what can be done with it. */
 import React, { useState } from 'react';
-import { BadgeCheck, BadgeX, CircleAlert, CircleCheck, CloudUpload, Copy, ExternalLink, FolderOpen, Globe, Info, KeyRound, LibraryBig, OctagonAlert, ShieldCheck, ShieldQuestion, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, BadgeX, CircleAlert, CircleCheck, CloudUpload, Copy, ExternalLink, FolderOpen, Globe, Info, KeyRound, LibraryBig, OctagonAlert, ShieldCheck, ShieldQuestion, Trash2, CircleHelp, Undo2, UserCheck, type LucideIcon } from 'lucide-react';
 import { formatBytes, openExternalUrl } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { Busy } from '../../components/sea';
 import { LANG } from '../../utils/lang';
-import { MOST_SENT, WORDS, type Job, type Level, type Row, type Sign } from './look';
+import { MOST_SENT, titleOf, type Job, type Level, type Row, type Sign } from './look';
+import { Ending } from './scenes';
+import { THREATS } from './threats';
 
-export const FACE: Record<Level, LucideIcon> = { danger: OctagonAlert, watch: TriangleAlert, unread: ShieldQuestion, quiet: ShieldCheck };
-const SIGN: Record<Sign['weight'], LucideIcon> = { bad: OctagonAlert, odd: TriangleAlert, note: Info };
+export const FACE: Record<Level, LucideIcon> = { danger: OctagonAlert, watch: CircleHelp, unread: ShieldQuestion, quiet: ShieldCheck };
+const SIGN: Record<Sign['weight'], LucideIcon> = { bad: OctagonAlert, odd: CircleHelp, note: Info };
 
 const Who: React.FC<{ icon: LucideIcon; who: string; tone?: 'bad' | 'odd' | 'good'; children: React.ReactNode; end?: React.ReactNode }> = ({ icon: Icon, who, tone, children, end }) => (
   <li data-tone={tone}><Icon size={18} /><div><b>{who}</b><span>{children}</span></div>{end}</li>
@@ -24,9 +26,9 @@ const Virustotal: React.FC<{ r: Row; keyThere: boolean; onAsk: () => void; onKey
   const hits = v.bad + v.odd;
   return (
     <>
-      <Who icon={Globe} who="VirusTotal" tone={v.bad >= 3 ? 'bad' : hits ? 'odd' : 'good'} end={v.link ? <button type="button" className="nx-icon-btn" aria-label="Open the report on virustotal.com" title="Open the report on virustotal.com" onClick={() => openExternalUrl(v.link)}><ExternalLink size={16} /></button> : undefined}>
-        {hits ? `${hits} of ${v.of} antiviruses say it is bad${hits < 3 ? '. So few are often wrong' : ''}` : `None of ${v.of} antiviruses found anything`}{v.at ? `. Last look ${new Date(v.at * 1000).toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
-        <i className="vx-bar" aria-hidden="true"><em style={{ width: `${v.of ? (hits / v.of) * 100 : 0}%` }} /></i>
+      <Who icon={Globe} who="VirusTotal" tone={hits && r.level === 'danger' ? 'bad' : hits && r.level !== 'quiet' ? 'odd' : 'good'} end={v.link ? <button type="button" className="nx-icon-btn" aria-label="Open the report on virustotal.com" title="Open the report on virustotal.com" onClick={() => openExternalUrl(v.link)}><ExternalLink size={16} /></button> : undefined}>
+        {hits ? `${hits} of ${v.of} antiviruses say it is bad${r.level === 'quiet' ? '. Many share one engine or only guess: a false alarm' : ''}` : `None of ${v.of} antiviruses found anything`}{v.at ? `. Last look ${new Date(v.at * 1000).toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
+        <i className="vx-bar" aria-hidden="true"><em data-calm={r.level === 'quiet' || undefined} style={{ width: `${v.of ? (hits / v.of) * 100 : 0}%` }} /></i>
       </Who>
       {v.names.length > 0 && (
         <li className="vx-names">
@@ -38,21 +40,23 @@ const Virustotal: React.FC<{ r: Row; keyThere: boolean; onAsk: () => void; onKey
   );
 };
 
-export const Detail: React.FC<{ r: Row; job: Job; keyThere: boolean; busy: boolean; onAsk: () => void; onKey: () => void; onSend: () => void; onShow: () => void; onBin: () => void; onCopy: () => void }> = ({ r, job, keyThere, busy, onAsk, onKey, onSend, onShow, onBin, onCopy }) => {
-  const Icon = FACE[r.level], file = r.path !== '' && r.size > 0;
+export const Detail: React.FC<{ r: Row; job: Job; keyThere: boolean; busy: boolean; onAsk: () => void; onKey: () => void; onSend: () => void; onShow: () => void; onBin: () => void; onCopy: () => void; onTrust: (on: boolean) => void }> = ({ r, job, keyThere, busy, onAsk, onKey, onSend, onShow, onBin, onCopy, onTrust }) => {
+  const file = r.path !== '' && r.size > 0;
   const can = (r.level === 'danger' || r.level === 'watch') && file && !r.copy && !r.binned && r.place !== 'hooks' && r.place !== 'browsers';
-  const l = r.listed;
+  const l = r.listed, t = r.threat ? THREATS[r.threat] : null;
   return (
     <div className="vx-one" data-level={r.level} data-testid="vx-detail">
       <section className="nx-card vx-head">
-        <i><Icon size={26} /></i>
+        <Ending level={r.level} safe={r.safe} unwanted={r.threat !== null && r.level === 'watch'} size={88} />
         <div>
-          <small>{r.binned ? 'In the Recycle Bin' : WORDS[r.level].title}</small>
+          <small>{titleOf(r)}</small>
           <h3>{r.name}</h3>
           <p>{[r.kind, file ? formatBytes(r.size) : ''].filter(Boolean).join(', ')}</p>
+          {r.why && !r.binned && <p className="vx-why">{r.why}.</p>}
           {(r.line || (!r.copy && r.path)) && <code>{r.line || r.path}</code>}
         </div>
       </section>
+      {t && <section className="nx-card vx-threat" data-testid="vx-threat"><i><t.icon size={24} /></i><div><h4>{t.name}</h4><p>{t.text}</p></div></section>}
       <section className="nx-card vx-part">
         <h4>What NEXUS saw</h4>
         {r.signs.length ? <ul className="vx-signs">{r.signs.map((s) => { const I = SIGN[s.weight]; return <li key={s.text} data-weight={s.weight}><I size={16} /><span>{s.text}.</span></li>; })}</ul>
@@ -62,7 +66,7 @@ export const Detail: React.FC<{ r: Row; job: Job; keyThere: boolean; busy: boole
         <h4>Who was asked</h4>
         <ul className="vx-who">
           {r.seal && <Who icon={r.seal.state === 'broken' ? BadgeX : BadgeCheck} who="Signature" tone={r.seal.state === 'good' ? 'good' : r.seal.state === 'broken' ? 'bad' : undefined}>{r.seal.state === 'good' ? `Signed by ${r.seal.by || 'somebody Windows trusts'}, and not changed since` : r.seal.state === 'stranger' ? `Signed by ${r.seal.by || 'somebody'}, whom Windows does not trust` : r.seal.state === 'broken' ? 'Changed after it was signed' : 'Nobody signed it'}</Who>}
-          <Who icon={ShieldCheck} who="Windows Defender" tone={r.defender ? 'bad' : job.defender === 'clean' || job.defender === 'found' ? 'good' : undefined}>{r.defender ? `Calls it ${r.defender}` : job.defender === 'clean' || job.defender === 'found' ? (job.what === 'pc' && r.place !== 'downloads' && r.place !== 'temp' && job.state !== 'done' ? 'Has not got to it yet' : 'Found nothing') : job.defender_why || 'Not asked yet'}</Who>
+          <Who icon={ShieldCheck} who="Windows Defender" tone={r.defender ? (r.level === 'danger' ? 'bad' : 'odd') : job.defender === 'clean' || job.defender === 'found' ? 'good' : undefined}>{r.defender ? `Calls it ${r.defender}` : job.defender === 'clean' || job.defender === 'found' ? (job.what === 'pc' && r.place !== 'downloads' && r.place !== 'temp' && job.state !== 'done' ? 'Has not got to it yet' : 'Found nothing') : job.defender_why || 'Not asked yet'}</Who>
           {l && l.state !== 'failed' && <Who icon={LibraryBig} who="List of known files (CIRCL)" tone={l.state === 'bad' ? 'bad' : l.state === 'known' ? 'good' : undefined}>{l.state === 'bad' ? 'Known, and known to be bad' : l.state === 'known' ? `Known${l.name ? ` as ${l.name}` : ''}. That says what it is, not that it is good` : 'Not in the list, as most small programs'}</Who>}
           <Virustotal r={r} keyThere={keyThere} onAsk={onAsk} onKey={onKey} busy={busy} />
         </ul>
@@ -70,6 +74,8 @@ export const Detail: React.FC<{ r: Row; job: Job; keyThere: boolean; busy: boole
       <div className="vx-do">
         {keyThere && file && !r.binned && r.sent === null && r.virustotal?.state === 'unknown' && <GlassButton variant="primary" disabled={r.size > MOST_SENT} title={r.size > MOST_SENT ? 'VirusTotal takes files up to 650 MB' : undefined} onClick={onSend} testId="vx-send"><CloudUpload className="w-4 h-4" /> Send it to VirusTotal</GlassButton>}
         {can && <GlassButton variant="danger" onClick={onBin} testId="vx-bin"><Trash2 className="w-4 h-4" /> Move to the Recycle Bin</GlassButton>}
+        {(r.level === 'danger' || r.level === 'watch') && file && !r.binned && <GlassButton onClick={() => onTrust(true)} testId="vx-trust"><UserCheck className="w-4 h-4" /> I know it, trust it</GlassButton>}
+        {r.trusted && <GlassButton onClick={() => onTrust(false)} testId="vx-untrust"><Undo2 className="w-4 h-4" /> Trust it no more</GlassButton>}
         {file && !r.copy && !r.binned && <GlassButton onClick={onShow}><FolderOpen className="w-4 h-4" /> Show in its folder</GlassButton>}
         {r.sha256 && <GlassButton variant="ghost" onClick={onCopy}><Copy className="w-4 h-4" /> Copy the fingerprint</GlassButton>}
       </div>

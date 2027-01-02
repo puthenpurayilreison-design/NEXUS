@@ -7,12 +7,12 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.82, branch `claude-1.0.0.82`. Nessuna release finché Reison non la chiede. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
+- **Adesso:** Claude, 1.0.0.82, branch `claude-1.0.0.82`. Release chiesta da Reison il 2 gennaio alle 02:18. Sul ramo `muse-1.0.0.81` c'è una versione dei soli crediti inviata da Muse il 28 dicembre alle 19:02: non è unita, decide Reison.
 
 ## Dove siamo
 
 - **1.0.0.82 (Claude), branch `claude-1.0.0.82`, parte dalla 1.0.0.81.** Richieste di Reison (1 gennaio): Virus Total in versione NEXUS, immagini/file/cartelle nel Vault, Living Art storto dopo la chiusura, chiave 2FA rifiutata (erano codici di recupero). Niente di speciale per i cookies: l'ha tolto lui.
-  - **Virus Total:** `Weight::Bad` solo per quello che non ha una spiegazione onesta; «safe» non si scrive mai. Le parole cercate stanno nel programma girate di un numero (`words!` in `virus/signs.rs`), altrimenti un antivirus prenderebbe NEXUS per un virus. Il 2 di `MpCmdRun` vale solo se dà un nome. Il file va a VirusTotal solo con `virus_send` e un sì.
+  - **Virus Total, regola di Reison: mai un falso allarme.** Chi decide è `virus/judge.rs`: rosso solo se riconosciuto da più case diverse, da Defender con un nome vero, o se non può essere altro. Due stranezze insieme sono una domanda, non un allarme. «Safe» solo se qualcuno garantisce (`safe`). Ogni cambio passa da `virus/cases.rs` (111 casi) e da `no_false_alarm` (migliaia di programmi veri, anche su Windows in `windows.yml`). Le parole cercate stanno nel programma girate di un numero (`words!` in `virus/signs.rs`), altrimenti un antivirus prenderebbe NEXUS per un virus. Il 2 di `MpCmdRun` vale solo se dà un nome. Il file va a VirusTotal solo con `virus_send` e un sì.
   - **Windows vero (GitHub):** firme, attività, servizi e processi provati da `windows_itself_answers`. Da vedere sul PC di Reison: Defender acceso, VirusTotal con una chiave vera.
   - **Vault › Files:** i pezzi stanno in `VaultFiles` accanto al database; la copia intera di NEXUS li porta tutti, quella del solo Vault fino a 300 MB.
 

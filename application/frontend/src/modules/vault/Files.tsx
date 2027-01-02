@@ -1,6 +1,6 @@
 /** Private Vault › FILES: pictures, files and folders with a title, a name and a description, all encrypted. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, File as Plain, FileArchive, FileText, Files as Several, Film, FolderClosed, FolderOpen, Image as ImageIcon, Images, Music, Pencil, Plus, Search, Star, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, File as Plain, FileArchive, FileText, Files as Several, Film, FolderClosed, FolderOpen, Image as ImageIcon, Music, Pencil, Plus, Search, Star, Trash2, X, type LucideIcon } from 'lucide-react';
 import '../../styles/vault-files.css';
 import { formatBytes, nexusRpc, revealOutputFile } from '../../api/client';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../../components/GlassUI';
@@ -8,6 +8,7 @@ import { fileKind } from '../../components/QuickLook';
 import { island } from '../../island';
 import { filesIn, filesOf, usePageDrop, type Incoming } from '../files/bench';
 import { said, type Notify } from '../files/JobList';
+import { SafeScene } from './SafeScene';
 import { folderOf, isLocked, noAbout, putFile, shortOf, sizeOf, useKeptPicture, type About, type KeptItem, type Thing } from './kept';
 
 const ICON: Record<string, LucideIcon> = { image: ImageIcon, video: Film, audio: Music, pdf: FileText, document: FileText, archive: FileArchive };
@@ -17,7 +18,7 @@ const kindOf = (t: Thing): 'pictures' | 'files' => (t.items.length > 0 && t.item
 const count = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'file' : 'files'}`;
 const sum = (t: Thing) => (t.items.length ? [t.items.length > 1 && count(t.items.length), formatBytes(sizeOf(t))].filter(Boolean).join(', ') : 'Empty');
 
-const Card: React.FC<{ t: Thing; onOpen: () => void }> = ({ t, onOpen }) => {
+const Card: React.FC<{ t: Thing; n: number; onOpen: () => void }> = ({ t, n, onOpen }) => {
   const box = useRef<HTMLButtonElement>(null), [near, setNear] = useState(false);
   useEffect(() => {
     if (!box.current) return undefined;
@@ -27,7 +28,7 @@ const Card: React.FC<{ t: Thing; onOpen: () => void }> = ({ t, onOpen }) => {
   }, []);
   const { url } = useKeptPicture(t.id, t.items.find((i) => i.picture)?.id, true, near), Icon = faceOf(t);
   return (
-    <button ref={box} type="button" className="vf-card" onClick={onOpen} data-testid="vf-card">
+    <button ref={box} type="button" className="vf-card" style={{ '--n': n } as React.CSSProperties} onClick={onOpen} data-testid="vf-card">
       <span className="vf-face" data-many={t.items.length > 1 || undefined}>{url ? <img src={url} alt="" draggable={false} /> : <Icon size={38} strokeWidth={1.4} />}</span>
       <strong>{t.about.title}{t.about.favorite && <Star className="w-3.5 h-3.5 fill-current" aria-label="Favourite" />}</strong>
       <small>{[t.about.name, sum(t)].filter(Boolean).join(' · ')}</small>
@@ -187,7 +188,7 @@ export const KeptFiles: React.FC<{ notify: Notify; adding: number; onLocked: () 
       {lost > 0 && <div className="md-notice"><span>{lost === 1 ? 'One thing is' : `${lost} things are`} damaged and cannot be opened. Restore a copy to get {lost === 1 ? 'it' : 'them'} back.</span></div>}
       {all.length === 0 ? (
         <div className="md-empty">
-          <Images className="w-9 h-9" strokeWidth={1.5} />
+          <SafeScene />
           <h3>{over ? 'Let go anywhere' : 'Pictures, files and folders, locked away'}</h3>
           <p>Each with a title, a name and a description. Only who has the password of the vault can see that they exist, or open them.</p>
           <GlassButton variant="primary" onClick={() => setEdit({ thing: null, first: [] })} testId="vf-first"><Plus className="w-4 h-4" /> Add the first</GlassButton>
@@ -198,7 +199,7 @@ export const KeptFiles: React.FC<{ notify: Notify; adding: number; onLocked: () 
             <label className="nx-field"><Search className="w-4 h-4" /><input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search" aria-label="Search the files of the vault" data-testid="vf-search" /></label>
             <SegmentedGlassBar<Show> layoutId="vault-files-show" size="sm" ariaLabel="What to show" value={show} onChange={setShow} options={[{ id: 'all', label: 'All' }, { id: 'pictures', label: 'Pictures' }, { id: 'files', label: 'Files' }]} />
           </div>
-          <div className="vf-grid">{seen.map((t) => <Card key={t.id} t={t} onOpen={() => setOpenId(t.id)} />)}</div>
+          <div className="vf-grid">{seen.map((t, i) => <Card key={t.id} t={t} n={Math.min(i, 14)} onOpen={() => setOpenId(t.id)} />)}</div>
           {seen.length === 0 && <p className="vt-none">Nothing found.</p>}
         </>
       )}

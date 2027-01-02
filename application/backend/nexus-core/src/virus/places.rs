@@ -112,6 +112,11 @@ fn folders(place: &'static str, roots: &[PathBuf], deep: usize) -> Seen {
 /// Words that take their work from the line itself, so the program on it says nothing.
 const LENT: &[&str] = &["powershell", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32", "regsvr32", "msbuild", "installutil", "certutil", "curl", "bash", "sh", "python", "python3"];
 
+/// The program on the line is only lent: what it is, and who signed it, says nothing about the line.
+pub fn lent(path: &Path) -> bool {
+    path.file_stem().is_some_and(|s| LENT.contains(&s.to_string_lossy().to_lowercase().as_str()))
+}
+
 /// What a line starts, and what is strange about it.
 pub fn of_line(line: &str) -> (Option<PathBuf>, Vec<Sign>) {
     let full = crate::analyzer::line_opened(line);
@@ -120,11 +125,12 @@ pub fn of_line(line: &str) -> (Option<PathBuf>, Vec<Sign>) {
     let who = path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
     if LENT.contains(&who.as_str()) {
         let web = low.contains("http://") || low.contains("https://");
-        let hidden = ["-enc", "-e jab", "-w hidden", "-windowstyle hidden", "-w 1 ", "frombase64", "vbscript:", "javascript:"].iter().any(|w| low.contains(w));
-        if web && hidden {
+        let sealed = ["-enc", "-e jab", "frombase64", "vbscript:", "javascript:"].iter().any(|w| low.contains(w));
+        let hidden = sealed || ["-w hidden", "-windowstyle hidden", "-w 1 "].iter().any(|w| low.contains(w));
+        if web && sealed {
             signs.push(sign(Weight::Bad, format!("It makes {who} fetch something from the internet, out of sight, every time")));
-        } else if hidden {
-            signs.push(sign(Weight::Odd, format!("It makes {who} work out of sight")));
+        } else if sealed || web && hidden {
+            signs.push(sign(Weight::Odd, format!("It makes {who} do something it does not show")));
         } else if web {
             signs.push(sign(Weight::Odd, format!("It makes {who} fetch something from the internet")));
         }
@@ -279,7 +285,7 @@ fn services() -> Seen {
 // ───────────────────────────── what was changed in the system ─────────────────────────────
 
 /// Sites a virus keeps you away from, so that nobody helps you.
-const HELP: &[&str] = &["virustotal", "malwarebytes", "kaspersky", "avast", "avg.com", "bitdefender", "eset", "norton", "mcafee", "sophos", "windowsupdate", "update.microsoft", "defender.microsoft", "wdcp.microsoft"];
+const HELP: &[&str] = &["virustotal.com", "malwarebytes.com", "kaspersky.com", "avast.com", "avg.com", "bitdefender.com", "eset.com", "norton.com", "mcafee.com", "sophos.com", "drweb.com", "avira.com"];
 fn read_hosts(text: &str) -> (Vec<Sign>, usize) {
     let (mut away, mut n) = (vec![], 0);
     for l in text.lines() {
@@ -287,12 +293,16 @@ fn read_hosts(text: &str) -> (Vec<Sign>, usize) {
         let Some(_to) = w.next() else { continue };
         for h in w {
             n += 1;
-            if HELP.iter().any(|x| h.to_lowercase().contains(x)) {
+            // The site itself. Lists against advertising name the counters of the same makers: "analytics.avast.com".
+            let h = h.to_lowercase();
+            if HELP.contains(&h.trim_start_matches("www.")) {
                 away.push(h.to_string());
             }
         }
     }
-    (away.first().map(|h| sign(Weight::Bad, format!("It keeps this computer away from sites that help against viruses, such as {h}"))).into_iter().collect(), n)
+    away.sort();
+    away.dedup_by(|a, b| a.trim_start_matches("www.") == b.trim_start_matches("www."));
+    (away.first().filter(|_| away.len() > 1).map(|h| sign(Weight::Bad, format!("It keeps this computer away from sites that help against viruses, such as {h}"))).into_iter().collect(), n)
 }
 fn hosts_file() -> PathBuf {
     if cfg!(windows) { PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join(r"System32\drivers\etc\hosts") } else { "/etc/hosts".into() }
@@ -494,7 +504,7 @@ mod tests {
     use super::*;
     #[test]
     fn what_windows_answers_is_read() {
-        let x = "<?xml version=\"1.0\"?>\n<Tasks>\n<!-- \\Updater -->\n<Task><Actions><Exec>\n<Command>C:\\Program Files\\App\\up.exe</Command><Arguments>--a &amp; b</Arguments></Exec></Actions></Task>\n<!-- \\Two\\Jobs -->\n<Task><Actions><Exec id=\"1\"><Command>powershell.exe</Command><Arguments>-w hidden -c \"iwr http://x\"</Arguments></Exec><ComHandler/></Actions></Task></Tasks>";
+        let x = "<?xml version=\"1.0\"?>\n<Tasks>\n<!-- \\Updater -->\n<Task><Actions><Exec>\n<Command>C:\\Program Files\\App\\up.exe</Command><Arguments>--a &amp; b</Arguments></Exec></Actions></Task>\n<!-- \\Two\\Jobs -->\n<Task><Actions><Exec id=\"1\"><Command>powershell.exe</Command><Arguments>-enc AAAA http://x</Arguments></Exec><ComHandler/></Actions></Task></Tasks>";
         let t = read_tasks(x);
         assert_eq!(t[0], ("\\Updater".into(), "\"C:\\Program Files\\App\\up.exe\" --a & b".into()));
         assert_eq!(t.len(), 2);
@@ -510,9 +520,10 @@ mod tests {
             assert!(of_line(good).1.is_empty(), "{good}");
         }
         assert!(pretends(Path::new(r"C:\Users\a\AppData\Roaming\svchost.exe")) || !cfg!(windows));
-        let (s, n) = read_hosts("127.0.0.1 localhost # www.virustotal.com\n0.0.0.0 ads.example.com\n0.0.0.0 www.virustotal.com\n");
+        let (s, n) = read_hosts("127.0.0.1 localhost # www.virustotal.com\n0.0.0.0 www.kaspersky.com\n0.0.0.0 www.virustotal.com\n");
         assert_eq!((s[0].weight, n), (Weight::Bad, 3));
         assert!(read_hosts("127.0.0.1 localhost\n").0.is_empty());
+        assert!(read_hosts("0.0.0.0 analytics.avast.com\n0.0.0.0 preset.com\n0.0.0.0 www.avg.com\n0.0.0.0 avg.com\n0.0.0.0 telemetry.malwarebytes.com\n").0.is_empty(), "a list against advertising");
         let e = |t: &str| of_extension(&serde_json::from_str(t).unwrap());
         assert!(e(r#"{"name":"a","update_url":"https://clients2.google.com/service/update2/crx","permissions":["<all_urls>","nativeMessaging"]}"#).is_empty());
         assert_eq!(e(r#"{"name":"a","permissions":["<all_urls>","debugger"]}"#).len(), 2);

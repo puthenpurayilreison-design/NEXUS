@@ -337,16 +337,19 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault/DocumentView.tsx` | 506 | Private Vault › DOCUMENTS: one document. |
 | `vault/Doors.tsx` | 73 | The door of the vault: the dial of the gate grows into a round steel hatch in a wall. |
 | `vault/Editor.tsx` | 232 | Makes a new entry or changes one. |
-| `vault/Files.tsx` | 224 | Private Vault › FILES: pictures, files and folders with a title, a name and a description, all encrypted. |
+| `vault/Files.tsx` | 225 | Private Vault › FILES: pictures, files and folders with a title, a name and a description, all encrypted. |
 | `vault/Gate.tsx` | 164 | The vault while it is closed: make one, open it, or get back in. |
 | `vault/kept.ts` | 58 | Private Vault › FILES: what is kept, the way in (piece by piece, in memory) and the pictures out of it. |
 | `vault/kindIcons.ts` | 6 | Private Vault › DOCUMENTS: the drawing of each kind. |
 | `vault/model.ts` | 202 | What is written on the entry, without the parts nobody types. |
+| `vault/SafeScene.tsx` | 26 | Private Vault › Files, with nothing in it yet: a picture, a page and a folder go into the safe, its door falls shut and the wheel turns. |
 | `vault/Sheets.tsx` | 296 | The key for the day the password is forgotten. |
-| `virus/Detail.tsx` | 80 | Virus Total › one file: what NEXUS saw in it, who else was asked and what they said, and what can be done with it. |
+| `virus/Detail.tsx` | 86 | Virus Total › one file: what NEXUS saw in it, who else was asked and what they said, and what can be done with it. |
 | `virus/KeySheet.tsx` | 44 | Virus Total › the key of VirusTotal: where it comes from, and the field for it. |
-| `virus/look.ts` | 77 | Virus Total on the page side: what the engine found (`virus.rs`), asked for while it works, and the files on their way to it. |
-| `VirusTotal.tsx` | 217 | Virus Total: files, folders and this computer looked through for viruses, trojans and miners. |
+| `virus/look.ts` | 81 | Virus Total on the page side: what the engine found (`virus.rs`), asked for while it works, and the files on their way to it. |
+| `virus/scenes.tsx` | 85 | The drawings of Virus Total. |
+| `virus/threats.ts` | 27 | Virus Total: the twenty kinds of bad things, each with its picture and one sentence that a person understands. |
+| `VirusTotal.tsx` | 204 | Virus Total: files, folders and this computer looked through for viruses, trojans and miners. |
 
 ### Page: shared pieces
 
@@ -493,9 +496,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers.css` | 61 | Transfers: what goes out on the left, what became of it on the right. |
 | `vault-codes.css` | 84 | Private Vault: 2FA codes, the check-up, the passwords before (modules/vault/Codes.tsx, Checkup.tsx). |
 | `vault-door.css` | 83 | The hatch of the vault (modules/vault/Doors.tsx). |
-| `vault-files.css` | 46 | Private Vault › FILES: the cards, the form for a new one, and one thing open. |
+| `vault-files.css` | 58 | Private Vault › FILES: the cards, the form for a new one, and one thing open. |
 | `vault.css` | 223 | Private Vault |
-| `virus.css` | 79 | Virus Total: the verdict on top, the nine places of a computer, one file and what everybody says about it. |
+| `virus.css` | 125 | Virus Total: the verdict on top, the nine places of a computer, one file and what everybody says about it. |
 | `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
 
 ### Page: texts and data
@@ -781,13 +784,16 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault/files.rs` | 681 | Private Vault › FILES: pictures, files and whole folders, each with a title, a name and a description. |
 | `vault/leaks.rs` | 181 | Private Vault: are my passwords in the list of known leaks? |
 | `vault.rs` | 3430 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
+| `virus/cases.rs` | 203 | More than a hundred things that lie in the Downloads of somebody who tries out a lot, each with the answer it must get. |
 | `virus/defender.rs` | 96 | Virus Total › Windows Defender, asked to look at one place and to touch nothing (`-DisableRemediation`). |
+| `virus/judge.rs` | 207 | Virus Total › who is believed. |
 | `virus/online.rs` | 218 | Virus Total › who else knows this file. |
-| `virus/places.rs` | 521 | Virus Total › Check this PC: the places where viruses, trojans and miners settle down. |
-| `virus/signs.rs` | 387 | Virus Total › what a file shows by itself, without running it and without the internet: what it really is, what its name hides, and the words that only a miner, a downloader or a locker has a reason to hold. |
-| `virus/tests.rs` | 158 |  |
+| `virus/places.rs` | 532 | Virus Total › Check this PC: the places where viruses, trojans and miners settle down. |
+| `virus/signs.rs` | 535 | Virus Total › what a file shows by itself, without running it and without the internet: what it really is, what its name hides, and the words that only a miner, a downloader or a locker has a reason to hold. |
+| `virus/tests.rs` | 179 |  |
+| `virus/threat.rs` | 52 | Virus Total › what kind of thing it is, in the words of the antiviruses. |
 | `virus/trust.rs` | 100 | Virus Total › who signed a program. |
-| `virus.rs` | 668 | Virus Total: is this file, this folder or this computer carrying something bad? |
+| `virus.rs` | 716 | Virus Total: is this file, this folder or this computer carrying something bad? |
 | `vitals/tests.rs` | 51 |  |
 | `vitals.rs` | 268 | PC Analyzer › Health: how worn the drives and the battery are. |
 | `weather.rs` | 263 | The weather of a place you choose, for Home. |
@@ -931,8 +937,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault_codes.mjs` | 42 | Private Vault: 2FA codes held against the arithmetic of the standard, keys from letters, links, pictures and Google Authenticator, the check-up, the look into known leaks (a stand-in answers and keeps |
 | `vault_files.mjs` | 29 | Private Vault › Files: a picture, a folder and a large file go in with their words, can be seen, changed, brought out the same, and nothing of them lies readable on the disk. |
 | `vault_real.mjs` | 70 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
-| `virus_defender.sh` | 10 | Stands in for MpCmdRun.exe: a file with DEFENDERFIND in it is a find, everything else is clean. |
-| `virus.mjs` | 52 | Virus Total: files, a folder and this computer, with a VirusTotal, a CIRCL and a Windows Defender that stand in for the real ones and keep what they were asked. |
+| `virus_defender.sh` | 12 | Stands in for MpCmdRun.exe: a file with DEFENDERFIND in it is a find, everything else is clean. |
+| `virus.mjs` | 55 | Virus Total: files, a folder and this computer, with a VirusTotal, a CIRCL and a Windows Defender that stand in for the real ones and keep what they were asked. |
 | `wallet.mjs` | 55 | Private Vault › DOCUMENTS as a wallet: every kind with its own form, cards that turn over (also pressed fast, interrupted, with the keyboard, in the list), pages, the missing back, the lock in the mid |
 | `walls.mjs` | 68 | Backgrounds (Settings), Living Art as a plain pane, glass that bends, and the player that brings its sound back. |
 | `widgets.mjs` | 140 | Home: its pages and widgets. |
@@ -987,7 +993,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `sites.yml` | 44 | The real sites of the Media Downloader (qa/sites.mjs). |
 | `warm.yml` | 36 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 | `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
-| `windows.yml` | 68 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
+| `windows.yml` | 72 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
 
 ## 7. Every command of the engine
 
@@ -1304,4 +1310,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-785 files, 225,218 lines. Made from the code of version 1.0.0.82.
+791 files, 226,111 lines. Made from the code of version 1.0.0.82.

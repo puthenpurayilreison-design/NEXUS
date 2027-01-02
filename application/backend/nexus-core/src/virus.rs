@@ -7,9 +7,11 @@
 //! asked for by hand, file by file.
 
 mod defender;
+mod judge;
 mod online;
 mod places;
 mod signs;
+mod threat;
 mod trust;
 
 use crate::cleaner::recycle_file;
@@ -28,6 +30,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
+use threat::Threat;
 use trust::Seal;
 
 const KEY: &str = "virus_total_key";
@@ -38,6 +41,9 @@ const MOST_ROWS: usize = 500;
 const MOST_LISTED: usize = 60;
 /// What VirusTotal is asked by itself: with a free key each question takes a quarter of a minute.
 const MOST_ASKED: usize = 4;
+/// And as often as this for what has something to clear up.
+const MOST_CLEARED: usize = 20;
+const TRUSTED: &str = "virus_trusted.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -55,6 +61,14 @@ pub struct Row {
     pub kind: String,
     pub sha256: String,
     pub level: Level,
+    /// The level in one sentence.
+    pub why: String,
+    /// What kind of thing it is, when it is one.
+    pub threat: Option<Threat>,
+    /// There is somebody who vouches for it, not only nobody who speaks against it.
+    pub safe: bool,
+    /// The user said so: this very file, by its fingerprint.
+    pub trusted: bool,
     pub signs: Vec<Sign>,
     pub seal: Option<Seal>,
     /// What Windows Defender calls it.
@@ -110,18 +124,18 @@ fn invalid(m: impl Into<String>) -> NexusError {
     NexusError::Validation(m.into())
 }
 
-/// The worst that anybody says. One or two engines out of seventy are often wrong: that is a look, not an alarm.
-fn level(r: &Row) -> Level {
-    let worst = r.signs.iter().map(|s| s.weight).max();
-    let (bad, odd) = r.virustotal.as_ref().map_or((0, 0), |v| (v.bad, v.odd));
-    if worst == Some(Weight::Bad) || r.defender.is_some() || bad >= 3 || r.listed.as_ref().is_some_and(|l| l.state == "bad") || r.seal == Some(Seal::Broken) {
-        Level::Danger
-    } else if worst == Some(Weight::Odd) || bad + odd > 0 {
-        Level::Watch
-    } else if !r.wrong.is_empty() {
-        Level::Unread
-    } else {
-        Level::Quiet
+/// Puts the judgement on a row (`virus/judge.rs`).
+fn weighed(r: &mut Row) {
+    (r.level, r.why) = judge::judge(r);
+    r.threat = judge::threat(r);
+    r.safe = judge::safe(r);
+}
+/// How much there is to clear up: these are asked about first.
+fn doubt(r: &Row) -> u8 {
+    match r.level {
+        Level::Danger => 3,
+        Level::Watch => 2,
+        _ => u8::from(r.defender.is_some() || r.signs.iter().any(|s| s.weight > Weight::Note)),
     }
 }
 
@@ -140,21 +154,18 @@ fn fingerprint(path: &Path) -> std::io::Result<String> {
 /// the others get it when somebody asks.
 fn read(mut r: Row, path: Option<&Path>, many: bool) -> Row {
     let Some(path) = path else {
-        r.level = level(&r);
+        weighed(&mut r);
         return r;
     };
     match std::fs::metadata(path) {
         Ok(m) if m.is_file() => r.size = m.len(),
         Ok(_) => {
-            r.level = level(&r);
+            weighed(&mut r);
             return r;
         }
         Err(e) => {
             r.wrong = if r.copy { "It went away before NEXUS could look: an antivirus takes files away like that" } else if e.kind() == std::io::ErrorKind::NotFound { "The file is not there" } else { "Windows does not let NEXUS read it" }.into();
-            if r.copy {
-                r.signs.push(sign(Weight::Odd, r.wrong.clone()));
-            }
-            r.level = level(&r);
+            weighed(&mut r);
             return r;
         }
     }
@@ -181,18 +192,18 @@ fn read(mut r: Row, path: Option<&Path>, many: bool) -> Row {
     weigh(&mut r);
     r.signs.sort_by(|a, b| b.weight.cmp(&a.weight));
     r.signs.dedup();
-    r.level = level(&r);
+    weighed(&mut r);
     r
 }
 /// A name that Windows trusts explains much of what is only strange; that nobody signed it makes it stranger.
 fn weigh(r: &mut Row) {
     match &r.seal {
         Some(Seal::Good { .. }) => {
-            for s in r.signs.iter_mut().filter(|s| s.weight == Weight::Odd && !s.text.contains("coins")) {
+            for s in r.signs.iter_mut().filter(|s| s.weight > Weight::Note && !s.sure && !s.text.contains("coins")) {
                 s.weight = Weight::Note;
             }
         }
-        Some(Seal::Broken) => r.signs.push(sign(Weight::Bad, "It was changed after it was signed")),
+        Some(Seal::Broken) => r.signs.push(sign(Weight::Odd, "It was changed or damaged after it was signed. A download that was cut off looks the same")),
         Some(Seal::Stranger { by }) => r.signs.push(sign(Weight::Odd, if by.is_empty() { "It is signed by somebody Windows does not trust".into() } else { format!("It is signed by “{by}”, whom Windows does not trust") })),
         Some(Seal::None) => {
             let heavy = r.place == "running" && r.signs.iter().any(|s| s.text.starts_with("While NEXUS looked"));
@@ -204,7 +215,7 @@ fn weigh(r: &mut Row) {
 
 fn blank(name: String, path: &Path, place: &str) -> Row {
     Row {
-        id: 0, name, path: if path.as_os_str().is_empty() { String::new() } else { crate::given::plain(path) }, place: place.into(), line: String::new(), size: 0, kind: String::new(), sha256: String::new(), level: Level::Quiet, signs: vec![], seal: None,
+        id: 0, name, path: if path.as_os_str().is_empty() { String::new() } else { crate::given::plain(path) }, place: place.into(), line: String::new(), size: 0, kind: String::new(), sha256: String::new(), level: Level::Quiet, why: String::new(), threat: None, safe: false, trusted: false, signs: vec![], seal: None,
         defender: None, listed: None, virustotal: None, sent: None, copy: false, binned: false, wrong: String::new(), acts: false,
     }
 }
@@ -238,12 +249,34 @@ impl Virus {
         let there = found.is_some();
         if let Some(r) = found {
             f(r);
-            r.level = level(r);
+            weighed(r);
         }
         there
     }
     fn of(&self, id: u64) -> NexusResult<Row> {
         self.lock().rows.iter().find(|r| r.id == id).cloned().ok_or_else(|| NexusError::NotFound("This file is not in the list any more.".into()))
+    }
+    fn trusted(&self) -> Vec<String> {
+        std::fs::read(self.data_dir.join(TRUSTED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+    /// "I know this one": this very file raises nothing any more, here or anywhere else. Or not any longer.
+    pub async fn trust(&self, id: u64, on: bool) -> NexusResult<Job> {
+        let sha = self.printed(id).await?.sha256;
+        let mut all = self.trusted();
+        all.retain(|s| *s != sha);
+        if on {
+            all.push(sha.clone());
+        }
+        let (to, part) = (self.data_dir.join(TRUSTED), self.data_dir.join(format!("{TRUSTED}.part")));
+        std::fs::write(&part, serde_json::to_vec(&all)?)?;
+        std::fs::rename(part, to)?;
+        let mut j = self.lock();
+        for r in j.rows.iter_mut().filter(|r| r.sha256 == sha) {
+            r.trusted = on;
+            weighed(r);
+        }
+        Self::tally(&mut j);
+        Ok(j.clone())
     }
     fn key(&self) -> Option<String> {
         self.keyring.get_secret(KEY).ok().flatten().map(|k| k.to_string()).filter(|k| !k.is_empty())
@@ -296,6 +329,10 @@ impl Virus {
     }
 
     fn add(&self, n: u64, mut r: Row, show: bool) {
+        if r.signs.iter().any(|s| s.weight > Weight::Note) && !r.sha256.is_empty() && self.trusted().contains(&r.sha256) {
+            r.trusted = true;
+            weighed(&mut r);
+        }
         self.with(n, |j| {
             j.looked += 1;
             if r.level == Level::Quiet && !show || j.rows.len() >= MOST_ROWS && r.level < Level::Watch {
@@ -406,11 +443,12 @@ impl Virus {
     }
 
     /// The fingerprints, the strangest first.
+    /// A second round takes only what was found meanwhile.
     async fn ask_others(&self, n: u64) {
-        let Some((true, mut all)) = self.with(n, |j| (j.online, j.rows.iter().filter(|r| !r.sha256.is_empty()).map(|r| (r.id, r.sha256.clone(), r.level, r.acts)).collect::<Vec<_>>())) else { return };
+        let Some((true, mut all)) = self.with(n, |j| (j.online, j.rows.iter().filter(|r| !r.sha256.is_empty() && !r.trusted && (r.listed.is_none() || r.defender.is_some() && r.virustotal.is_none())).map(|r| (r.id, r.sha256.clone(), doubt(r), r.acts)).collect::<Vec<_>>())) else { return };
         let few = all.len() <= 12;
         all.sort_by(|a, b| b.2.cmp(&a.2).then(b.3.cmp(&a.3)));
-        let ask: Vec<_> = all.iter().filter(|r| few || r.3 || r.2 >= Level::Watch).take(MOST_LISTED).cloned().collect();
+        let ask: Vec<_> = all.iter().filter(|r| few || r.3 || r.2 > 0).take(MOST_LISTED).cloned().collect();
         self.with(n, |j| { j.stage = "Asking who knows these files".into(); j.done = 0; j.of = ask.len(); });
         let mut known = vec![];
         for (i, (id, sha, ..)) in ask.iter().enumerate() {
@@ -425,7 +463,9 @@ impl Virus {
             if gone { break; }
         }
         let Some(key) = self.key() else { return };
-        let ask: Vec<_> = ask.into_iter().filter(|r| r.2 >= Level::Watch || !known.contains(&r.0)).take(MOST_ASKED).collect();
+        let (open, rest): (Vec<_>, Vec<_>) = ask.into_iter().partition(|r| r.2 > 0);
+        let more = MOST_ASKED.saturating_sub(open.len());
+        let ask: Vec<_> = open.into_iter().take(MOST_CLEARED).chain(rest.into_iter().filter(|r| !known.contains(&r.0)).take(more)).collect();
         self.with(n, |j| { j.stage = "Asking VirusTotal".into(); j.done = 0; j.of = ask.len(); });
         for (i, (id, sha, ..)) in ask.iter().enumerate() {
             if self.with(n, |j| j.done = i).is_none() {
@@ -477,7 +517,7 @@ impl Virus {
                     }
                 }
                 me.with(n, |j| {
-                    let odd = j.rows.iter().filter(|r| r.place == *id && r.level >= Level::Watch).count();
+                    let odd = j.rows.iter().filter(|r| r.place == *id && r.level == Level::Danger).count();
                     if let Some(p) = j.places.iter_mut().find(|p| p.id == *id) { p.odd = odd; }
                 });
             }
@@ -491,12 +531,16 @@ impl Virus {
         let files = self.now().rows.into_iter().filter(|r| r.place != "browsers" && !r.path.is_empty()).map(|r| PathBuf::from(r.path)).filter(|p| p.is_file() && !ask.iter().any(|(d, _)| p.starts_with(d))).take(40).collect::<Vec<_>>();
         ask.extend(files.into_iter().map(|p| (p, false)));
         self.ask_defender(n, ask).await;
+        // What it found is asked about as well, before anybody is alarmed.
+        if self.now().rows.iter().any(|r| r.defender.is_some() && r.virustotal.is_none()) {
+            self.ask_others(n).await;
+        }
         self.with(n, Self::tally);
     }
     /// How many things in each place still need a look.
     fn tally(j: &mut Job) {
         for p in &mut j.places {
-            p.odd = j.rows.iter().filter(|r| r.place == p.id && r.level >= Level::Watch && !r.binned).count();
+            p.odd = j.rows.iter().filter(|r| r.place == p.id && r.level == Level::Danger && !r.binned).count();
         }
     }
     fn spot(&self, n: u64, s: Spot, own: &Path, had: &mut Vec<(PathBuf, Vec<Sign>)>) {
@@ -515,7 +559,8 @@ impl Virus {
         r.line = s.line;
         r.signs = s.signs;
         // The program of a line that lends itself (powershell, cmd) belongs to Windows; the manifest of an extension is no program.
-        let file = real.filter(|p| s.place != "browsers" && s.place != "hooks" || signs::runs_by_name(&p.to_string_lossy()));
+        let lends = !r.line.is_empty() && s.path.as_deref().is_some_and(places::lent);
+        let file = real.filter(|p| !lends && (s.place != "browsers" && s.place != "hooks" || signs::runs_by_name(&p.to_string_lossy())));
         if r.place != "running" && !r.line.is_empty() && file.is_none() && s.path.as_ref().is_some_and(|p| p.is_absolute() && !p.exists()) {
             r.signs.push(sign(Weight::Note, "What it starts is not there any more"));
         }
@@ -639,6 +684,7 @@ impl Virus {
             "virus_clear" => serde_json::to_value(self.clear())?,
             "virus_sweep" => serde_json::to_value(self.sweep(args["online"].as_bool() == Some(true))?)?,
             "virus_ask" => serde_json::to_value(self.ask(id()?).await?)?,
+            "virus_trust" => serde_json::to_value(self.trust(id()?, args["on"].as_bool() == Some(true)).await?)?,
             "virus_send" => serde_json::to_value(self.send(id()?, yes).await?)?,
             "virus_bin" => {
                 let (me, id) = (self.clone(), id()?);
@@ -663,5 +709,7 @@ impl Virus {
     }
 }
 
+#[cfg(test)]
+mod cases;
 #[cfg(test)]
 mod tests;

@@ -52,6 +52,10 @@ jobs:
       - name: the engine on Windows
         if: success() || failure()
         run: bash ../../scripts/ci/say.sh engine cargo test -p nexus-core --lib
+      # Thousands of programs that everybody uses, as they lie on a real Windows: Virus Total may not call one of them bad.
+      - name: no false alarm of Virus Total
+        if: success() || failure()
+        run: bash ../../scripts/ci/say.sh alarms cargo test -p nexus-core --lib no_false_alarm -- --ignored --nocapture
 
   # Over the NEXUS of before, open, and away again: three minutes, nothing is compiled. The release does it with its own Setup.
   setup:
